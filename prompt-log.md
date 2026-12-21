@@ -210,3 +210,28 @@ Verify: At seed [381], print the first 20 training row indices and the fold size
 ````text
 Both decisions confirmed: Re-partition moves to the next seed and Lock seed works as built, and the two tasks keep sharing one random sequence. Commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: The shared tools work. Variable types and definitions are in codebook.md.
+
+Ask: Build Part 1 for the regression task:
+- a data card (source, date collected, rows and columns, what one row is);
+- a variable table (name, type, units, one-line definition);
+- a distribution explorer with a variable dropdown, a histogram for numeric variables or a bar chart for categorical ones, and the mean, median, standard deviation, minimum and maximum beside it;
+- a correlation matrix of all numeric variables including white_acpl, color-coded, with values printed in the cells and the key input marked;
+- an input-versus-white_acpl scatter with an input dropdown and an option to color points by [time_class], plus a checkbox that overlays the average white_acpl within [10] equal-width bands of the selected input, so the trend shows through the noise.
+
+Constraints: All charts update when a dropdown changes. Jitter discrete inputs slightly in the scatter, and say so in the caption.
+
+Verify: Print the mean, median and standard deviation of every numeric variable so I can check them against R and Python.
+````
+
+````text
+Context: In the last session you built Part 1 of index.html: the data card, variable table, distribution explorer, correlation matrix and the scatter with band averages. The changes to index.html, CLAUDE.md and prompt-log.md are saved but not committed. Read CLAUDE.md first.
+
+Ask: Keep Part 1 as built: the seeded jitter and its amounts, the time_class colors, band averages on by default with equal-width bands, time_class as a color option only, and the Part 1 summaries in results.json. Label the introduction paragraph at the top of Part 1 "DRAFT placeholder" on the page, because I will supply the final introduction for every Part myself. Add that as a rule in CLAUDE.md: a Part's introduction stays labeled DRAFT until I supply mine. Captions, labels and tooltips are fine as they are.
+
+Constraints: Don't change anything else in Part 1.
+
+Verify: Confirm the page still loads with no console errors, then commit index.html, CLAUDE.md and prompt-log.md.
+````

@@ -17,6 +17,7 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 6. Standardize with the mean and sample standard deviation (n − 1) of the rows a model is estimated on, and place spline knots at those rows' quantiles: in cross-validation, each fold's estimation rows; for the final fit, the whole training partition. The left-out fold and the holdout rows use those same values.
 7. Never rewrite text or numbers I wrote without asking.
 8. After each of my prompts, append it verbatim with the date to `prompt-log.md`.
+9. A Part's introduction stays labeled DRAFT until I supply mine: on the page it carries the label "DRAFT placeholder".
 
 ## Task facts
 
@@ -56,6 +57,11 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 - Partition: mulberry32(seed) shuffles rows 0…n − 1 (Fisher–Yates); the first round(n × share) are training. The same stream then shuffles the training rows, which are dealt into folds round-robin (fold = i mod K). With K = n each training row is its own fold, in row order. Re-partition data moves to seed + 1; Lock seed disables the seed field and that button. Both tasks use this same procedure, so at the same seed they get the same training row numbers (confirmed: keep it).
 - Parts 3 and 7 open with the partition panel (seed, lock seed, training share 50–90%, K, Re-partition, Restore defaults). Other panels read `PARTITIONS[task]` and subscribe with `onPartitionChange(task, fn)`.
 - Every coefficient and error a panel shows is passed to `reportResults(key, value)`, so `results.json` holds them. The CSV download, `partition.csv`, has columns `task,seed,train_share,k,row,fold`: training rows only, 1-based, in the row order of `data/clean/`.
+- Points colored by time_class use `--tc-bullet`, `--tc-blitz`, `--tc-rapid_classical`: model slots 1–3, since every other hue already has a meaning. They pass all-pairs colorblind separation but are below 3:1 on white, so a legend and tooltips always name them.
+- Discrete inputs are jittered sideways in scatter plots, in data units: n_moves ±0.4 moves, increment_seconds ±0.4 s, base_seconds ±24 s (0.4 of the one-minute clock step). A panel with jitter has a jitter seed (default 381), Lock seed, New jitter (seed + 1) and Restore defaults. Its caption says how much, and tooltips give the true value. The ratings are not jittered.
+- Part 1 also reports its summaries and correlations to `results.json` (`part1.summary`, `part1.correlation`) so the replication scripts can check them. Definition tables use `.stack-table`, which stacks one block per row on a phone.
+- Part 1 is confirmed as built: the seeded jitter and its amounts, the time_class colors, band averages on by default with equal-width bands, time_class as a color option only (not an x-axis choice), and the Part 1 summaries in `results.json`.
+- A draft introduction (rule 9) is `<div class="prose intro is-draft">` with `<p class="draft-label">DRAFT placeholder</p>` as its first child. When the user supplies the introduction, replace the text and drop the class and the label.
 
 ## Layout
 

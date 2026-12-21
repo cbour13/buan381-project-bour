@@ -39,6 +39,12 @@
   --div-neg: #6a4ce2;
   --div-mid: #efefef;
   --div-pos: #f47230;
+  /* time_class, where points are colored by it (Part 1's scatter): the first three
+     categorical slots, in the order bullet, blitz, rapid_classical. All pairs pass
+     colorblind separation; below 3:1 on white, so a legend and tooltips name them. */
+  --tc-bullet: var(--model-1);
+  --tc-blitz: var(--model-2);
+  --tc-rapid_classical: var(--model-3);
 
   /* Ink and surfaces */
   --ink: #191919;
@@ -170,6 +176,21 @@ p, ul, ol, dl { margin: 0 0 1em; }
   max-width: var(--measure);
   font-size: 1.125rem;
   line-height: 1.55;
+}
+
+/* A Part's introduction stays labeled DRAFT until the author supplies the final text:
+   <div class="prose intro is-draft"><p class="draft-label">DRAFT placeholder</p>…</div>
+   The dashed rule shows how far the draft text runs. */
+.intro.is-draft { padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
+.draft-label {
+  display: inline-block;
+  margin: 0 0 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed var(--ink);
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
 }
 
 .note {
@@ -634,6 +655,7 @@ td.cell.is-key { outline: 2px solid var(--ink); outline-offset: -2px; font-weigh
 }
 .stat-list dt { font-size: 0.8125rem; color: var(--ink-2); }
 .stat-list dd { margin: 0; font-size: 1.125rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.stat-list .stat-note { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); }
 
 /* ---------- Figures, legends and SVG charts ---------- */
 
@@ -669,6 +691,14 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .key-line::before    { width: 1.25rem; height: 0; border-top: 2px solid var(--key-color, var(--ink)); }
 .key-bar::before     { border-radius: 2px; background: var(--key-color, var(--all)); }
 .key-all::before     { border-radius: 50%; background: var(--all); }
+.key-dot::before     { border-radius: 50%; background: var(--key-color, var(--all)); }
+.key-marker::before  {        /* a line with a marker on it */
+  width: 1.25rem;
+  background:
+    radial-gradient(circle, var(--key-color, var(--ink)) 0.25rem, transparent 0.27rem) center / 100% 100% no-repeat,
+    linear-gradient(var(--key-color, var(--ink)), var(--key-color, var(--ink))) center / 100% 2px no-repeat;
+}
+.key-outline::before { border-radius: 2px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
 .key-dash::before    { border-top-style: dashed; }
 .key-m1::before { border-top-color: var(--model-1); }
 .key-m2::before { border-top-color: var(--model-2); }
@@ -738,6 +768,13 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .chart .marker { stroke: var(--surface); stroke-width: 1.5; }
 .chart .bar-all { fill: var(--all); }
 .chart .cell-outline { fill: none; stroke: var(--ink); stroke-width: 2.5; pointer-events: none; }
+/* Points colored by time_class */
+.chart .pt-tc { fill-opacity: 0.75; stroke: var(--surface); stroke-width: 0.75; }
+.chart .pt-tc-bullet { fill: var(--tc-bullet); }
+.chart .pt-tc-blitz { fill: var(--tc-blitz); }
+.chart .pt-tc-rapid_classical { fill: var(--tc-rapid_classical); }
+/* A white casing under a line drawn over dense points */
+.chart .casing { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
 
 .tooltip {
   position: absolute;
@@ -753,6 +790,58 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
   white-space: pre-line;
   pointer-events: none;
 }
+
+/* ---------- Part panels: side column, color scale, tables on demand ---------- */
+
+.panel-side { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.panel-side .hint { margin: 0; }
+.scale-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.scale-key .scale { display: inline-flex; align-items: center; gap: 0.5rem; }
+.scale-bar {
+  width: 9rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--div-neg), var(--div-mid), var(--div-pos));
+  forced-color-adjust: none;
+}
+.key-statement { max-width: var(--measure); margin: 1rem 0 0; }
+details.more > summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--target);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+details.more .table-wrap { margin-top: 0.25rem; }
+/* A summary laid out as flex loses its disclosure triangle, so draw one. */
+details.more > summary,
+details.script > summary { gap: 0.5rem; list-style: none; }
+details.more > summary::-webkit-details-marker,
+details.script > summary::-webkit-details-marker { display: none; }
+details.more > summary::before,
+details.script > summary::before {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-inline: 0.1rem 0.15rem;
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(-45deg);
+}
+details.more[open] > summary::before,
+details.script[open] > summary::before { transform: rotate(45deg); }
+.table-wrap + .note { margin-top: 1rem; }
 
 /* ---------- Partition summary and downloads ---------- */
 
@@ -803,6 +892,15 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   th, td { padding: 0.45rem 0.5rem; }
   .data-card { grid-template-columns: minmax(0, 1fr); gap: 0 0; }
   .data-card dd { margin-bottom: 0.5rem; }
+  /* A table of definitions stacks into one block per row, each cell labeled with its
+     column. The ARIA roles keep it a table for screen readers. */
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table tr { display: block; padding: 0.625rem 0.75rem; border-bottom: 1px solid var(--grid); }
+  .stack-table tbody tr:last-child { border-bottom: 0; }
+  .stack-table th, .stack-table td { display: block; padding: 0.125rem 0; border: 0; }
+  .stack-table th { padding-bottom: 0.25rem; }
+  .stack-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
+  .stack-table tbody tr:hover > * { background: none; }
   .panel { margin-inline: calc(-0.5 * var(--gutter)); }
 }
 
@@ -873,7 +971,143 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-1" aria-labelledby="part-1-title">
   <div class="wrap">
     <h2 id="part-1-title"><span class="part-kicker">Part 1 · Regression</span>The data and its descriptive features</h2>
-    <!-- Part 1 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Before any model, look at the data. The data card and the variable table say where the games come from and what each column measures. Three panels then draw them: the distribution explorer shows one variable at a time, the correlation matrix shows how each pair of numeric variables moves together, and the scatter plots one input against white_acpl.</p>
+      <p>Choose a variable in the distribution explorer, then step through the inputs in the scatter with the band averages on. Look for:</p>
+      <ul>
+        <li>the shape of white_acpl: where most games sit, and how far the long tail reaches;</li>
+        <li>the input that moves most with white_acpl, and whether its band averages fall on a straight line;</li>
+        <li>two inputs so closely correlated that they carry nearly the same information;</li>
+        <li>games far from the rest, which could pull a fitted line toward them.</li>
+      </ul>
+    </div>
+
+    <div class="panel" id="p1-card">
+      <div class="panel-head"><h3>Data card</h3></div>
+      <dl class="data-card">
+        <dt>Source</dt>
+        <dd>The Lichess open database of rated games (CC0), through the Hugging Face dataset <a href="https://huggingface.co/datasets/Lichess/standard-chess-games">Lichess/standard-chess-games</a>: file 0 of the 65 files for June 2025.</dd>
+        <dt>Date collected</dt>
+        <dd>Games played on 1 June 2025, from 00:00 to 13:31 UTC. The file was downloaded on 21 December 2026.</dd>
+        <dt>Rows and columns</dt>
+        <dd><span id="p1-shape"></span></dd>
+        <dt>One row</dt>
+        <dd>One rated game, seen from White's side, that has engine evaluations, at least 20 full moves, and a bullet, blitz, rapid or classical clock.</dd>
+        <dt>Sample</dt>
+        <dd>A simple random sample, seed 381, of the 114,667 games in the file that pass those filters.</dd>
+        <dt>Scope</dt>
+        <dd>Only about 9% of rated games carry engine evaluations, so the models describe games that were analysed.</dd>
+      </dl>
+    </div>
+
+    <div class="panel" id="p1-vars">
+      <div class="panel-head">
+        <h3 id="p1-vars-title">Variable table</h3>
+        <p class="panel-sub">One row per column of the data. Ratings are in the rating pool of the game's time class.</p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p1-vars-title" tabindex="0">
+        <table class="stack-table" role="table" aria-labelledby="p1-vars-title">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Variable</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Type</th><th scope="col" role="columnheader">Units</th><th scope="col" role="columnheader">Definition</th></tr></thead>
+          <tbody id="p1-vars-body" role="rowgroup"></tbody>
+        </table>
+      </div>
+      <p class="note"><strong>How white_acpl is scored.</strong> After each move the engine evaluation is read in centipawns from White's side and capped at ±1,000; a forced mate counts as ±1,000. A White move's loss is how far it lowered the evaluation, and never less than 0. White's first move is not scored, because no evaluation comes before it, and a checkmating move scores 0. white_acpl is the mean loss over White's moves from the second to the last.</p>
+    </div>
+
+    <div class="panel" id="p1-dist">
+      <div class="panel-head">
+        <h3>Distribution explorer</h3>
+        <button type="button" class="link-button" id="p1-dist-restore">Restore defaults</button>
+        <p class="panel-sub">One variable at a time, over all <span data-fill="acpl-n"></span> games.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label for="p1-dist-var">Variable</label>
+              <select id="p1-dist-var"></select>
+            </div>
+          </div>
+          <dl class="stat-list" id="p1-dist-stats" aria-live="polite"></dl>
+          <p class="hint" id="p1-dist-hint"></p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p1-dist-chart"></div>
+            <figcaption id="p1-dist-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p1-corr">
+      <div class="panel-head">
+        <h3>Correlation matrix</h3>
+        <p class="panel-sub">The correlation of every pair of numeric variables, white_acpl included, over all <span data-fill="acpl-n"></span> games.</p>
+      </div>
+      <figure class="figure">
+        <div class="scale-key">
+          <span class="scale"><span>−1</span><span class="scale-bar" role="img" aria-label="Color scale: violet for −1, gray for 0, orange for +1"></span><span>+1</span></span>
+          <ul class="legend"><li class="key key-outline">white_acpl with the key input</li></ul>
+        </div>
+        <div id="p1-corr-chart"></div>
+        <figcaption id="p1-corr-caption"></figcaption>
+      </figure>
+      <p class="key-statement" id="p1-key-statement"></p>
+    </div>
+
+    <div class="panel" id="p1-scatter">
+      <div class="panel-head">
+        <h3>Each input against white_acpl</h3>
+        <button type="button" class="link-button" id="p1-sc-restore">Restore defaults</button>
+        <p class="panel-sub">One input on the horizontal axis, white_acpl on the vertical, all <span data-fill="acpl-n"></span> games.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label for="p1-sc-input">Input on the horizontal axis</label>
+              <select id="p1-sc-input"></select>
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="p1-sc-color"> Color points by time_class</label>
+              <label class="check"><input type="checkbox" id="p1-sc-bands"> Average white_acpl in 10 equal-width bands</label>
+            </div>
+            <div class="field">
+              <label for="p1-sc-seed">Jitter seed</label>
+              <input type="number" id="p1-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p1-sc-seed-hint">
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="p1-sc-lock" aria-describedby="p1-sc-seed-hint"> Lock seed</label>
+            </div>
+            <div class="field">
+              <button type="button" class="btn btn-quiet" id="p1-sc-rejitter">New jitter</button>
+            </div>
+          </div>
+          <p class="hint" id="p1-sc-seed-hint">The seed sets the small random sideways shift given to n_moves, base_seconds and increment_seconds. New jitter moves to the next seed; Lock seed holds the current one.</p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p1-sc-legend"></div>
+            <div id="p1-sc-chart"></div>
+            <figcaption id="p1-sc-caption"></figcaption>
+          </figure>
+          <details class="more" id="p1-sc-bands-details">
+            <summary>The band averages as a table</summary>
+            <div class="table-wrap" role="region" aria-labelledby="p1-sc-bands-caption" tabindex="0">
+              <table>
+                <caption id="p1-sc-bands-caption"></caption>
+                <thead><tr><th scope="col">Band</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Games</th><th scope="col" class="num">Average white_acpl</th></tr></thead>
+                <tbody id="p1-sc-bands-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -5010,6 +5244,8 @@ function fmtNum(v, digits = 2) {
 function fmtInt(v) { return (v < 0 ? MINUS : "") + Math.abs(Math.round(v)).toLocaleString("en-US"); }
 // Whole numbers without decimals, anything else with two.
 function fmtAuto(v) { return Number.isInteger(v) ? fmtInt(v) : fmtNum(v, 2); }
+// A data value: like fmtAuto, but grouped like fmtNum, so it sits beside means and medians.
+function fmtValue(v) { return fmtNum(v, Number.isInteger(v) ? 0 : 2); }
 
 // Escape text before it goes into HTML or SVG markup.
 function esc(text) {
@@ -5359,12 +5595,16 @@ function attachTooltip(el) {
     if (!tip || !svg) return;
     const box = svg.getBoundingClientRect(), scale = box.width / el._chart.W;
     let text = ev.target.closest && ev.target.closest("[data-tip]")?.getAttribute("data-tip");
-    if (!text) {                           // nearest point within 16 px
+    if (!text) {                           // a line marker within 8 px, else the nearest point within 16 px
       const px = (ev.clientX - box.left) / scale, py = (ev.clientY - box.top) / scale;
-      let best = 16 * 16;
-      for (const h of el._chart.hover) {
-        const d = (h.x - px) ** 2 + (h.y - py) ** 2;
-        if (d < best) { best = d; text = h.tip; }
+      for (const [radius, markersOnly] of [[8, true], [16, false]]) {
+        let best = radius * radius;
+        for (const h of el._chart.hover) {
+          if (markersOnly && !h.pri) continue;
+          const d = (h.x - px) ** 2 + (h.y - py) ** 2;
+          if (d < best) { best = d; text = h.tip; }
+        }
+        if (text) break;
       }
     }
     if (!text) { hide(); return; }
@@ -5514,7 +5754,7 @@ function renderXY(spec, W, id) {
         if (!Number.isFinite(vy)) continue;
         const px = x(vx), py = y(vy);
         s += `<circle class="marker" cx="${r1(px)}" cy="${r1(py)}" r="4"${styleAttr("fill", L.color || "var(--ink)")}/>`;
-        hover.push({ x: px, y: py, tip: L.tip ? L.tip(vx, vy) : `${L.name || ""}\n${spec.x.label || "x"}: ${fmtAuto(vx)}\n${spec.y.label || "y"}: ${fmtAuto(vy)}`.trim() });
+        hover.push({ x: px, y: py, pri: true, tip: L.tip ? L.tip(vx, vy) : `${L.name || ""}\n${spec.x.label || "x"}: ${fmtAuto(vx)}\n${spec.y.label || "y"}: ${fmtAuto(vy)}`.trim() });
       }
       if (L.label && endLabels.length) {
         const last = L.points.filter(([vx, vy]) => Number.isFinite(vx) && Number.isFinite(vy) && vy >= yd[0] && vy <= yd[1]).at(-1);
@@ -5752,13 +5992,271 @@ for (const d of [ACPL, GAMES]) {
   console.log(`${d.file}: ${d.rows.length} rows, ${d.columns.length} columns`);
 }
 
+// Seeds are whole numbers from 0 to 2^32 − 1, the range mulberry32 takes.
+const SEED_MAX = 4294967295;
+
+/* ---------- Part 1: the regression data ----------
+   Every statistic here uses all rows of data/clean/acpl.csv (design decision 13); no
+   partition is involved. Definitions are shortened from codebook.md. */
+
+const ACPL_VARS = [
+  { name: "white_acpl", role: "Output", type: "Numeric", units: "centipawns (hundredths of a pawn)", axis: "centipawns",
+    def: "White's average centipawn loss: how far, on average, each White move after the first lowered the engine's evaluation." },
+  { name: "white_rating", role: "Input", type: "Numeric", units: "Lichess rating points", axis: "rating points",
+    def: "White's Lichess rating at the start of the game." },
+  { name: "black_rating", role: "Input", type: "Numeric", units: "Lichess rating points", axis: "rating points",
+    def: "Black's Lichess rating at the start of the game." },
+  { name: "n_moves", role: "Input", type: "Numeric", units: "full moves", axis: "full moves",
+    def: "Full moves played (half-moves divided by 2, rounded up), which is also the number of White moves." },
+  { name: "base_seconds", role: "Input", type: "Numeric", units: "seconds", axis: "seconds",
+    def: "Starting time on each clock: 180 for a 3+2 game. It can be 0." },
+  { name: "increment_seconds", role: "Input", type: "Numeric", units: "seconds per move", axis: "seconds per move",
+    def: "Time added to a clock after each move: 2 for a 3+2 game." },
+  { name: "time_class", role: "Input", type: "Categorical: bullet, blitz, rapid_classical", units: "none", axis: "",
+    def: "Lichess's speed category, set by base_seconds + 40 × increment_seconds: bullet under 180 s, blitz under 480 s, rapid_classical from 480 s (rapid and classical merged)." },
+];
+const varInfo = name => ACPL_VARS.find(v => v.name === name);
+for (const c of ACPL.columns) if (!varInfo(c)) console.error(`${ACPL.file}: column ${c} has no entry in the variable table`);
+const ACPL_NUMERIC = ACPL_VARS.filter(v => v.type === "Numeric").map(v => v.name);     // output first
+const ACPL_OUTPUT = "white_acpl";
+const ACPL_NUM_INPUTS = ACPL_NUMERIC.filter(n => n !== ACPL_OUTPUT);
+const axisLabel = name => `${name} (${varInfo(name).axis})`;
+
+const P1 = (() => {
+  const n = ACPL.rows.length, cols = {};
+  for (const name of ACPL.columns) cols[name] = column(ACPL, name);
+  const summary = {}, distinct = {};
+  for (const name of ACPL_NUMERIC) { summary[name] = summarize(cols[name]); distinct[name] = new Set(cols[name]).size; }
+  const corr = ACPL_NUMERIC.map(a => ACPL_NUMERIC.map(b => (a === b ? 1 : correlation(cols[a], cols[b]))));
+  // The key input: the numeric input with the largest |r| with the output.
+  const ranked = ACPL_NUM_INPUTS.map(name => ({ name, r: corr[0][ACPL_NUMERIC.indexOf(name)] }))
+    .sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+  const classCounts = TIME_CLASSES.map(c => cols.time_class.filter(v => v === c).length);
+  return { n, cols, summary, distinct, corr, ranked, key: ranked[0].name, classCounts };
+})();
+
+// Verify: the mean, median and standard deviation of every numeric variable, to check
+// against R and Python. The SD divides by n − 1; the median is R's and numpy's default.
+console.log(`Part 1 summary of ${ACPL.file}, all ${P1.n} rows (SD divides by n − 1):`);
+for (const name of ACPL_NUMERIC) {
+  const s = P1.summary[name];
+  console.log(`  ${name.padEnd(17)}  mean ${s.mean.toFixed(6).padStart(12)}  median ${s.median.toFixed(6).padStart(12)}  SD ${s.sd.toFixed(6).padStart(12)}`);
+}
+reportResults("part1.summary", Object.fromEntries(ACPL_NUMERIC.map(name => [name, P1.summary[name]])));
+reportResults("part1.correlation", { variables: ACPL_NUMERIC, matrix: P1.corr, key_input: P1.key, key_input_r: P1.ranked[0].r });
+
+// Data card and variable table
+document.querySelectorAll('[data-fill="acpl-n"]').forEach(el => { el.textContent = fmtInt(P1.n); });
+document.getElementById("p1-shape").textContent =
+  `${fmtInt(P1.n)} rows and ${ACPL.columns.length} columns: the output, white_acpl, and ${ACPL.columns.length - 1} inputs.`;
+// Each cell carries its column name, so the table can stack into one block per variable on a phone.
+document.getElementById("p1-vars-body").innerHTML = ACPL_VARS.map(v => `<tr role="row">
+  <th scope="row" role="rowheader"><code>${esc(v.name)}</code>${v.name === P1.key ? ' <span class="tag">Key input</span>' : ""}</th>
+  <td role="cell" data-label="Role">${esc(v.role)}</td><td role="cell" data-label="Type">${esc(v.type)}</td>
+  <td role="cell" data-label="Units">${esc(v.units)}</td><td role="cell" data-label="Definition">${esc(v.def)}</td></tr>`).join("");
+
+// Shared by the two panels with controls: a select filled from a list of names.
+function fillSelect(sel, groups) {
+  sel.innerHTML = groups.map(g => `<optgroup label="${esc(g.label)}">` +
+    g.names.map(name => `<option value="${esc(name)}">${esc(name)}${name === P1.key ? " (key input)" : ""}</option>`).join("") +
+    "</optgroup>").join("");
+}
+const statItems = items => items.map(([label, value, note]) =>
+  `<div><dt>${esc(label)}</dt><dd>${esc(value)}${note ? `<span class="stat-note">${esc(note)}</span>` : ""}</dd></div>`).join("");
+
+/* Distribution explorer */
+(function () {
+  const DEFAULTS = Object.freeze({ variable: ACPL_OUTPUT });
+  const state = { ...DEFAULTS };
+  const sel = document.getElementById("p1-dist-var"), chart = document.getElementById("p1-dist-chart");
+  const stats = document.getElementById("p1-dist-stats"), hint = document.getElementById("p1-dist-hint");
+  const caption = document.getElementById("p1-dist-caption");
+  fillSelect(sel, [{ label: "Output", names: [ACPL_OUTPUT] }, { label: "Inputs", names: ACPL.columns.filter(c => c !== ACPL_OUTPUT) }]);
+
+  function draw() {
+    const name = state.variable, info = varInfo(name);
+    sel.value = name;
+    if (info.type === "Numeric") {
+      const { edges } = histogram(chart, {
+        values: P1.cols[name], x: { label: axisLabel(name) }, y: { label: "Games" },
+        aria: `Histogram of ${name} over all ${P1.n} games`,
+      });
+      const s = P1.summary[name], width = edges[1] - edges[0];
+      stats.innerHTML = statItems([
+        ["Mean", fmtNum(s.mean, 2)], ["Median", fmtNum(s.median, 2)], ["Standard deviation", fmtNum(s.sd, 2)],
+        ["Minimum", fmtValue(s.min)], ["Maximum", fmtValue(s.max)],
+      ]);
+      hint.textContent = `In ${info.axis}. The standard deviation divides by n − 1.`;
+      caption.innerHTML = `<span class="fig-num">Figure 1.1.</span> Histogram of ${esc(name)} over all ${fmtInt(P1.n)} games, in ${edges.length - 1} bins ${fmtAuto(width)} ${esc(info.axis)} wide. ` +
+        "Each bin holds its left edge, and the last bin both edges. Hover over a bar for its count.";
+    } else {
+      const counts = P1.classCounts;
+      barChart(chart, {
+        categories: TIME_CLASSES, series: [{ name: "Games", values: counts, cls: "bar-all" }],
+        y: { label: "Games", format: v => fmtInt(v) }, format: v => fmtInt(v),
+        aria: `Bar chart of ${name}: ${TIME_CLASSES.map((c, i) => `${c} ${counts[i]}`).join(", ")} games`,
+      });
+      // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
+      stats.innerHTML = statItems(TIME_CLASSES.map((c, i) => [c, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / P1.n, 2)}% of games`]));
+      hint.textContent = "A categorical variable has no mean, median or standard deviation, so the panel shows each class's count and share.";
+      caption.innerHTML = `<span class="fig-num">Figure 1.1.</span> Games in each ${esc(name)}, out of ${fmtInt(P1.n)}. Rapid and classical games are counted together. Hover over a bar for its count.`;
+    }
+  }
+  sel.addEventListener("change", () => { state.variable = sel.value; draw(); });
+  document.getElementById("p1-dist-restore").addEventListener("click", () => { Object.assign(state, DEFAULTS); draw(); });
+  draw();
+})();
+
+/* Correlation matrix */
+(function () {
+  const names = ACPL_NUMERIC, k = names.indexOf(P1.key), o = names.indexOf(ACPL_OUTPUT);
+  heatmap(document.getElementById("p1-corr-chart"), {
+    rows: names, cols: names, values: P1.corr, outline: [[o, k], [k, o]], strongRows: [k], strongCols: [k],
+    aria: `Correlation matrix of ${names.length} numeric variables. ${P1.key} has the largest correlation with ${ACPL_OUTPUT} in absolute value, ${fmtNum(P1.ranked[0].r, 2)}.`,
+  });
+  document.getElementById("p1-corr-caption").innerHTML = `<span class="fig-num">Figure 1.2.</span> ` +
+    `Pearson correlations over all ${fmtInt(P1.n)} games. Violet cells are negative, orange positive and gray near 0; the value is printed in each cell. ` +
+    `The outlined cells pair ${esc(ACPL_OUTPUT)} with the key input, whose name is in bold.`;
+  const [first, second] = P1.ranked;
+  document.getElementById("p1-key-statement").innerHTML =
+    `<strong>Key input: ${esc(first.name)}.</strong> Of the ${ACPL_NUM_INPUTS.length} numeric inputs, it has the largest correlation with ${esc(ACPL_OUTPUT)} in absolute value: ` +
+    `r = ${fmtNum(first.r, 3)}, against ${fmtNum(second.r, 3)} for ${esc(second.name)}, the next largest. ` +
+    "The polynomial and the spline in Part 2 use this one input.";
+})();
+
+/* Input-versus-output scatter */
+const P1_BANDS = 10;
+// Discrete inputs take few whole-number values, so their points stack. Each point moves
+// sideways by u × amount, with u uniform on (−1, 1) from the jitter seed, one draw per
+// row in row order. The tooltip gives the true value.
+const P1_JITTER = {
+  n_moves: { amount: 0.4, text: "0.4 full moves" },
+  base_seconds: { amount: 24, text: "24 seconds, 0.4 of the one-minute step between most clock settings" },
+  increment_seconds: { amount: 0.4, text: "0.4 seconds per move" },
+};
+
+// The mean output in k equal-width bands of x, from its minimum to its maximum. Each band
+// holds its left edge; the last also holds the maximum.
+function bandAverages(x, y, k) {
+  const [lo, hi] = extentOf(x), w = (hi - lo) / k;
+  const sum = new Float64Array(k), count = new Int32Array(k);
+  for (let i = 0; i < x.length; i++) {
+    const b = Math.min(k - 1, Math.floor((x[i] - lo) / w + 1e-9));
+    sum[b] += y[i]; count[b]++;
+  }
+  return Array.from({ length: k }, (_, b) => ({
+    band: b + 1, from: lo + b * w, to: lo + (b + 1) * w, mid: lo + (b + 0.5) * w,
+    n: count[b], mean: count[b] ? sum[b] / count[b] : NaN,
+  }));
+}
+
+(function () {
+  const DEFAULTS = Object.freeze({ input: P1.key, color: false, bands: true, seed: 381, locked: false });
+  const state = { ...DEFAULTS };
+  const panel = document.getElementById("p1-scatter");
+  const $ = id => document.getElementById(`p1-sc-${id}`);
+  const sel = $("input"), color = $("color"), bands = $("bands"), seed = $("seed"), lock = $("lock"), again = $("rejitter");
+  fillSelect(sel, [{ label: "Numeric inputs", names: ACPL_NUM_INPUTS }]);
+  const y = P1.cols[ACPL_OUTPUT], tc = P1.cols.time_class;
+  let u = null, uSeed = null;                       // the jitter draws for the current seed
+
+  function show() {
+    sel.value = state.input;
+    color.checked = state.color;
+    bands.checked = state.bands;
+    seed.value = state.seed;
+    lock.checked = state.locked;
+    seed.disabled = again.disabled = state.locked;
+  }
+
+  function draw() {
+    show();
+    const name = state.input, info = varInfo(name), x = P1.cols[name], jitter = P1_JITTER[name];
+    if (uSeed !== state.seed) {
+      const rng = mulberry32(state.seed);
+      u = Float64Array.from(x, () => 2 * rng() - 1);
+      uSeed = state.seed;
+    }
+    const fy = v => fmtNum(v, 2), xLabel = axisLabel(name), yLabel = axisLabel(ACPL_OUTPUT);
+    const points = x.map((v, i) => ({
+      x: jitter ? v + u[i] * jitter.amount : v, y: y[i],
+      cls: state.color ? `pt-tc pt-tc-${tc[i]}` : "pt-all",
+      tip: `Row ${i + 1}\n${name}: ${fmtValue(v)}\n${ACPL_OUTPUT}: ${fy(y[i])}\ntime_class: ${tc[i]}`,
+    }));
+    const bandRows = bandAverages(x, y, P1_BANDS), width = bandRows[0].to - bandRows[0].from;
+    const fx = v => fmtNum(v, width >= 100 ? 0 : 1);   // band edges: whole numbers once bands are 100 wide
+    const lines = [];
+    if (state.bands) {
+      const pts = bandRows.map(b => [b.mid, b.mean]);
+      lines.push({ points: pts, cls: "casing" });
+      lines.push({
+        points: pts, cls: "line", color: "var(--ink)", markers: true,
+        tip: vx => {
+          const b = bandRows.find(r => Math.abs(r.mid - vx) < width * 1e-6);
+          return `Band ${b.band}: ${name} ${fx(b.from)} to ${fx(b.to)}\nAverage ${ACPL_OUTPUT}: ${fy(b.mean)}\nGames: ${fmtInt(b.n)}`;
+        },
+      });
+    }
+    // A jittered input's axis spans its values plus the jitter, so the shift cannot stretch it by a whole tick step.
+    const [xMin, xMax] = extentOf(x);
+    const xAxis = jitter ? { label: xLabel, domain: [xMin - jitter.amount, xMax + jitter.amount], nice: false } : { label: xLabel };
+    scatterPlot($("chart"), {
+      x: xAxis, y: { label: yLabel, zero: true }, points, lines, r: 3.5,
+      height: W => Math.round(Math.min(460, Math.max(260, W * 0.62))),
+      aria: `Scatter of ${ACPL_OUTPUT} against ${name} for ${P1.n} games${state.color ? ", colored by time_class" : ""}` +
+        (state.bands ? `, with the average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name}` : ""),
+    });
+
+    const legend = state.color
+      ? TIME_CLASSES.map((c, i) => ({ key: "dot", color: `var(--tc-${c})`, label: `${c} (${fmtInt(P1.classCounts[i])})` }))
+      : [{ key: "all", label: "One game" }];
+    if (state.bands) legend.push({ key: "marker", label: `Average ${ACPL_OUTPUT} in each of ${P1_BANDS} equal-width bands` });
+    $("legend").innerHTML = legendHTML(legend);
+
+    const nDistinct = P1.distinct[name];
+    const jitterText = jitter
+      ? `${name} takes only ${fmtInt(nDistinct)} values, so many games share each one: every point is shifted sideways at random by up to ±${jitter.text} (jitter seed ${state.seed}), so stacked points show. Hover over a point for its true value.`
+      : `${name} takes ${fmtInt(nDistinct)} different values, so points rarely stack and are drawn where they are, without jitter.`;
+    const empty = bandRows.filter(b => b.n === 0).length;
+    const bandText = state.bands
+      ? ` The ink line joins the average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name}, each ${fx(width)} ${info.axis} wide, at the middle of each band` +
+        (empty ? `; ${empty === 1 ? "one band holds" : `${empty} bands hold`} no games and ${empty === 1 ? "is" : "are"} skipped` : "") +
+        ". Bands with few games are noisy: hover over a marker, or open the table below, for each band's count."
+      : "";
+    $("caption").innerHTML = `<span class="fig-num">Figure 1.3.</span> ${esc(ACPL_OUTPUT)} against ${esc(name)} for all ${fmtInt(P1.n)} games${state.color ? ", colored by time_class" : ""}. ` +
+      esc(jitterText) + esc(bandText);
+
+    $("bands-details").hidden = !state.bands;
+    $("bands-caption").textContent = `Average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name} (${info.axis})`;
+    $("bands-body").innerHTML = bandRows.map(b => `<tr><th scope="row">${b.band}</th><td class="num">${fx(b.from)}</td><td class="num">${fx(b.to)}</td>` +
+      `<td class="num">${fmtInt(b.n)}</td><td class="num">${b.n ? fy(b.mean) : "no games"}</td></tr>`).join("");
+  }
+
+  function apply(changes) { Object.assign(state, changes); setStatus(panel, ""); draw(); }
+  sel.addEventListener("change", () => apply({ input: sel.value }));
+  color.addEventListener("change", () => apply({ color: color.checked }));
+  bands.addEventListener("change", () => apply({ bands: bands.checked }));
+  seed.addEventListener("change", () => {
+    const v = Number(seed.value);
+    if (seed.value.trim() === "" || !Number.isInteger(v) || v < 0 || v > SEED_MAX) {
+      setStatus(panel, `The seed must be a whole number from 0 to ${fmtInt(SEED_MAX)}. It stays at ${state.seed}.`, "error");
+      seed.value = state.seed;
+      return;
+    }
+    if (v !== state.seed) apply({ seed: v });
+  });
+  again.addEventListener("click", () => apply({ seed: state.seed === SEED_MAX ? 0 : state.seed + 1 }));
+  lock.addEventListener("change", () => { state.locked = lock.checked; show(); });
+  $("restore").addEventListener("click", () => apply({ ...DEFAULTS }));
+  draw();
+})();
+
 /* ---------- Partitions ----------
    Parts 3–4 share the regression partition and Parts 7–8 the classification partition
    (design decision 1). Each has a seed, a lock-seed checkbox that starts unchecked, a
    training share, K, and Restore defaults. Other panels call onPartitionChange(task, fn). */
 
 const PARTITION_DEFAULTS = Object.freeze({ seed: 381, sharePct: 70, k: 5, locked: false });
-const SEED_MAX = 4294967295;
 const TASKS = {
   regression: { label: "Regression", data: ACPL, prefix: "reg", parts: "Parts 3 and 4" },
   classification: { label: "Classification", data: GAMES, prefix: "cls", parts: "Parts 7 and 8" },
