@@ -271,3 +271,17 @@ Verify: At the default settings, print all 21 error values. Then change the seed
 ````text
 All seven decisions confirmed. Keep the tolerance at 1%: it was fixed before the results, so it stays. Beside the benchmark table, state the selection rule in one line: lowest cross-validated error, preferring the candidate with fewer parameters when it is within 1%. Then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: The benchmark panel works.
+
+Ask: Add the parameter space search diagram to Part 3. For the degree-1 model, draw the level curves of C(β) over the intercept β0 and slope β1 on the standardized input, mark the least-squares solution, and draw the path gradient descent takes from a starting guess the reader sets, with controls for the learning rate η and the tolerance. Show the iteration count. For the optimal polynomial, draw the same map over [β1 and β2], holding the other coefficients at their estimates, and tell the reader which two are shown.
+
+Constraints: C(β) is the mean squared error. A learning rate that diverges shows a clear message instead of a broken chart.
+
+Verify: Print where gradient descent stops at the default settings and its distance from the least-squares solution.
+````
+
+````text
+All seven decisions confirmed. State the stopping rule in the panel's caption. Then commit index.html, CLAUDE.md and prompt-log.md.
+````

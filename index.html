@@ -700,6 +700,12 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
     linear-gradient(var(--key-color, var(--ink)), var(--key-color, var(--ink))) center / 100% 2px no-repeat;
 }
 .key-outline::before { border-radius: 2px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--ink); }
+.key-ring::before    { border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--key-color, var(--ink)); }
+.key-cross::before   {        /* the least-squares solution on a parameter-space map */
+  background:
+    linear-gradient(45deg, transparent 41%, var(--ink) 41%, var(--ink) 59%, transparent 59%),
+    linear-gradient(-45deg, transparent 41%, var(--ink) 41%, var(--ink) 59%, transparent 59%);
+}
 .key-dash::before    { border-top-style: dashed; }
 .key-m1::before { border-top-color: var(--model-1); }
 .key-m2::before { border-top-color: var(--model-2); }
@@ -763,7 +769,11 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .chart .knot { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
 .chart .ref-line { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 4; }  /* tuned value, diagonal */
 .chart .path-step { fill: none; stroke: var(--ink); stroke-width: 1.5; }
-.chart .contour { fill: none; stroke: var(--axis); stroke-width: 1; }
+.chart .contour { fill: none; stroke: var(--axis); stroke-width: 1; stroke-linecap: round; }
+.chart .contour-label { font-size: 11px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.chart .gd-path { stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .target-mark { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.chart .start-mark { fill: var(--surface); stroke: var(--ink); stroke-width: 2.5; }
 .chart .hit { fill: transparent; stroke: none; }   /* larger hover targets than the marks */
 .chart .line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .marker { stroke: var(--surface); stroke-width: 1.5; }
@@ -853,6 +863,14 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .selection-note { max-width: var(--measure); margin: 1rem 0 1.25rem; }
 #p3-pva-legend { margin-bottom: 0.75rem; }
 .chart .bar-cv { fill: var(--ink); }
+.start-pair { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; }
+.start-pair > legend { grid-column: 1 / -1; margin-bottom: 0.25rem; }
+.start-pair > label { display: grid; gap: 0.25rem; font-size: 0.875rem; color: var(--ink-2); }
+.map-figure + .map-figure { margin-top: 2rem; }
+.map-title { margin: 0 0 0.25rem; }
+.map-result { margin: 0 0 0.5rem; font-variant-numeric: tabular-nums; }
+.map-message { margin: 0 0 0.75rem; color: var(--ink); }
+.map-legend { margin-bottom: 0.5rem; }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -1246,6 +1264,65 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <div id="p3-fits-chart"></div>
             <figcaption id="p3-fits-caption"></figcaption>
           </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p3-search">
+      <div class="panel-head">
+        <h3>Searching the parameter space: gradient descent</h3>
+        <button type="button" class="link-button" id="p3-search-restore">Restore defaults</button>
+        <p class="panel-sub">Level curves of <var>C</var>(<var>β</var>), the mean squared error on the training rows, and the path gradient descent takes to its minimum.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label class="field-label" for="p3-eta"><span>Learning rate <var>η</var></span><output id="p3-eta-out" for="p3-eta"></output></label>
+              <input type="range" id="p3-eta" min="0.01" max="1.2" step="0.01">
+            </div>
+            <div class="field">
+              <label for="p3-tol">Tolerance on ‖∇<var>C</var>(<var>β</var>)‖</label>
+              <select id="p3-tol">
+                <option value="0.1">0.1</option>
+                <option value="0.01">0.01</option>
+                <option value="0.001">0.001</option>
+                <option value="0.0001">0.0001</option>
+                <option value="0.00001">0.00001</option>
+              </select>
+            </div>
+            <fieldset class="field start-pair">
+              <legend>Start, degree 1</legend>
+              <label><span><var>β</var><sub>0</sub></span><input type="number" id="p3-start1-a" step="any" inputmode="decimal"></label>
+              <label><span><var>β</var><sub>1</sub></span><input type="number" id="p3-start1-b" step="any" inputmode="decimal"></label>
+            </fieldset>
+            <fieldset class="field start-pair" id="p3-start2">
+              <legend id="p3-start2-legend">Start, optimal polynomial</legend>
+              <label><span><var>β</var><sub>1</sub></span><input type="number" id="p3-start2-a" step="any" inputmode="decimal"></label>
+              <label><span><var>β</var><sub>2</sub></span><input type="number" id="p3-start2-b" step="any" inputmode="decimal"></label>
+            </fieldset>
+          </div>
+          <p class="hint" id="p3-search-hint">Each step moves <var>β</var> against the gradient: <var>β</var> ← <var>β</var> − <var>η</var> ∇<var>C</var>(<var>β</var>). The search stops when ‖∇<var>C</var>(<var>β</var>)‖ falls below the tolerance, or after 10,000 steps. Click a map to start from that point.</p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure map-figure">
+            <h4 class="map-title" id="p3-map1-title">Degree 1: <var>β</var><sub>0</sub> and <var>β</var><sub>1</sub></h4>
+            <p class="map-result" id="p3-map1-result" aria-live="polite"></p>
+            <p class="note map-message" id="p3-map1-message" hidden></p>
+            <div class="map-legend" id="p3-map1-legend"></div>
+            <div id="p3-map1"></div>
+            <figcaption id="p3-map1-caption"></figcaption>
+          </figure>
+          <figure class="figure map-figure" id="p3-map2-figure">
+            <h4 class="map-title" id="p3-map2-title"></h4>
+            <p class="map-result" id="p3-map2-result" aria-live="polite"></p>
+            <p class="note map-message" id="p3-map2-message" hidden></p>
+            <div class="map-legend" id="p3-map2-legend"></div>
+            <div id="p3-map2"></div>
+            <figcaption id="p3-map2-caption"></figcaption>
+          </figure>
+          <p class="note" id="p3-map2-none" hidden></p>
         </div>
       </div>
       <p class="status" role="status"></p>
@@ -5701,6 +5778,7 @@ function fingerprint(text) {
    barChart(el, { categories, series, y, aria, highlight })
    linePlot(el, { x, y, series, vlines, aria })
    heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
+   levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria })
    x and y are axis specs: { label, domain, ticks, format, zero, nice }. aria describes the
    chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
 
@@ -5730,6 +5808,8 @@ function drawChart(el) {
   c.W = Math.max(CHART.minWidth, width);
   const out = RENDERERS[c.kind](c.spec, c.W, c.id);
   c.hover = out.hover;
+  c.invert = out.invert || null;          // pixel → data, for charts that take a click
+  c.tipAt = out.tipAt || null;            // a tooltip anywhere in the plot area
   el.innerHTML = out.svg + '<div class="tooltip" hidden></div>';
 }
 
@@ -5751,6 +5831,7 @@ function attachTooltip(el) {
         }
         if (text) break;
       }
+      if (!text && el._chart.tipAt) text = el._chart.tipAt(px, py);
     }
     if (!text) { hide(); return; }
     tip.textContent = text;
@@ -6044,7 +6125,150 @@ function renderHeatmap(spec, W) {
   return { svg: s + "</svg>", hover: [] };
 }
 
-const RENDERERS = { xy: renderXY, bars: renderBars, heatmap: renderHeatmap };
+// --- Renderer: level curves of a function of two coefficients (parameter-space maps) ---
+
+// Marching squares: the segments where the grid function crosses `level`, interpolated
+// linearly along each cell's edges. values[j * (nx + 1) + i] is the function at grid point
+// (i, j), with j counting up from the bottom. Returns segments in grid units.
+function levelSegments(values, nx, ny, level) {
+  const out = [], at = (i, j) => values[j * (nx + 1) + i];
+  const cross = (va, vb) => (level - va) / (vb - va);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const v00 = at(i, j), v10 = at(i + 1, j), v11 = at(i + 1, j + 1), v01 = at(i, j + 1);
+    const code = (v00 > level) | ((v10 > level) << 1) | ((v11 > level) << 2) | ((v01 > level) << 3);
+    if (code === 0 || code === 15) continue;
+    const B = () => [i + cross(v00, v10), j], R = () => [i + 1, j + cross(v10, v11)];
+    const T = () => [i + cross(v01, v11), j + 1], L = () => [i, j + cross(v00, v01)];
+    const centerAbove = (v00 + v10 + v11 + v01) / 4 > level;
+    const pairs = {
+      1: [[L, B]], 2: [[B, R]], 3: [[L, R]], 4: [[R, T]], 6: [[B, T]], 7: [[L, T]], 8: [[T, L]],
+      9: [[B, T]], 11: [[R, T]], 12: [[L, R]], 13: [[B, R]], 14: [[L, B]],
+      5: centerAbove ? [[B, R], [T, L]] : [[L, B], [R, T]],
+      10: centerAbove ? [[L, B], [R, T]] : [[B, R], [T, L]],
+    }[code];
+    for (const [p, q] of pairs) out.push([...p(), ...q()]);
+  }
+  return out;
+}
+
+// Both axes get the same scale, so a level curve keeps its true shape and the path of
+// gradient descent crosses the curves at right angles. `box` is the region that must show;
+// the shorter side is widened to fit the plot's shape.
+function renderLevels(spec, W, id) {
+  const H = chartHeight(spec, W);
+  const [bx0, bx1] = spec.box.x, [by0, by1] = spec.box.y;
+  const m = { top: 12 + (spec.y.label ? 22 : 0), right: 16, bottom: 28 + (spec.x.label ? 22 : 0), left: 0 };
+  let xd, yd, yt, xt, left = 12 + 6 * CHART.charW;
+  for (let pass = 0; pass < 2; pass++) {
+    m.left = left;
+    const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+    const u = Math.max((bx1 - bx0) / pw, (by1 - by0) / ph), cx = (bx0 + bx1) / 2, cy = (by0 + by1) / 2;
+    xd = [cx - (u * pw) / 2, cx + (u * pw) / 2];
+    yd = [cy - (u * ph) / 2, cy + (u * ph) / 2];
+    xt = axisTicks(spec.x, xd, Math.max(2, Math.round(pw / 90)));
+    yt = axisTicks(spec.y, yd, Math.max(2, Math.round(ph / 50)));
+    left = 12 + Math.max(2, ...yt.values.map(v => yt.format(v).length)) * CHART.charW;
+    if (left === m.left) break;
+  }
+  const pw = W - m.left - m.right, ph = H - m.top - m.bottom;
+  const x = scaleLinear(xd, [m.left, W - m.right]), y = scaleLinear(yd, [H - m.bottom, m.top]);
+  const inside = (px, py) => px >= m.left && px <= W - m.right && py >= m.top && py <= H - m.bottom;
+  const clip = `chart-clip-${id}`;
+  let s = svgOpen(W, H, spec.aria);
+  s += `<defs><clipPath id="${clip}"><rect x="${m.left}" y="${m.top}" width="${pw}" height="${ph}"/></clipPath></defs>`;
+  for (const v of yt.values) {
+    const py = r1(y(v));
+    s += `<line class="gridline" x1="${m.left}" x2="${W - m.right}" y1="${py}" y2="${py}"/>`;
+    s += `<text x="${m.left - 8}" y="${py + 4}" text-anchor="end">${esc(yt.format(v))}</text>`;
+  }
+  for (const v of xt.values) {
+    const px = r1(x(v));
+    s += `<line class="gridline" x1="${px}" x2="${px}" y1="${m.top}" y2="${H - m.bottom}"/>`;
+    s += `<text x="${px}" y="${H - m.bottom + 19}" text-anchor="middle">${esc(xt.format(v))}</text>`;
+  }
+  s += `<line class="axis-line" x1="${m.left}" x2="${W - m.right}" y1="${H - m.bottom}" y2="${H - m.bottom}"/>`;
+  if (spec.x.label) s += `<text class="axis-title" x="${r1((m.left + W - m.right) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
+  if (spec.y.label) s += `<text class="axis-title" x="2" y="14">${esc(spec.y.label)}</text>`;
+
+  // Level curves on a grid of cells about 5 px wide.
+  const nx = Math.max(8, Math.round(pw / 5)), ny = Math.max(8, Math.round(ph / 5));
+  const values = new Float64Array((nx + 1) * (ny + 1));
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+    values[j * (nx + 1) + i] = spec.fn(xd[0] + ((xd[1] - xd[0]) * i) / nx, yd[0] + ((yd[1] - yd[0]) * j) / ny);
+  }
+  const gx = i => m.left + (i * pw) / nx, gy = j => H - m.bottom - (j * ph) / ny;
+  const placed = [], fmt = spec.levelFormat || fmtAuto;
+  let labels = "";
+  s += `<g clip-path="url(#${clip})">`;
+  for (const level of spec.levels || []) {
+    const segs = levelSegments(values, nx, ny, level);
+    if (!segs.length) continue;
+    let d = "", top = null;
+    for (const [i0, j0, i1, j1] of segs) {
+      const p0 = [gx(i0), gy(j0)], p1 = [gx(i1), gy(j1)];
+      d += `M${r1(p0[0])},${r1(p0[1])}L${r1(p1[0])},${r1(p1[1])}`;
+      for (const p of [p0, p1]) if (!top || p[1] < top[1]) top = p;
+    }
+    s += `<path class="contour" d="${d}"${tipAttr(`${spec.levelName || "Level"} ${fmt(level)}`)}/>`;
+    // Label each curve at its highest point, unless that is at the edge or crowds another label.
+    const text = fmt(level), w = text.length * CHART.charW;
+    if (top && top[1] > m.top + 10 && top[0] - w / 2 > m.left && top[0] + w / 2 < W - m.right &&
+        placed.every(q => Math.abs(q[1] - top[1]) > 14 || Math.abs(q[0] - top[0]) > (w + q[2]) / 2 + 6)) {
+      placed.push([top[0], top[1], w]);
+      labels += `<text class="contour-label" x="${r1(top[0])}" y="${r1(top[1] + 4)}" text-anchor="middle">${esc(text)}</text>`;
+    }
+  }
+  s += labels + "</g>";
+
+  const hover = [];
+  if (spec.path && spec.path.points.length) {
+    const P = spec.path, color = P.color || "var(--ink)";
+    let d = "";
+    P.points.forEach(([a, b], k) => { d += (k ? "L" : "M") + r1(x(a)) + "," + r1(y(b)); });
+    s += `<g clip-path="url(#${clip})"><path class="casing" d="${d}"/><path class="path-step gd-path" d="${d}"${styleAttr("stroke", color)}/>`;
+    const nMarks = Math.min(P.points.length, P.markers ?? P.points.length);
+    for (let k = 1; k < nMarks; k++) {
+      const [a, b] = P.points[k], px = x(a), py = y(b);
+      if (!inside(px, py)) continue;
+      s += `<circle class="marker" cx="${r1(px)}" cy="${r1(py)}" r="3"${styleAttr("fill", color)}/>`;
+      if (P.tip) hover.push({ x: px, y: py, pri: true, tip: P.tip(k) });
+    }
+    const [ea, eb] = P.points.at(-1), ex = x(ea), ey = y(eb);
+    if (P.points.length > 1 && inside(ex, ey)) {
+      s += `<circle class="marker" cx="${r1(ex)}" cy="${r1(ey)}" r="4.5"${styleAttr("fill", color)}/>`;
+      if (P.tip) hover.push({ x: ex, y: ey, pri: true, tip: P.tip(P.points.length - 1) });
+    }
+    s += "</g>";
+  }
+  if (spec.stop) {
+    const [a, b] = spec.stop.at, px = x(a), py = y(b);
+    if (inside(px, py)) {
+      s += `<circle class="marker" cx="${r1(px)}" cy="${r1(py)}" r="4.5"${styleAttr("fill", spec.stop.color)}/>`;
+      hover.push({ x: px, y: py, pri: true, tip: spec.stop.tip });
+    }
+  }
+  if (spec.target) {
+    const [a, b] = spec.target.at, px = x(a), py = y(b), k = 6;
+    const cross = `M${r1(px - k)},${r1(py - k)}L${r1(px + k)},${r1(py + k)}M${r1(px - k)},${r1(py + k)}L${r1(px + k)},${r1(py - k)}`;
+    s += `<path class="casing" d="${cross}"/><path class="target-mark" d="${cross}"/>`;
+    hover.push({ x: px, y: py, pri: true, tip: spec.target.tip });
+  }
+  if (spec.start) {
+    const [a, b] = spec.start.at, px = x(a), py = y(b);
+    if (inside(px, py)) {
+      s += `<circle class="start-mark" cx="${r1(px)}" cy="${r1(py)}" r="5.5"${styleAttr("stroke", spec.start.color)}/>`;
+      hover.push({ x: px, y: py, pri: true, tip: spec.start.tip });
+    }
+  }
+  const ax = scaleLinear([m.left, W - m.right], xd), ay = scaleLinear([H - m.bottom, m.top], yd);
+  return {
+    svg: s + "</svg>", hover,
+    invert: (px, py) => (inside(px, py) ? [ax(px), ay(py)] : null),
+    tipAt: spec.tipAt ? (px, py) => (inside(px, py) ? spec.tipAt(ax(px), ay(py)) : null) : null,
+  };
+}
+
+const RENDERERS = { xy: renderXY, bars: renderBars, heatmap: renderHeatmap, levels: renderLevels };
 
 // --- The helpers panels call ---
 
@@ -6114,6 +6338,7 @@ function linePlot(el, { x, y, series, vlines = [], aria, height }) {
 
 // values[i][j] for row i and column j; color(v) defaults to the correlation scale.
 function heatmap(el, spec) { mountChart(el, "heatmap", spec); }
+function levelMap(el, spec) { mountChart(el, "levels", spec); }
 
 // items: [{ label, key: "train" | "holdout" | "win" | "nowin" | "region-win" | "region-nowin" | "line" | "bar", color, dash }]
 function legendHTML(items) {
@@ -6819,6 +7044,8 @@ const REG_CANDIDATES = [
   { id: "knn", label: "Multivariate k-nearest neighbors", segment: 4, fit: (rows, s) => fitKNN(rows, s.k) },
 ];
 const SELECTION_TOLERANCE = 0.01;          // within 1% of the lowest cross-validated RMSE, prefer fewer parameters
+const regBenchmarkListeners = [];
+function onRegBenchmark(fn) { regBenchmarkListeners.push(fn); }
 
 function sumSquaredErrors(pred, rows) {
   let s = 0;
@@ -6971,7 +7198,7 @@ function benchmarkRegression(part, settings) {
         height: W => Math.round(Math.min(420, Math.max(260, W * 0.8))),
         aria: `Predicted against actual white_acpl for ${r.label}: in-sample RMSE ${f2(r.inSample)}, holdout RMSE ${f2(r.holdout)}.`,
       });
-      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${4 + n}.</span> ${esc(r.label)}: in-sample RMSE ${f2(r.inSample)}, holdout RMSE ${f2(r.holdout)} centipawns.`;
+      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${6 + n}.</span> ${esc(r.label)}: in-sample RMSE ${f2(r.inSample)}, holdout RMSE ${f2(r.holdout)} centipawns.`;
     });
   }
 
@@ -7014,6 +7241,7 @@ function benchmarkRegression(part, settings) {
         last = benchmarkRegression(PARTITIONS.regression, REG_SETTINGS);
         renderTable(last); renderErrorCharts(last); renderFits(last); renderPredicted(last); report(last);
         if (now) log(last); else logSoon(last);
+        regBenchmarkListeners.forEach(fn => fn(last, { now }));
       } finally {
         [fitsPanel, pvaPanel].forEach(p => p.removeAttribute("aria-busy"));
       }
@@ -7042,6 +7270,269 @@ function benchmarkRegression(part, settings) {
   onRegSettingsChange(() => recompute());
   showControls();
   window.P3_READY = recompute({ now: true });
+})();
+
+/* ---------- Part 3: searching the parameter space ----------
+   Gradient descent on C(β), the mean squared error on the training rows: for the degree-1
+   model over (β0, β1), and for the optimal polynomial over (β1, β2) with its other
+   coefficients held at their least-squares values. */
+
+const GD_DEFAULTS = Object.freeze({ eta: 0.1, tol: 0.001, start1: Object.freeze([0, 0]), start2: Object.freeze([0, 0]) });
+const GD_MAX_STEPS = 10000;
+
+// C(β) and ∇C(β) for a polynomial in z on the given rows, as functions of the coefficients in
+// `free` (indices into β0 … βd); the others stay at their least-squares values. They use the
+// moments G = XᵀX / N, c = Xᵀy / N and q = yᵀy / N:
+//   C(β) = (1/N) Σ (yᵢ − xᵢᵀβ)² = q − 2cᵀβ + βᵀGβ,   ∇C(β) = −(2/N) Σ (yᵢ − xᵢᵀβ) xᵢ = 2(Gβ − c),
+// the same values as summing over the rows, at a cost that does not grow with N.
+function polynomialCost(rows, degree, free) {
+  const fit = fitPolynomial(rows, degree), p = degree + 1, N = rows.length;
+  const G = new Float64Array(p * p), c = new Float64Array(p);
+  let q = 0;
+  for (const i of rows) {
+    const x = polyRow(fit.std.z(REG_KEY_X[i]), degree), y = REG_Y[i];
+    for (let a = 0; a < p; a++) {
+      c[a] += x[a] * y;
+      for (let b = 0; b < p; b++) G[a * p + b] += x[a] * x[b];
+    }
+    q += y * y;
+  }
+  for (let a = 0; a < p * p; a++) G[a] /= N;
+  for (let a = 0; a < p; a++) c[a] /= N;
+  q /= N;
+  const full = v => { const beta = Float64Array.from(fit.beta); free.forEach((j, k) => { beta[j] = v[k]; }); return beta; };
+  const cost = v => {
+    const b = full(v);
+    let s = q;
+    for (let a = 0; a < p; a++) { s -= 2 * c[a] * b[a]; for (let e = 0; e < p; e++) s += b[a] * G[a * p + e] * b[e]; }
+    return s;
+  };
+  const grad = v => {
+    const b = full(v);
+    return free.map(j => { let s = -c[j]; for (let e = 0; e < p; e++) s += G[j * p + e] * b[e]; return 2 * s; });
+  };
+  // On the map, C(β) is a bowl with Hessian 2·G2, G2 the 2 × 2 block of G for the free
+  // coefficients. Gradient descent converges when η is below 2 / (2 λmax(G2)) = 1 / λmax(G2).
+  const [j, k] = free, g11 = G[j * p + j], g12 = G[j * p + k], g22 = G[k * p + k];
+  const lamMax = (g11 + g22) / 2 + Math.sqrt(((g11 - g22) / 2) ** 2 + g12 * g12);
+  const solution = free.map(i => fit.beta[i]);
+  return { fit, degree, free, solution, cmin: cost(solution), cost, grad, G2: [g11, g12, g22], etaLimit: 1 / lamMax };
+}
+
+// β ← β − η ∇C(β) from the start until ‖∇C(β)‖ < tol. If C(β) ever rises above its value at
+// the start the run stops: on a bowl-shaped C(β) that happens only when η is too large, so the
+// steps overshoot the minimum by more each time and diverge.
+function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
+  let b = Array.from(start), g = problem.grad(b), gradNorm = Math.hypot(...g);
+  const c0 = problem.cost(b), path = [b], costs = [c0];
+  let status = "converged";
+  while (gradNorm >= tol) {
+    if (path.length - 1 === maxSteps) { status = "limit"; break; }
+    b = b.map((v, k) => v - eta * g[k]);
+    const cb = problem.cost(b);
+    path.push(b); costs.push(cb);
+    if (!Number.isFinite(cb) || cb > c0 * (1 + 1e-9)) { status = "diverged"; break; }
+    g = problem.grad(b); gradNorm = Math.hypot(...g);
+  }
+  const [s0, s1] = problem.solution;
+  return { status, steps: path.length - 1, path, costs, stop: b, gradNorm, cost: costs.at(-1), distance: Math.hypot(b[0] - s0, b[1] - s1) };
+}
+
+(function () {
+  const panel = document.getElementById("p3-search"), $ = id => document.getElementById(id);
+  const eta = $("p3-eta"), etaOut = $("p3-eta-out"), tol = $("p3-tol");
+  const starts = { start1: [$("p3-start1-a"), $("p3-start1-b")], start2: [$("p3-start2-a"), $("p3-start2-b")] };
+  const state = { eta: GD_DEFAULTS.eta, tol: GD_DEFAULTS.tol, start1: [...GD_DEFAULTS.start1], start2: [...GD_DEFAULTS.start2] };
+  const SUB = "₀₁₂₃₄";
+  const bname = j => `β${SUB[j]}`;
+  const bhtml = j => `<var>β</var><sub>${j}</sub>`;
+  const f4 = v => fmtNum(v, 4);
+  let maps = [], lastRuns = [];
+
+  function showControls() {
+    eta.value = state.eta;
+    etaOut.textContent = fmtNum(state.eta, 2);
+    eta.setAttribute("aria-valuetext", `η = ${fmtNum(state.eta, 2)}`);
+    tol.value = String(state.tol);
+    for (const key of ["start1", "start2"]) starts[key].forEach((el, k) => { el.value = String(state[key][k]); });
+  }
+
+  // The map shows the ellipse through the start, or through the default start if that is
+  // larger, so clicking inside the map does not change its scale.
+  function mapBox(pr, start, defStart) {
+    const excess = Math.max(pr.cost(start) - pr.cmin, pr.cost(defStart) - pr.cmin, 0.01 * pr.cmin);
+    const [g11, g12, g22] = pr.G2, det = g11 * g22 - g12 * g12;
+    const hx = 1.08 * Math.sqrt((excess * g22) / det), hy = 1.08 * Math.sqrt((excess * g11) / det);
+    const [s0, s1] = pr.solution;
+    return { box: { x: [s0 - hx, s0 + hx], y: [s1 - hy, s1 + hy] }, levels: Array.from({ length: 14 }, (_, j) => pr.cmin + excess * ((j + 1) / 6) ** 2) };
+  }
+
+  function resultText(m, run) {
+    const [a, b] = m.problem.free, at = `(${bhtml(a)}, ${bhtml(b)}) = (${f4(run.stop[0])}, ${f4(run.stop[1])})`;
+    const ls = `(${f4(m.problem.solution[0])}, ${f4(m.problem.solution[1])})`;
+    const steps = `${fmtInt(run.steps)} step${run.steps === 1 ? "" : "s"}`;
+    if (run.status === "converged") return `<strong>Converged after ${steps}</strong> at ${at}, ${fmtNum(run.distance, run.distance < 0.01 ? 6 : 4)} from the least-squares solution ${ls}. <var>C</var>(<var>β</var>) = ${fmtNum(run.cost, 4)}.`;
+    if (run.status === "limit") return `<strong>Stopped at the limit of ${fmtInt(GD_MAX_STEPS)} steps</strong> without reaching the tolerance: ‖∇<var>C</var>(<var>β</var>)‖ is still ${fmtNum(run.gradNorm, 4)}. The last point is ${fmtNum(run.distance, 4)} from the least-squares solution ${ls}.`;
+    return `<strong>Diverged:</strong> after ${steps}, <var>C</var>(<var>β</var>) rose above its starting value, ${fmtNum(run.costs[0], 2)}, so the search stopped.`;
+  }
+  function messageText(m, run) {
+    const limit = fmtNum(m.problem.etaLimit, 2);
+    if (run.status === "diverged") return `<strong>η = ${fmtNum(state.eta, 2)} is too large for this map.</strong> Each step overshoots the minimum by more than the last, so the path zigzags away from it. Here gradient descent converges only for η below ${limit}.`;
+    if (run.status === "limit") return state.eta >= m.problem.etaLimit - 0.005
+      ? `<strong>η = ${fmtNum(state.eta, 2)} is at the edge for this map.</strong> Each step overshoots the minimum by about as much as it gains, so the path bounces back and forth. Here gradient descent converges only for η below ${limit}.`
+      : `<strong>η = ${fmtNum(state.eta, 2)} is small for this tolerance.</strong> The steps shrink as the gradient flattens, and the search ran out of steps. A larger η or a looser tolerance finishes sooner.`;
+    return "";
+  }
+
+  function draw(m, run) {
+    const pr = m.problem, [a, b] = pr.free, color = `var(--model-${m.slot})`;
+    const { box, levels } = mapBox(pr, m.start, m.defStart);
+    // A path that zigzags (a step reverses the one before) is drawn for its first 60 steps
+    // only: thousands of overlapping zigzags would fill the map. The stopping point is still marked.
+    const zigzag = run.path.some((p, k) => k >= 2 &&
+      (p[0] - run.path[k - 1][0]) * (run.path[k - 1][0] - run.path[k - 2][0]) + (p[1] - run.path[k - 1][1]) * (run.path[k - 1][1] - run.path[k - 2][1]) < 0);
+    const cap = zigzag ? 60 : 2000, show = run.path.slice(0, cap + 1);
+    $(`p3-map${m.n}-result`).innerHTML = resultText(m, run) + (run.steps > cap ? ` The map draws the first ${fmtInt(cap)} of the ${fmtInt(run.steps)} steps.` : "");
+    const msg = messageText(m, run), note = $(`p3-map${m.n}-message`);
+    note.innerHTML = msg; note.hidden = !msg;
+    $(`p3-map${m.n}-legend`).innerHTML = legendHTML([
+      { key: "line", color: "var(--axis)", label: "Level curve of C(β)" },
+      { key: "cross", label: "Least-squares solution" },
+      { key: "ring", color, label: "Start" },
+      { key: "marker", color, label: "Gradient descent" },
+    ]);
+    const tipBeta = (v, c) => `${bname(a)} = ${f4(v[0])}, ${bname(b)} = ${f4(v[1])}\nC(β) = ${fmtNum(c, 2)}`;
+    levelMap($(`p3-map${m.n}`), {
+      x: { label: m.xLabel }, y: { label: m.yLabel }, box, levels, fn: (u, v) => pr.cost([u, v]),
+      levelFormat: v => fmtNum(v, v < 1e4 ? 0 : 0), levelName: "C(β) =",
+      path: { points: show, color, markers: 80, tip: k => `Step ${fmtInt(k)}\n${tipBeta(run.path[k], run.costs[k])}` },
+      stop: run.steps > cap ? { at: run.stop, color, tip: `Step ${fmtInt(run.steps)}, where the search stopped\n${tipBeta(run.stop, run.cost)}` } : null,
+      start: { at: m.start, color, tip: `Start\n${tipBeta(m.start, run.costs[0])}` },
+      target: { at: pr.solution, tip: `Least-squares solution\n${tipBeta(pr.solution, pr.cmin)}` },
+      tipAt: (u, v) => tipBeta([u, v], pr.cost([u, v])),
+      height: W => Math.round(Math.min(460, Math.max(300, W * 0.6))),
+      aria: `Level curves of C(β) over ${bname(a)} and ${bname(b)} for ${m.model}, with the least-squares solution at (${f4(pr.solution[0])}, ${f4(pr.solution[1])}) and the gradient descent path from (${f4(m.start[0])}, ${f4(m.start[1])}): ${run.status}, ${run.steps} steps.`,
+    });
+  }
+
+  // The stopping rule, with the tolerance now chosen, so each caption states it.
+  function stopRule() {
+    return `The search stops when ‖∇<var>C</var>(<var>β</var>)‖ falls below the tolerance, now ${String(state.tol)}, or after ${GD_MAX_STEPS.toLocaleString("en-US")} steps. ` +
+      `It stops sooner, and reports divergence, if <var>C</var>(<var>β</var>) rises above its value at the start, which happens only when η is above that limit.`;
+  }
+
+  function caption(m) {
+    const pr = m.problem, limit = fmtNum(pr.etaLimit, 2);
+    if (m.n === 1) {
+      return `<span class="fig-num">Figure 3.4.</span> Level curves of <var>C</var>(<var>β</var>) for the degree-1 model, in squared centipawns, over the intercept ${bhtml(0)} and the slope ${bhtml(1)} on the standardized input <var>z</var>. Both axes use the same scale. ` +
+        `Because <var>z</var> has mean 0 and variance 1 on the training rows, <var>C</var>(<var>β</var>) curves almost equally in every direction: the level curves are nearly circles and the path heads straight for the minimum. ` +
+        `On this map gradient descent converges for η below ${limit}. ${stopRule()} Hover for <var>C</var>(<var>β</var>) at any point.`;
+    }
+    const [g11, g12, g22] = pr.G2, steep = g22 > g11 ? 2 : 1;
+    const tilt = Math.abs((0.5 * Math.atan2(2 * g12, g11 - g22) * 180) / Math.PI) % 90, angle = Math.min(tilt, 90 - tilt);
+    return `<span class="fig-num">Figure 3.5.</span> The optimal polynomial, degree ${pr.degree}: level curves of <var>C</var>(<var>β</var>) over ${bhtml(1)} and ${bhtml(2)}, with ${m.heldHTML} held at ${m.heldPlural ? "their" : "its"} least-squares ${m.heldPlural ? "values" : "value"}. Both axes use the same scale. ` +
+      `The mean of <var>z</var><sup>2</sup> is ${fmtNum(g11, 2)} and the mean of <var>z</var><sup>4</sup> is ${fmtNum(g22, 2)}, so <var>C</var>(<var>β</var>) is steeper along ${bhtml(steep)}; ` +
+      `the mean of <var>z</var><sup>3</sup>, ${fmtNum(g12, 2)}, tilts the ellipses ${angle < 1 ? "by less than 1°" : `by about ${fmtNum(angle, 0)}°`}. ` +
+      `The steep direction sets the limit: gradient descent converges here only for η below ${limit}. ${stopRule()}`;
+  }
+
+  function run({ now = false } = {}) {
+    lastRuns = maps.map(m => ({ m, run: gradientDescent(m.problem, m.start, state.eta, state.tol) }));
+    for (const { m, run } of lastRuns) draw(m, run);
+    maps.forEach(m => { $(`p3-map${m.n}-caption`).innerHTML = caption(m); });
+    report();
+    if (now) log(); else logSoon();
+  }
+
+  function rebuild(bench, opts) {
+    const part = bench.part, d = bench.optimal.degree;
+    const m1 = { n: 1, slot: 1, model: "the degree-1 model", problem: polynomialCost(part.train, 1, [0, 1]), xLabel: "β₀ (intercept)", yLabel: "β₁ (slope on z)" };
+    maps = [m1];
+    const fig2 = $("p3-map2-figure"), none = $("p3-map2-none"), fs2 = $("p3-start2");
+    if (d >= 2) {
+      const pr = polynomialCost(part.train, d, [1, 2]);
+      const held = [0, ...Array.from({ length: d - 2 }, (_, k) => k + 3)];
+      const heldHTML = held.map(bhtml).join(held.length === 2 ? " and " : ", ").replace(/, ([^,]*)$/, " and $1");
+      const heldVals = held.map(j => `${bhtml(j)} = ${f4(pr.fit.beta[j])}`).join(", ");
+      maps.push({ n: 2, slot: d, model: `the optimal polynomial, degree ${d}`, problem: pr, heldHTML, heldPlural: held.length > 1, xLabel: "β₁ (coefficient on z)", yLabel: "β₂ (coefficient on z²)" });
+      $("p3-map2-title").innerHTML = `The optimal polynomial, degree ${d}: ${bhtml(1)} and ${bhtml(2)}, with ${heldVals} held fixed`;
+      $("p3-start2-legend").textContent = `Start, degree ${d}`;
+      fig2.hidden = false; none.hidden = true; fs2.disabled = false;
+    } else {
+      fig2.hidden = true; fs2.disabled = true;
+      none.hidden = false;
+      none.textContent = "The optimal polynomial at this partition is degree 1, the model in the first map, so it has no β2 and there is no second map.";
+    }
+    maps.forEach(m => { m.start = m.n === 1 ? state.start1 : state.start2; m.defStart = m.n === 1 ? GD_DEFAULTS.start1 : GD_DEFAULTS.start2; });
+    run(opts);
+  }
+
+  function report() {
+    reportResults("part3.gradient_descent", {
+      settings: { eta: state.eta, tolerance: state.tol, max_steps: GD_MAX_STEPS, stopping_rule: "stop when ‖∇C(β)‖ < tolerance or after max_steps steps; stop as diverged when C(β) rises above its value at the start; C(β) is the mean squared error on the training rows" },
+      maps: lastRuns.map(({ m, run }) => ({
+        model: m.model, degree: m.problem.degree, coefficients: m.problem.free.map(j => `beta${j}`),
+        held: Object.fromEntries(Array.from(m.problem.fit.beta, (v, j) => [`beta${j}`, v]).filter((_, j) => !m.problem.free.includes(j))),
+        start: [...m.start], status: run.status, steps: run.steps, stop: run.stop, cost_at_stop: run.cost, gradient_norm_at_stop: run.gradNorm,
+        least_squares: m.problem.solution, cost_min: m.problem.cmin, distance_from_least_squares: run.distance, eta_limit: m.problem.etaLimit,
+      })),
+    });
+  }
+
+  // Verify: where gradient descent stops and how far that is from least squares.
+  function log() {
+    console.log(`Part 3 gradient descent (η = ${state.eta}, tolerance ${state.tol} on ‖∇C(β)‖, at most ${GD_MAX_STEPS} steps):`);
+    for (const { m, run } of lastRuns) {
+      const [a, b] = m.problem.free;
+      const held = Array.from(m.problem.fit.beta, (v, j) => [j, v]).filter(([j]) => !m.problem.free.includes(j)).map(([j, v]) => `β${j} = ${v.toFixed(6)}`).join(", ");
+      console.log(`  ${m.model} over (β${a}, β${b})${held ? `, ${held} held` : ""}: ${run.status} after ${run.steps} steps from (${m.start.join(", ")})`);
+      console.log(`    stops at (${run.stop.map(v => v.toFixed(6)).join(", ")}); least squares (${m.problem.solution.map(v => v.toFixed(6)).join(", ")}); distance ${run.distance.toExponential(3)}; C(β) ${run.cost.toFixed(6)} against ${m.problem.cmin.toFixed(6)}; η limit ${m.problem.etaLimit.toFixed(4)}`);
+    }
+  }
+  const logSoon = debounce(log, 400);
+
+  // Controls
+  eta.addEventListener("input", () => { state.eta = Number(eta.value); showControls(); if (maps.length) run(); });
+  tol.addEventListener("change", () => { state.tol = Number(tol.value); if (maps.length) run(); });
+  for (const key of ["start1", "start2"]) starts[key].forEach((el, k) => el.addEventListener("change", () => {
+    const v = Number(el.value);
+    if (el.value.trim() === "" || !Number.isFinite(v) || Math.abs(v) > 1000) {
+      setStatus(panel, `A starting value must be a number between −1,000 and 1,000. It stays at ${fmtValue(state[key][k])}.`, "error");
+      el.value = String(state[key][k]);
+      return;
+    }
+    setStatus(panel, "");
+    state[key][k] = v;
+    if (maps.length) run();
+  }));
+  // A click on a map starts the search from that point.
+  for (const n of [1, 2]) {
+    const el = $(`p3-map${n}`);
+    el.addEventListener("click", ev => {
+      const svg = el.querySelector("svg"), c = el._chart;
+      if (!svg || !c || !c.invert) return;
+      const box = svg.getBoundingClientRect(), scale = box.width / c.W;
+      const at = c.invert((ev.clientX - box.left) / scale, (ev.clientY - box.top) / scale);
+      if (!at) return;
+      const key = n === 1 ? "start1" : "start2";
+      state[key][0] = Number(at[0].toFixed(2)); state[key][1] = Number(at[1].toFixed(2));
+      showControls();
+      run();
+    });
+  }
+  $("p3-search-restore").addEventListener("click", () => {
+    state.eta = GD_DEFAULTS.eta; state.tol = GD_DEFAULTS.tol;
+    state.start1.splice(0, 2, ...GD_DEFAULTS.start1); state.start2.splice(0, 2, ...GD_DEFAULTS.start2);
+    setStatus(panel, "");
+    showControls();
+    if (maps.length) run();
+  });
+
+  showControls();
+  onRegBenchmark((bench, opts) => {
+    try { rebuild(bench, opts); }
+    catch (err) { setStatus(panel, err.message, "error"); console.error(err); }
+  });
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */
