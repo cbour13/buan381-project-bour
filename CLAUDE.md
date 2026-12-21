@@ -14,9 +14,44 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 3. Training rows are blue dots; holdout rows are red triangles.
 4. Use course notation: C(β), β, λ, "expected in-sample error", "expected out-of-sample error".
 5. Select models on cross-validated error. The holdout partition only reports.
-6. Standardize with the training partition's mean and sample standard deviation (n − 1).
+6. Standardize with the mean and sample standard deviation (n − 1) of the rows a model is estimated on, and place spline knots at those rows' quantiles: in cross-validation, each fold's estimation rows; for the final fit, the whole training partition. The left-out fold and the holdout rows use those same values.
 7. Never rewrite text or numbers I wrote without asking.
 8. After each of my prompts, append it verbatim with the date to `prompt-log.md`.
+
+## Task facts
+
+- Regression predicts `white_acpl` from `white_rating`, `black_rating`, `n_moves`, `base_seconds`, `increment_seconds` and `time_class`. The key input is `white_rating`.
+- The regression metric is RMSE, in centipawns, because it is in the output's units, and chess players already read accuracy in centipawns.
+- Classification predicts `white_win` from `rating_diff`, `avg_rating`, `base_seconds`, `increment_seconds` and `time_class`.
+- Segment 4 and M4 are k-nearest neighbors: Segment 4 uses k = 15 and M4 uses k = 25.
+- The page has Parts 0–9: 0 is the introduction; 1–4 are the regression data, models, benchmark and tuning; 5–8 repeat those for classification; 9 is the closing. The full R and Python replication scripts follow Part 9 in collapsed sections (the instructions require them at the end of the page).
+
+## Design decisions
+
+1. Parts 3–4 share one seed, partition and set of folds, and Parts 7–8 share another.
+2. K runs from 3 to 10 plus K = n, and when K = n the tuning panels use K = 10 and say so.
+3. `time_class` enters as indicator variables with blitz as the baseline.
+4. k-nearest neighbors measures distance on inputs standardized with training statistics, indicators included.
+5. Every chart is SVG.
+6. Panels recompute when a control changes and show a busy message for anything slow.
+7. Part 2 fits its models on Part 3's training partition. Part 6 does the same with Part 7's.
+8. Cross-validated error: RMSE is the square root of the mean of the fold MSEs, AUC is pooled over out-of-fold predictions, accuracy is the mean over folds. State each definition in one line beside the benchmark tables.
+9. Decision-boundary maps use `rating_diff` × `avg_rating` only, with the clock held at the most common blitz control in the training partition. The caption says so.
+10. Probit gets hand-coded ridge and lasso with the same optimizer as logit. If the page and the scripts can't agree to three significant digits, mark it "not applicable" and tell the user why.
+11. Both replication scripts hand-code ridge and lasso on the page's λ scale. The Python script also checks the linear and logit results against scikit-learn at the tuned λ, with the λ conversion commented.
+12. Error colors: expected in-sample error is blue and holdout error red. In Parts 4 and 8 cross-validated error is red, as the instructions ask (holdout error is not plotted there); in Parts 3 and 7, where all three errors appear together, it is ink. Add a legend wherever the three errors appear together.
+13. The Part 1 correlation matrix uses all 2,000 rows.
+14. k-nearest-neighbor ties are broken by original row order.
+15. The linear probability model's count of fitted values outside [0, 1] is reported as it is.
+16. The two classes of `white_win` have their own pair of colors, different from the partition blue and red and colorblind-safe: White wins green (#008a17), any other result amber (#f2a600). Hollow (White wins) and filled (any other result) is a second cue. The same two colors, lightly, shade the regions of predicted class.
+
+## Page conventions (set with the skeleton)
+
+- Colors are CSS variables at the top of `index.html`. Blue `--train` (#257de0) and red `--holdout` (#ec4647) are used for data only; text, links, buttons and focus rings are ink. Model lines use `--model-1`…`--model-4` (orange, aqua, violet, magenta) in fixed order; the spline curve is ink. Classes use `--class-win` and `--class-nowin`, and their light tints `--region-win` and `--region-nowin`. The class scatter (Part 5) colors points by class; partition plots (Parts 7–8) keep blue dots and red triangles and show the class by hollow or filled.
+- The data sit between the `BEGIN`/`END EMBEDDED DATA` markers as `ACPL` and `GAMES` (`{file, columns, rows}`). Never edit them by hand: run `python3 scripts/embed_data.py` after a clean file changes; `--check` reports whether the page is current.
+- The page logs each dataset's row and column counts to the console on load.
+- Panel markup follows the comments in the CSS: `.panel` > `.panel-head` (title, "Restore defaults" button) > `.panel-body.has-controls` (`.controls`, `.panel-output`) > `.status` (busy message, `aria-busy` on the panel). Panel scripts go after the data script.
+- Chart helpers draw at the container's pixel width, so chart text stays 12 px on a phone; a fixed viewBox scaled down shrinks it.
 
 ## Layout
 
@@ -24,9 +59,10 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 - `data/raw/`: Lichess downloads, untouched. The full downloads (`*.parquet`, `*.zst`, `*.pgn`) are gitignored (too large for GitHub).
 - `scripts/prep/`: scripts that turn `data/raw/` into `data/clean/`. `prep_acpl.py` builds `data/clean/acpl.csv`; `explore_acpl.py` was the exploration that preceded it.
 - `data/clean/`: the cleaned samples the page embeds.
+- `scripts/embed_data.py`: copies `data/clean/*.csv` into `index.html` as JavaScript arrays.
 - `data/check/`: outputs used to verify the page's numbers.
 - `scripts/replication.py`, `scripts/replication.R`: reproduce the page's results outside the browser.
-- `codebook.md`: variable definitions. `proposal.md`: the project proposal. `prompt-log.md`: every prompt, verbatim, dated.
+- `codebook.md`: variable definitions. `prompt-log.md`: every prompt, verbatim, dated.
 - `docs/`: course instructions and reference material.
 - `archive/puzzles/`: the dropped puzzle-rating task, in the same layout; its script still runs there.
 

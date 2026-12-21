@@ -28,13 +28,13 @@ The project first tried to predict puzzle ratings. That task was dropped because
 | `index.html` | The interactive page |
 | `data/raw/` | Lichess downloads (not committed) |
 | `data/clean/` | Cleaned samples the page embeds |
+| `scripts/embed_data.py` | Copies `data/clean/*.csv` into `index.html` |
 | `data/check/` | Outputs used to verify the page's numbers |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
 | `docs/` | Course instructions and reference material |
 | `archive/puzzles/` | The dropped puzzle-rating task (script and data, same layout) |
 | `codebook.md` | Variable definitions |
-| `proposal.md` | Project proposal |
 | `prompt-log.md` | Every prompt given to the AI assistant, verbatim and dated |
 
 ## Setup
