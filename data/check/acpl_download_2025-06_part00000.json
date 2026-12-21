@@ -1,0 +1,12 @@
+{
+  "dataset": "https://huggingface.co/datasets/Lichess/standard-chess-games",
+  "file": "data/year=2025/month=06/train-00000-of-00065.parquet",
+  "url": "https://huggingface.co/datasets/Lichess/standard-chess-games/resolve/main/data/year=2025/month=06/train-00000-of-00065.parquet",
+  "files_in_month": 65,
+  "license": "CC0 (Lichess database)",
+  "obtained": "downloaded by this script",
+  "downloaded_at_utc": "2026-12-21T09:52:21+00:00",
+  "local_file": "data/raw/lichess_standard-chess-games_2025-06_train-00000-of-00065.parquet",
+  "bytes": 1006421631,
+  "sha256": "63b42b6d407ae40ddb78e19c92d0432ea62e8305021258e9b48669f1b19be8a7"
+}
