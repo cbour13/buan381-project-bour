@@ -893,6 +893,16 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .tune-table td.num, .tune-table th.num { white-space: nowrap; }
 .tune-table td.verdict { white-space: nowrap; }
 #p4-ranking { margin-bottom: 0.75rem; }
+/* Part 5: the class balance and the class histograms. White wins are hollow bars drawn over
+   the filled bars of any other result, on a ring of the surface color so the outline holds. */
+.balance-wrap { max-width: 34rem; }
+.chart .bar-win-over { fill: none; stroke: var(--class-win); stroke-width: 2; }
+.chart .bar-casing   { fill: none; stroke: var(--surface); stroke-width: 4; }
+.key-bar-win::before   { border-radius: 2px; background: var(--surface); box-shadow: inset 0 0 0 2px var(--class-win); }
+.key-bar-nowin::before { border-radius: 2px; background: var(--class-nowin); }
+.mini-table { font-size: 0.875rem; }
+.mini-table caption { padding: 0.5rem 0.5rem 0.25rem; font-size: 0.8125rem; }
+.mini-table th, .mini-table td { padding: 0.375rem 0.5rem; }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -1459,7 +1469,189 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-5" aria-labelledby="part-5-title">
   <div class="wrap">
     <h2 id="part-5-title"><span class="part-kicker">Part 5 · Classification</span>The data and its descriptive features</h2>
-    <!-- Part 5 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 5 looks at the classification data before any model, with the same panels as Part 1. The data card and the variable table say where the games come from and what each column measures, and the class balance gives the accuracy any classifier has to beat. The distribution explorer then shows one variable at a time and the correlation matrix how each pair of numeric variables moves together. Two panels split the games by white_win: histograms of one input for each class, and a scatter of two inputs with each game marked by its class.</p>
+      <p>Look for:</p>
+      <ul>
+        <li>how close the two classes are in size, and how often always predicting the more common class is right;</li>
+        <li>the input whose two histograms differ most between White wins and any other result;</li>
+        <li>inputs so closely correlated that they carry nearly the same information;</li>
+        <li>where in the scatter the two classes mix, and where one of them is more common.</li>
+      </ul>
+    </div>
+
+    <div class="panel" id="p5-card">
+      <div class="panel-head"><h3>Data card</h3></div>
+      <dl class="data-card">
+        <dt>Source</dt>
+        <dd>The Lichess open database of rated games (CC0), through the Hugging Face dataset <a href="https://huggingface.co/datasets/Lichess/standard-chess-games">Lichess/standard-chess-games</a>: file 0 of the 65 files for June 2025, the same file as Part 1.</dd>
+        <dt>Date collected</dt>
+        <dd>Games played on 1 June 2025, from 00:00 to 13:31 UTC. The file was downloaded on 21 December 2026.</dd>
+        <dt>Rows and columns</dt>
+        <dd><span id="p5-shape"></span></dd>
+        <dt>One row</dt>
+        <dd>One rated game, seen from White's side, that ended normally or on time, with a bullet, blitz, rapid or classical clock. Games with and without engine evaluations are both included.</dd>
+        <dt>Sample</dt>
+        <dd>A simple random sample, seed 381, of the 1,382,596 games in the file that pass those filters. It is drawn apart from Part 1's sample: 4 games are in both.</dd>
+        <dt>Scope</dt>
+        <dd>Every input is known before the first move: the two players' ratings and the clock. The models predict the result of a game from its pairing and its time control alone.</dd>
+      </dl>
+    </div>
+
+    <div class="panel" id="p5-vars">
+      <div class="panel-head">
+        <h3 id="p5-vars-title">Variable table</h3>
+        <p class="panel-sub">One row per column of the data. Ratings are in the rating pool of the game's time class.</p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p5-vars-title" tabindex="0">
+        <table class="stack-table" role="table" aria-labelledby="p5-vars-title">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Variable</th><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">Type</th><th scope="col" role="columnheader">Units</th><th scope="col" role="columnheader">Definition</th></tr></thead>
+          <tbody id="p5-vars-body" role="rowgroup"></tbody>
+        </table>
+      </div>
+      <p class="note"><strong>Why rating_diff and avg_rating, not the two ratings.</strong> They carry the same information: White's rating is avg_rating + rating_diff / 2 and Black's is avg_rating − rating_diff / 2. Keeping all four would make the inputs perfectly collinear, so the two ratings are left out.</p>
+    </div>
+
+    <div class="panel" id="p5-balance">
+      <div class="panel-head">
+        <h3 id="p5-balance-title">Class balance</h3>
+        <p class="panel-sub">The two classes of white_win, over all <span data-fill="games-n"></span> games.</p>
+      </div>
+      <div class="table-wrap balance-wrap" role="region" aria-labelledby="p5-balance-title" tabindex="0">
+        <table class="balance-table" aria-labelledby="p5-balance-title">
+          <thead><tr><th scope="col">Class</th><th scope="col" class="num">white_win</th><th scope="col" class="num">Games</th><th scope="col" class="num">Share</th></tr></thead>
+          <tbody id="p5-balance-body"></tbody>
+        </table>
+      </div>
+      <p class="key-statement" id="p5-majority"></p>
+      <p class="note">Any other result is a Black win or a draw: 946 and 83 of the games, counted in the raw sample. The clean data keeps only white_win, so the page does not separate them.</p>
+    </div>
+
+    <div class="panel" id="p5-dist">
+      <div class="panel-head">
+        <h3>Distribution explorer</h3>
+        <button type="button" class="link-button" id="p5-dist-restore">Restore defaults</button>
+        <p class="panel-sub">One variable at a time, over all <span data-fill="games-n"></span> games.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label for="p5-dist-var">Variable</label>
+              <select id="p5-dist-var"></select>
+            </div>
+            <div class="field" id="p5-dist-full-field">
+              <label class="check"><input type="checkbox" id="p5-dist-full" aria-describedby="p5-dist-full-hint"> Show the full range</label>
+              <p class="hint" id="p5-dist-full-hint">Off, the bins cover the 1st to 99th percentiles of the variable, so the middle of a long tail has room; the caption counts the games beyond them. The statistics below always use every game.</p>
+            </div>
+          </div>
+          <dl class="stat-list" id="p5-dist-stats" aria-live="polite"></dl>
+          <p class="hint" id="p5-dist-hint"></p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p5-dist-chart"></div>
+            <figcaption id="p5-dist-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p5-corr">
+      <div class="panel-head">
+        <h3>Correlation matrix</h3>
+        <p class="panel-sub">The correlation of every pair of numeric variables, white_win included, over all <span data-fill="games-n"></span> games.</p>
+      </div>
+      <figure class="figure">
+        <div class="scale-key">
+          <span class="scale"><span>−1</span><span class="scale-bar" role="img" aria-label="Color scale: violet for −1, gray for 0, orange for +1"></span><span>+1</span></span>
+          <ul class="legend"><li class="key key-outline" id="p5-corr-key"></li></ul>
+        </div>
+        <div id="p5-corr-chart"></div>
+        <figcaption id="p5-corr-caption"></figcaption>
+      </figure>
+      <p class="key-statement" id="p5-corr-statement"></p>
+    </div>
+
+    <div class="panel" id="p5-hist">
+      <div class="panel-head">
+        <h3>Each input by class</h3>
+        <button type="button" class="link-button" id="p5-hist-restore">Restore defaults</button>
+        <p class="panel-sub">Histograms of one input for White wins and for any other result, on the same bins.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label for="p5-hist-input">Input</label>
+              <select id="p5-hist-input"></select>
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="p5-hist-full" aria-describedby="p5-hist-full-hint"> Show the full range</label>
+            </div>
+          </div>
+          <p class="hint" id="p5-hist-full-hint">Off, the bins cover the 1st to 99th percentiles of the input, so the middle of a long tail has room; the caption counts the games beyond them.</p>
+          <div class="table-wrap" role="region" aria-labelledby="p5-hist-by-class" tabindex="0">
+            <table class="mini-table">
+              <caption id="p5-hist-by-class"></caption>
+              <thead><tr><th scope="col">Statistic</th><th scope="col" class="num"><span class="key key-bar-win">White wins</span></th><th scope="col" class="num"><span class="key key-bar-nowin">Any other result</span></th></tr></thead>
+              <tbody id="p5-hist-by-class-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p5-hist-legend"></div>
+            <div id="p5-hist-chart"></div>
+            <figcaption id="p5-hist-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p5-scatter">
+      <div class="panel-head">
+        <h3>Two inputs, by class</h3>
+        <button type="button" class="link-button" id="p5-sc-restore">Restore defaults</button>
+        <p class="panel-sub">One numeric input on each axis, every game marked by its class, all <span data-fill="games-n"></span> games.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label for="p5-sc-x">Input on the horizontal axis</label>
+              <select id="p5-sc-x"></select>
+            </div>
+            <div class="field">
+              <label for="p5-sc-y">Input on the vertical axis</label>
+              <select id="p5-sc-y"></select>
+            </div>
+            <div class="field">
+              <label for="p5-sc-seed">Jitter seed</label>
+              <input type="number" id="p5-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p5-sc-seed-hint">
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="p5-sc-lock" aria-describedby="p5-sc-seed-hint"> Lock seed</label>
+            </div>
+            <div class="field">
+              <button type="button" class="btn btn-quiet" id="p5-sc-rejitter">New jitter</button>
+            </div>
+          </div>
+          <p class="hint" id="p5-sc-seed-hint">The seed sets the small random shift given to base_seconds and increment_seconds: sideways on the horizontal axis, up or down on the vertical. New jitter moves to the next seed; Lock seed holds the current one.</p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p5-sc-legend"></div>
+            <div id="p5-sc-chart"></div>
+            <figcaption id="p5-sc-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -5875,8 +6067,8 @@ function fingerprint(text) {
    such as "var(--train)". Hovering or tapping a mark shows its tooltip.
 
    scatterPlot(el, { x, y, points, lines, vlines, hlines, regions, aria })
-   histogram(el, { values | series, edges | bins, x, y, aria })     returns { edges, counts }
-   barChart(el, { categories, series, y, aria, highlight })
+   histogram(el, { values | series, edges | bins, x, y, aria, overlay, binTip })   returns { edges, counts }
+   barChart(el, { categories, series, y, aria, highlight }): a series' cls may be one per category
    linePlot(el, { x, y, series, vlines, aria })
    heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
    levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
@@ -6178,7 +6370,8 @@ function renderBars(spec, W) {
     series.forEach((sr, k) => {
       const v = sr.values[c];
       if (!Number.isFinite(v)) return;
-      s += `<path class="${esc(sr.cls || "")}" d="${barPath(x0 + k * (barW + gap), barW, y(0), y(v))}"${styleAttr("fill", sr.color)}${tipAttr(`${cat}\n${sr.name}: ${fv(v)}`)}/>`;
+      const cls = Array.isArray(sr.cls) ? sr.cls[c] : sr.cls;
+      s += `<path class="${esc(cls || "")}" d="${barPath(x0 + k * (barW + gap), barW, y(0), y(v))}"${styleAttr("fill", sr.color)}${tipAttr(`${cat}\n${sr.name}: ${fv(v)}`)}/>`;
     });
     const cx = r1(left + band * (c + 0.5)), strong = spec.highlight === c;
     s += `<text class="${strong ? "direct-label" : ""}" x="${cx}" y="${H - m.bottom + 18}" text-anchor="middle">` +
@@ -6441,19 +6634,29 @@ function scatterPlot(el, { x, y, points = [], lines = [], vlines = [], hlines = 
   mountChart(el, "xy", { x, y, aria, height, layers });
 }
 
-// One variable (values) or several side by side within each bin (series: [{ name, values, cls }]),
-// so no two colors overlap. Bins are [a, b) with the last one closed; edges default to
-// Sturges' count on a nice step.
-function histogram(el, { values, series, edges, bins, x = {}, y = { label: "Rows" }, aria, height }) {
+// Bin edges on a nice step that cover lo to hi: Sturges' count for n values, kept within 8 to
+// 30 bins, unless bins is given. The last edge lies above hi.
+function binEdges(lo, hi, n, bins) {
+  if (hi === lo) hi = lo + 1;
+  const count = bins || Math.min(30, Math.max(8, Math.ceil(Math.log2(n) + 1)));
+  const step = niceStep(hi - lo, count), start = Math.floor(lo / step) * step;
+  const edges = [start];
+  while (edges.at(-1) <= hi) edges.push(Number((edges.at(-1) + step).toPrecision(12)));
+  return edges;
+}
+
+// One variable (values) or several (series: [{ name, values, cls, scale, hollow }]). Several sit
+// side by side within each bin, so no two colors overlap; with overlay: true each spans the whole
+// bin, in order, so a filled series goes first and hollow ones are drawn over it on a ring of the
+// surface color. An overlay has one tooltip per bin: binTip(b, counts, edges), or every series' count.
+// scale multiplies a series' counts (100 / n gives a percent of its values). Bins are [a, b) with
+// the last one closed; edges default to binEdges over all the values.
+function histogram(el, { values, series, edges, bins, x = {}, y = { label: "Rows" }, aria, height, overlay = false, binTip }) {
   const groups = series || [{ name: "", values, cls: "bar-all" }];
   if (!edges) {
     let lo = Infinity, hi = -Infinity, n = 0;
     for (const g of groups) for (const v of g.values) { lo = Math.min(lo, v); hi = Math.max(hi, v); n++; }
-    if (hi === lo) hi = lo + 1;
-    const count = bins || Math.min(30, Math.max(8, Math.ceil(Math.log2(n) + 1)));
-    const step = niceStep(hi - lo, count), start = Math.floor(lo / step) * step;
-    edges = [start];
-    while (edges.at(-1) <= hi) edges.push(Number((edges.at(-1) + step).toPrecision(12)));
+    edges = binEdges(lo, hi, n, bins);
   }
   const nb = edges.length - 1;
   const binOf = v => {
@@ -6467,17 +6670,31 @@ function histogram(el, { values, series, edges, bins, x = {}, y = { label: "Rows
     for (const v of g.values) { const b = binOf(v); if (b >= 0) c[b]++; }
     return c;
   });
-  const items = [], ns = groups.length;
-  groups.forEach((g, k) => counts[k].forEach((c, b) => {
-    const w = (edges[b + 1] - edges[b]) / ns;
-    items.push({
-      x0: edges[b] + k * w, x1: edges[b] + (k + 1) * w, y0: 0, y1: c, cls: g.cls || "bar-all",
-      tip: `${g.name ? g.name + "\n" : ""}${fmtAuto(edges[b])} to ${fmtAuto(edges[b + 1])}: ${fmtInt(c)}`,
+  const layers = [], ns = groups.length;
+  if (!overlay) {
+    const items = [];
+    groups.forEach((g, k) => counts[k].forEach((c, b) => {
+      const w = (edges[b + 1] - edges[b]) / ns;
+      items.push({
+        x0: edges[b] + k * w, x1: edges[b] + (k + 1) * w, y0: 0, y1: c * (g.scale || 1), cls: g.cls || "bar-all",
+        tip: `${g.name ? g.name + "\n" : ""}${fmtAuto(edges[b])} to ${fmtAuto(edges[b + 1])}: ${fmtInt(c)}`,
+      });
+    }));
+    layers.push({ type: "rects", gap: 2, items });
+  } else {
+    let top = 0;
+    groups.forEach((g, k) => {
+      const items = counts[k].map((c, b) => ({ x0: edges[b], x1: edges[b + 1], y0: 0, y1: c * (g.scale || 1), cls: g.cls || "bar-all" }));
+      for (const it of items) top = Math.max(top, it.y1);
+      if (g.hollow) layers.push({ type: "rects", gap: 2, items: items.map(it => ({ ...it, cls: "bar-casing" })) });
+      layers.push({ type: "rects", gap: 2, items });
     });
-  }));
+    const tip = binTip ? (b => binTip(b, counts, edges))
+      : (b => `${fmtAuto(edges[b])} to ${fmtAuto(edges[b + 1])}\n` + groups.map((g, k) => `${g.name}: ${fmtInt(counts[k][b])}`).join("\n"));
+    layers.push({ type: "rects", extent: false, items: counts[0].map((_, b) => ({ x0: edges[b], x1: edges[b + 1], y0: 0, y1: top, cls: "hit", tip: tip(b) })) });
+  }
   mountChart(el, "xy", {
-    x: { ...x, domain: x.domain || [edges[0], edges[nb]], nice: false }, y: { ...y, zero: true }, aria, height,
-    layers: [{ type: "rects", gap: 2, items }],
+    x: { ...x, domain: x.domain || [edges[0], edges[nb]], nice: false }, y: { ...y, zero: true }, aria, height, layers,
   });
   return { edges, counts };
 }
@@ -6521,9 +6738,185 @@ for (const d of [ACPL, GAMES]) {
 // Seeds are whole numbers from 0 to 2^32 − 1, the range mulberry32 takes.
 const SEED_MAX = 4294967295;
 
-/* ---------- Part 1: the regression data ----------
-   Every statistic here uses all rows of data/clean/acpl.csv (design decision 13); no
-   partition is involved. Definitions are shortened from codebook.md. */
+/* ---------- Descriptive panels, shared by Parts 1 and 5 ----------
+   Every statistic here uses all rows of its file (design decision 13); no partition is
+   involved. A dataset's variables are listed as { name, role, type, units, axis, def, kind }.
+   kind is "numeric", "binary" (0 or 1: summarized and correlated as a number, drawn as two
+   bars) or "categorical"; left out, it follows type. Definitions are shortened from codebook.md. */
+
+const kindOf = v => v.kind || (v.type === "Numeric" ? "numeric" : "categorical");
+
+// Everything the descriptive panels draw from one dataset. numeric lists the output first;
+// top is the numeric input with the largest correlation with the output in absolute value.
+function describeData(ds, vars, output) {
+  const info = name => vars.find(v => v.name === name);
+  for (const c of ds.columns) if (!info(c)) console.error(`${ds.file}: column ${c} has no entry in the variable table`);
+  const n = ds.rows.length, cols = {};
+  for (const name of ds.columns) cols[name] = column(ds, name);
+  const numeric = vars.filter(v => kindOf(v) !== "categorical").map(v => v.name);
+  const inputs = numeric.filter(name => name !== output);
+  const summary = {}, distinct = {};
+  for (const name of numeric) { summary[name] = summarize(cols[name]); distinct[name] = new Set(cols[name]).size; }
+  const corr = numeric.map(a => numeric.map(b => (a === b ? 1 : correlation(cols[a], cols[b]))));
+  const o = numeric.indexOf(output);
+  const ranked = inputs.map(name => ({ name, r: corr[o][numeric.indexOf(name)] }))
+    .sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+  const classCounts = TIME_CLASSES.map(c => cols.time_class.filter(v => v === c).length);
+  return {
+    file: ds.file, columns: ds.columns, vars, output, n, cols, numeric, inputs, summary, distinct, corr, ranked,
+    top: ranked[0].name, classCounts, info, axisLabel: name => `${name} (${info(name).axis})`,
+  };
+}
+
+// Verify: the mean, median and standard deviation of every numeric variable, to check
+// against R and Python. The SD divides by n − 1; the median is R's and numpy's default.
+function logSummary(part, D) {
+  console.log(`${part} summary of ${D.file}, all ${D.n} rows (SD divides by n − 1):`);
+  for (const name of D.numeric) {
+    const s = D.summary[name];
+    console.log(`  ${name.padEnd(17)}  mean ${s.mean.toFixed(6).padStart(12)}  median ${s.median.toFixed(6).padStart(12)}  SD ${s.sd.toFixed(6).padStart(12)}`);
+  }
+}
+
+// The data card's size line and the variable table. Each cell carries its column name, so the
+// table can stack into one block per variable on a phone. tag { name, text } marks one row.
+function fillDataTables({ fill, shapeId, bodyId, D, tag }) {
+  document.querySelectorAll(`[data-fill="${fill}"]`).forEach(el => { el.textContent = fmtInt(D.n); });
+  document.getElementById(shapeId).textContent =
+    `${fmtInt(D.n)} rows and ${D.columns.length} columns: the output, ${D.output}, and ${D.columns.length - 1} inputs.`;
+  document.getElementById(bodyId).innerHTML = D.vars.map(v => `<tr role="row">
+  <th scope="row" role="rowheader"><code>${esc(v.name)}</code>${tag && v.name === tag.name ? ` <span class="tag">${esc(tag.text)}</span>` : ""}</th>
+  <td role="cell" data-label="Role">${esc(v.role)}</td><td role="cell" data-label="Type">${esc(v.type)}</td>
+  <td role="cell" data-label="Units">${esc(v.units)}</td><td role="cell" data-label="Definition">${esc(v.def)}</td></tr>`).join("");
+}
+
+// A select filled from groups of names; mark { name, text } adds text to one option.
+function fillSelect(sel, groups, mark) {
+  sel.innerHTML = groups.map(g => `<optgroup label="${esc(g.label)}">` +
+    g.names.map(name => `<option value="${esc(name)}">${esc(name)}${mark && name === mark.name ? esc(mark.text) : ""}</option>`).join("") +
+    "</optgroup>").join("");
+}
+// Bins with binEdges' step and count that cover the 1st to 99th percentiles of values, for a
+// long tail; values beyond the outer edges are left out of the chart.
+function centralEdges(values) {
+  const sorted = Float64Array.from(values).sort();
+  return binEdges(quantile(sorted, 0.01), quantile(sorted, 0.99), sorted.length);
+}
+const beyondEdges = (values, edges) => values.filter(v => v < edges[0] || v > edges.at(-1)).length;
+
+// The unit for a width: singular when it is 1 ("1 second per move", "1 rating point").
+const unitFor = (width, axis) => (width === 1 ? axis.replace(/(\w)s\b/, "$1") : axis);
+const statItems = items => items.map(([label, value, note]) =>
+  `<div><dt>${esc(label)}</dt><dd>${esc(value)}${note ? `<span class="stat-note">${esc(note)}</span>` : ""}</dd></div>`).join("");
+
+// The distribution explorer: a histogram of a numeric variable with its mean, median, standard
+// deviation, minimum and maximum, or a bar chart of a binary or categorical one with each class's
+// count and share. Its elements are `${prefix}-var`, -chart, -stats, -hint, -caption, -restore.
+// With rangeOption (Part 5), a numeric variable's bins cover its 1st to 99th percentiles unless
+// the -full checkbox is ticked; its statistics use every row either way.
+function distributionExplorer({ prefix, D, fig, mark, defaultVar, rangeOption = false }) {
+  const DEFAULTS = Object.freeze(rangeOption ? { variable: defaultVar, full: false } : { variable: defaultVar });
+  const state = { ...DEFAULTS };
+  const $ = id => document.getElementById(`${prefix}-${id}`);
+  const sel = $("var"), chart = $("chart"), stats = $("stats"), hint = $("hint"), caption = $("caption");
+  const full = rangeOption ? $("full") : null;
+  const figNum = `<span class="fig-num">Figure ${fig}.</span> `;
+  fillSelect(sel, [{ label: "Output", names: [D.output] }, { label: "Inputs", names: D.columns.filter(c => c !== D.output) }], mark);
+
+  function draw() {
+    const name = state.variable, info = D.info(name), kind = kindOf(info);
+    sel.value = name;
+    if (full) { full.checked = state.full; $("full-field").hidden = kind !== "numeric"; }
+    if (kind === "numeric") {
+      const limited = rangeOption && !state.full;
+      const { edges } = histogram(chart, {
+        values: D.cols[name], edges: limited ? centralEdges(D.cols[name]) : undefined, x: { label: D.axisLabel(name) }, y: { label: "Games" },
+        aria: limited ? `Histogram of ${name} over the bins that cover its 1st to 99th percentiles` : `Histogram of ${name} over all ${D.n} games`,
+      });
+      const s = D.summary[name], width = edges[1] - edges[0];
+      stats.innerHTML = statItems([
+        ["Mean", fmtNum(s.mean, 2)], ["Median", fmtNum(s.median, 2)], ["Standard deviation", fmtNum(s.sd, 2)],
+        ["Minimum", fmtValue(s.min)], ["Maximum", fmtValue(s.max)],
+      ]);
+      hint.textContent = `In ${info.axis}. The standard deviation divides by n − 1.`;
+      const bins = `in ${edges.length - 1} bins ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide. Each bin holds its left edge, and the last bin both edges.`;
+      if (!rangeOption) {
+        caption.innerHTML = `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} Hover over a bar for its count.`;
+      } else if (!limited) {
+        caption.innerHTML = `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} The bins cover every game, from ${fmtAuto(s.min)} to ${fmtAuto(s.max)}. Hover over a bar for its count.`;
+      } else {
+        const out = beyondEdges(D.cols[name], edges);
+        caption.innerHTML = `${figNum}Histogram of ${esc(name)}, ${bins} The bins run from ${fmtAuto(edges[0])} to ${fmtAuto(edges.at(-1))}, the ones that cover the 1st to 99th percentiles of all ${fmtInt(D.n)} games. ` +
+          (out ? `The ${out === 1 ? "one game" : `${fmtInt(out)} games`} beyond them ${out === 1 ? "is" : "are"} not drawn; tick Show the full range to include ${out === 1 ? "it" : "them"}.` : "Every game lies within them.") +
+          " Hover over a bar for its count.";
+      }
+    } else if (kind === "binary") {
+      const classes = info.classes, values = D.cols[name];
+      const counts = classes.map(c => values.filter(v => v === c.value).length), labels = classes.map(c => `${c.label} (${c.value})`);
+      barChart(chart, {
+        categories: labels, series: [{ name: "Games", values: counts, cls: classes.map(c => c.bar) }],
+        y: { label: "Games", format: v => fmtInt(v) }, format: v => fmtInt(v),
+        aria: `Bar chart of ${name}: ${labels.map((l, i) => `${l} ${counts[i]}`).join(", ")} games`,
+      });
+      // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
+      stats.innerHTML = statItems(labels.map((l, i) => [l, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / D.n, 2)}% of games`]));
+      hint.textContent = `${name} is 0 or 1, so the panel shows each class's count and share. Its mean, ${fmtNum(D.summary[name].mean, 4)}, is ${info.meanIs}.`;
+      caption.innerHTML = `${figNum}Games in each class of ${esc(name)}, out of ${fmtInt(D.n)}. ${esc(info.classNote)} Hover over a bar for its count.`;
+    } else {
+      const counts = D.classCounts;
+      barChart(chart, {
+        categories: TIME_CLASSES, series: [{ name: "Games", values: counts, cls: "bar-all" }],
+        y: { label: "Games", format: v => fmtInt(v) }, format: v => fmtInt(v),
+        aria: `Bar chart of ${name}: ${TIME_CLASSES.map((c, i) => `${c} ${counts[i]}`).join(", ")} games`,
+      });
+      // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
+      stats.innerHTML = statItems(TIME_CLASSES.map((c, i) => [c, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / D.n, 2)}% of games`]));
+      hint.textContent = "A categorical variable has no mean, median or standard deviation, so the panel shows each class's count and share.";
+      caption.innerHTML = `${figNum}Games in each ${esc(name)}, out of ${fmtInt(D.n)}. Rapid and classical games are counted together. Hover over a bar for its count.`;
+    }
+  }
+  sel.addEventListener("change", () => { state.variable = sel.value; draw(); });
+  if (full) full.addEventListener("change", () => { state.full = full.checked; draw(); });
+  $("restore").addEventListener("click", () => { Object.assign(state, DEFAULTS); draw(); });
+  draw();
+}
+
+// The correlation matrix: the output's cells with the top input are outlined, and that input's
+// name is in bold.
+function correlationHeatmap(el, D) {
+  const names = D.numeric, k = names.indexOf(D.top), o = names.indexOf(D.output);
+  heatmap(el, {
+    rows: names, cols: names, values: D.corr, outline: [[o, k], [k, o]], strongRows: [k], strongCols: [k],
+    aria: `Correlation matrix of ${names.length} numeric variables. ${D.top} has the largest correlation with ${D.output} in absolute value, ${fmtNum(D.ranked[0].r, 2)}.`,
+  });
+}
+
+// Discrete inputs take few whole-number values, so their points stack. In a scatter each point
+// moves by u × amount, with u uniform on (−1, 1) from the panel's jitter seed, one draw per row
+// in row order. The tooltip gives the true value. The ratings are not jittered.
+const JITTER = {
+  n_moves: { amount: 0.4, text: "0.4 full moves" },
+  base_seconds: { amount: 24, text: "24 seconds, 0.4 of the one-minute step between most clock settings" },
+  increment_seconds: { amount: 0.4, text: "0.4 seconds per move" },
+};
+
+// A panel's jitter seed field, Lock seed and New jitter (the next seed). apply(changes) redraws;
+// show() refreshes the controls.
+function bindJitterSeed(panel, { seed, lock, again }, state, apply, show) {
+  seed.addEventListener("change", () => {
+    const v = Number(seed.value);
+    if (seed.value.trim() === "" || !Number.isInteger(v) || v < 0 || v > SEED_MAX) {
+      setStatus(panel, `The seed must be a whole number from 0 to ${fmtInt(SEED_MAX)}. It stays at ${state.seed}.`, "error");
+      seed.value = state.seed;
+      return;
+    }
+    if (v !== state.seed) apply({ seed: v });
+  });
+  again.addEventListener("click", () => apply({ seed: state.seed === SEED_MAX ? 0 : state.seed + 1 }));
+  lock.addEventListener("change", () => { state.locked = lock.checked; show(); });
+}
+
+/* ---------- Part 1: the regression data ---------- */
 
 const ACPL_VARS = [
   { name: "white_acpl", role: "Output", type: "Numeric", units: "centipawns (hundredths of a pawn)", axis: "centipawns",
@@ -6541,105 +6934,25 @@ const ACPL_VARS = [
   { name: "time_class", role: "Input", type: "Categorical: bullet, blitz, rapid_classical", units: "none", axis: "",
     def: "Lichess's speed category, set by base_seconds + 40 × increment_seconds: bullet under 180 s, blitz under 480 s, rapid_classical from 480 s (rapid and classical merged)." },
 ];
-const varInfo = name => ACPL_VARS.find(v => v.name === name);
-for (const c of ACPL.columns) if (!varInfo(c)) console.error(`${ACPL.file}: column ${c} has no entry in the variable table`);
-const ACPL_NUMERIC = ACPL_VARS.filter(v => v.type === "Numeric").map(v => v.name);     // output first
 const ACPL_OUTPUT = "white_acpl";
-const ACPL_NUM_INPUTS = ACPL_NUMERIC.filter(n => n !== ACPL_OUTPUT);
-const axisLabel = name => `${name} (${varInfo(name).axis})`;
+const P1 = describeData(ACPL, ACPL_VARS, ACPL_OUTPUT);
+P1.key = P1.top;                                   // the key input
+const varInfo = P1.info;
+const ACPL_NUMERIC = P1.numeric;                   // output first
+const ACPL_NUM_INPUTS = P1.inputs;
+const axisLabel = P1.axisLabel;
+const KEY_MARK = { name: P1.key, text: " (key input)" };
 
-const P1 = (() => {
-  const n = ACPL.rows.length, cols = {};
-  for (const name of ACPL.columns) cols[name] = column(ACPL, name);
-  const summary = {}, distinct = {};
-  for (const name of ACPL_NUMERIC) { summary[name] = summarize(cols[name]); distinct[name] = new Set(cols[name]).size; }
-  const corr = ACPL_NUMERIC.map(a => ACPL_NUMERIC.map(b => (a === b ? 1 : correlation(cols[a], cols[b]))));
-  // The key input: the numeric input with the largest |r| with the output.
-  const ranked = ACPL_NUM_INPUTS.map(name => ({ name, r: corr[0][ACPL_NUMERIC.indexOf(name)] }))
-    .sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
-  const classCounts = TIME_CLASSES.map(c => cols.time_class.filter(v => v === c).length);
-  return { n, cols, summary, distinct, corr, ranked, key: ranked[0].name, classCounts };
-})();
-
-// Verify: the mean, median and standard deviation of every numeric variable, to check
-// against R and Python. The SD divides by n − 1; the median is R's and numpy's default.
-console.log(`Part 1 summary of ${ACPL.file}, all ${P1.n} rows (SD divides by n − 1):`);
-for (const name of ACPL_NUMERIC) {
-  const s = P1.summary[name];
-  console.log(`  ${name.padEnd(17)}  mean ${s.mean.toFixed(6).padStart(12)}  median ${s.median.toFixed(6).padStart(12)}  SD ${s.sd.toFixed(6).padStart(12)}`);
-}
+logSummary("Part 1", P1);
 reportResults("part1.summary", Object.fromEntries(ACPL_NUMERIC.map(name => [name, P1.summary[name]])));
 reportResults("part1.correlation", { variables: ACPL_NUMERIC, matrix: P1.corr, key_input: P1.key, key_input_r: P1.ranked[0].r });
 
-// Data card and variable table
-document.querySelectorAll('[data-fill="acpl-n"]').forEach(el => { el.textContent = fmtInt(P1.n); });
-document.getElementById("p1-shape").textContent =
-  `${fmtInt(P1.n)} rows and ${ACPL.columns.length} columns: the output, white_acpl, and ${ACPL.columns.length - 1} inputs.`;
-// Each cell carries its column name, so the table can stack into one block per variable on a phone.
-document.getElementById("p1-vars-body").innerHTML = ACPL_VARS.map(v => `<tr role="row">
-  <th scope="row" role="rowheader"><code>${esc(v.name)}</code>${v.name === P1.key ? ' <span class="tag">Key input</span>' : ""}</th>
-  <td role="cell" data-label="Role">${esc(v.role)}</td><td role="cell" data-label="Type">${esc(v.type)}</td>
-  <td role="cell" data-label="Units">${esc(v.units)}</td><td role="cell" data-label="Definition">${esc(v.def)}</td></tr>`).join("");
-
-// Shared by the two panels with controls: a select filled from a list of names.
-function fillSelect(sel, groups) {
-  sel.innerHTML = groups.map(g => `<optgroup label="${esc(g.label)}">` +
-    g.names.map(name => `<option value="${esc(name)}">${esc(name)}${name === P1.key ? " (key input)" : ""}</option>`).join("") +
-    "</optgroup>").join("");
-}
-const statItems = items => items.map(([label, value, note]) =>
-  `<div><dt>${esc(label)}</dt><dd>${esc(value)}${note ? `<span class="stat-note">${esc(note)}</span>` : ""}</dd></div>`).join("");
-
-/* Distribution explorer */
-(function () {
-  const DEFAULTS = Object.freeze({ variable: ACPL_OUTPUT });
-  const state = { ...DEFAULTS };
-  const sel = document.getElementById("p1-dist-var"), chart = document.getElementById("p1-dist-chart");
-  const stats = document.getElementById("p1-dist-stats"), hint = document.getElementById("p1-dist-hint");
-  const caption = document.getElementById("p1-dist-caption");
-  fillSelect(sel, [{ label: "Output", names: [ACPL_OUTPUT] }, { label: "Inputs", names: ACPL.columns.filter(c => c !== ACPL_OUTPUT) }]);
-
-  function draw() {
-    const name = state.variable, info = varInfo(name);
-    sel.value = name;
-    if (info.type === "Numeric") {
-      const { edges } = histogram(chart, {
-        values: P1.cols[name], x: { label: axisLabel(name) }, y: { label: "Games" },
-        aria: `Histogram of ${name} over all ${P1.n} games`,
-      });
-      const s = P1.summary[name], width = edges[1] - edges[0];
-      stats.innerHTML = statItems([
-        ["Mean", fmtNum(s.mean, 2)], ["Median", fmtNum(s.median, 2)], ["Standard deviation", fmtNum(s.sd, 2)],
-        ["Minimum", fmtValue(s.min)], ["Maximum", fmtValue(s.max)],
-      ]);
-      hint.textContent = `In ${info.axis}. The standard deviation divides by n − 1.`;
-      caption.innerHTML = `<span class="fig-num">Figure 1.1.</span> Histogram of ${esc(name)} over all ${fmtInt(P1.n)} games, in ${edges.length - 1} bins ${fmtAuto(width)} ${esc(info.axis)} wide. ` +
-        "Each bin holds its left edge, and the last bin both edges. Hover over a bar for its count.";
-    } else {
-      const counts = P1.classCounts;
-      barChart(chart, {
-        categories: TIME_CLASSES, series: [{ name: "Games", values: counts, cls: "bar-all" }],
-        y: { label: "Games", format: v => fmtInt(v) }, format: v => fmtInt(v),
-        aria: `Bar chart of ${name}: ${TIME_CLASSES.map((c, i) => `${c} ${counts[i]}`).join(", ")} games`,
-      });
-      // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
-      stats.innerHTML = statItems(TIME_CLASSES.map((c, i) => [c, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / P1.n, 2)}% of games`]));
-      hint.textContent = "A categorical variable has no mean, median or standard deviation, so the panel shows each class's count and share.";
-      caption.innerHTML = `<span class="fig-num">Figure 1.1.</span> Games in each ${esc(name)}, out of ${fmtInt(P1.n)}. Rapid and classical games are counted together. Hover over a bar for its count.`;
-    }
-  }
-  sel.addEventListener("change", () => { state.variable = sel.value; draw(); });
-  document.getElementById("p1-dist-restore").addEventListener("click", () => { Object.assign(state, DEFAULTS); draw(); });
-  draw();
-})();
+fillDataTables({ fill: "acpl-n", shapeId: "p1-shape", bodyId: "p1-vars-body", D: P1, tag: { name: P1.key, text: "Key input" } });
+distributionExplorer({ prefix: "p1-dist", D: P1, fig: "1.1", mark: KEY_MARK, defaultVar: ACPL_OUTPUT });
 
 /* Correlation matrix */
 (function () {
-  const names = ACPL_NUMERIC, k = names.indexOf(P1.key), o = names.indexOf(ACPL_OUTPUT);
-  heatmap(document.getElementById("p1-corr-chart"), {
-    rows: names, cols: names, values: P1.corr, outline: [[o, k], [k, o]], strongRows: [k], strongCols: [k],
-    aria: `Correlation matrix of ${names.length} numeric variables. ${P1.key} has the largest correlation with ${ACPL_OUTPUT} in absolute value, ${fmtNum(P1.ranked[0].r, 2)}.`,
-  });
+  correlationHeatmap(document.getElementById("p1-corr-chart"), P1);
   document.getElementById("p1-corr-caption").innerHTML = `<span class="fig-num">Figure 1.2.</span> ` +
     `Pearson correlations over all ${fmtInt(P1.n)} games. Violet cells are negative, orange positive and gray near 0; the value is printed in each cell. ` +
     `The outlined cells pair ${esc(ACPL_OUTPUT)} with the key input, whose name is in bold.`;
@@ -6652,14 +6965,6 @@ const statItems = items => items.map(([label, value, note]) =>
 
 /* Input-versus-output scatter */
 const P1_BANDS = 10;
-// Discrete inputs take few whole-number values, so their points stack. Each point moves
-// sideways by u × amount, with u uniform on (−1, 1) from the jitter seed, one draw per
-// row in row order. The tooltip gives the true value.
-const P1_JITTER = {
-  n_moves: { amount: 0.4, text: "0.4 full moves" },
-  base_seconds: { amount: 24, text: "24 seconds, 0.4 of the one-minute step between most clock settings" },
-  increment_seconds: { amount: 0.4, text: "0.4 seconds per move" },
-};
 
 // The mean output in k equal-width bands of x, from its minimum to its maximum. Each band
 // holds its left edge; the last also holds the maximum.
@@ -6682,7 +6987,7 @@ function bandAverages(x, y, k) {
   const panel = document.getElementById("p1-scatter");
   const $ = id => document.getElementById(`p1-sc-${id}`);
   const sel = $("input"), color = $("color"), bands = $("bands"), seed = $("seed"), lock = $("lock"), again = $("rejitter");
-  fillSelect(sel, [{ label: "Numeric inputs", names: ACPL_NUM_INPUTS }]);
+  fillSelect(sel, [{ label: "Numeric inputs", names: ACPL_NUM_INPUTS }], KEY_MARK);
   const y = P1.cols[ACPL_OUTPUT], tc = P1.cols.time_class;
   let u = null, uSeed = null;                       // the jitter draws for the current seed
 
@@ -6697,7 +7002,7 @@ function bandAverages(x, y, k) {
 
   function draw() {
     show();
-    const name = state.input, info = varInfo(name), x = P1.cols[name], jitter = P1_JITTER[name];
+    const name = state.input, info = varInfo(name), x = P1.cols[name], jitter = JITTER[name];
     if (uSeed !== state.seed) {
       const rng = mulberry32(state.seed);
       u = Float64Array.from(x, () => 2 * rng() - 1);
@@ -6762,17 +7067,7 @@ function bandAverages(x, y, k) {
   sel.addEventListener("change", () => apply({ input: sel.value }));
   color.addEventListener("change", () => apply({ color: color.checked }));
   bands.addEventListener("change", () => apply({ bands: bands.checked }));
-  seed.addEventListener("change", () => {
-    const v = Number(seed.value);
-    if (seed.value.trim() === "" || !Number.isInteger(v) || v < 0 || v > SEED_MAX) {
-      setStatus(panel, `The seed must be a whole number from 0 to ${fmtInt(SEED_MAX)}. It stays at ${state.seed}.`, "error");
-      seed.value = state.seed;
-      return;
-    }
-    if (v !== state.seed) apply({ seed: v });
-  });
-  again.addEventListener("click", () => apply({ seed: state.seed === SEED_MAX ? 0 : state.seed + 1 }));
-  lock.addEventListener("change", () => { state.locked = lock.checked; show(); });
+  bindJitterSeed(panel, { seed, lock, again }, state, apply, show);
   $("restore").addEventListener("click", () => apply({ ...DEFAULTS }));
   draw();
 })();
@@ -8333,6 +8628,226 @@ function tuneRegression(part, degree) {
     try { window.P4_READY = request(b, opts); }
     catch (err) { setStatus(tunePanel, err.message, "error"); console.error(err); }
   });
+})();
+
+/* ---------- Part 5: the classification data ----------
+   The Part 1 panels on data/clean/games.csv, over all rows (design decision 13), with the class
+   balance, histograms of an input for each class and a scatter of two inputs by class. A White
+   win is hollow green and any other result filled amber (design decision 16). */
+
+const GAMES_OUTPUT = "white_win";
+// The classes of white_win: label, bar class in a bar chart, legend key.
+const WIN_CLASSES = [
+  { value: 1, label: "White wins", bar: "bar-win", key: "win" },
+  { value: 0, label: "Any other result", bar: "bar-nowin", key: "nowin" },
+];
+const GAMES_VARS = [
+  { name: "white_win", role: "Output", type: "Binary: 0 or 1", kind: "binary", units: "none", axis: "",
+    def: "1 if White won the game (result 1-0); 0 if Black won or the game was drawn.",
+    classes: WIN_CLASSES, meanIs: "the share of games White won",
+    classNote: "White wins are the outlined green bar; any other result, a Black win or a draw, is the filled amber bar." },
+  { name: "rating_diff", role: "Input", type: "Numeric", units: "Lichess rating points", axis: "rating points",
+    def: "White's rating minus Black's, at the start of the game: positive when White is the higher rated." },
+  { name: "avg_rating", role: "Input", type: "Numeric", units: "Lichess rating points", axis: "rating points",
+    def: "The mean of the two players' ratings at the start of the game: how strong the pairing is." },
+  ...["base_seconds", "increment_seconds", "time_class"].map(varInfo),      // as in Part 1
+];
+const P5 = describeData(GAMES, GAMES_VARS, GAMES_OUTPUT);
+
+// Class counts and the accuracy of always predicting the more common class.
+const P5_BALANCE = (() => {
+  const y = P5.cols[GAMES_OUTPUT];
+  const classes = WIN_CLASSES.map(c => {
+    const games = y.filter(v => v === c.value).length;
+    return { ...c, games, share: games / P5.n };
+  });
+  const majority = classes.reduce((a, b) => (b.games > a.games ? b : a));
+  return { classes, majority, accuracy: majority.games / P5.n };
+})();
+
+// Each numeric input's mean, median and SD within each class (Figure 5.3's table).
+const P5_BY_CLASS = Object.fromEntries(P5.inputs.map(name => [name, Object.fromEntries(WIN_CLASSES.map(c => {
+  const s = summarize(P5.cols[name].filter((_, i) => P5.cols[GAMES_OUTPUT][i] === c.value));
+  return [c.value, { n: s.n, mean: s.mean, median: s.median, sd: s.sd }];
+}))]));
+
+// Verify: the class shares, the majority-class accuracy, and every numeric variable's summary.
+console.log(`Part 5 class balance of ${P5.file}, all ${P5.n} rows:`);
+for (const c of P5_BALANCE.classes) {
+  console.log(`  ${GAMES_OUTPUT} = ${c.value}, ${c.label.padEnd(16)} ${String(c.games).padStart(5)} games  ${(100 * c.share).toFixed(2)}%`);
+}
+console.log(`  Majority-class accuracy (always predict ${GAMES_OUTPUT} = ${P5_BALANCE.majority.value}, ${P5_BALANCE.majority.label.toLowerCase()}): ${(100 * P5_BALANCE.accuracy).toFixed(2)}%`);
+logSummary("Part 5", P5);
+reportResults("part5.class_balance", {
+  n: P5.n, classes: P5_BALANCE.classes.map(c => ({ white_win: c.value, label: c.label, games: c.games, share: c.share })),
+  majority_class: P5_BALANCE.majority.value, majority_class_accuracy: P5_BALANCE.accuracy,
+});
+reportResults("part5.summary", Object.fromEntries(P5.numeric.map(name => [name, P5.summary[name]])));
+reportResults("part5.correlation", { variables: P5.numeric, matrix: P5.corr, most_correlated_input: P5.top, most_correlated_r: P5.ranked[0].r });
+reportResults("part5.by_class", P5_BY_CLASS);
+
+fillDataTables({ fill: "games-n", shapeId: "p5-shape", bodyId: "p5-vars-body", D: P5 });
+
+/* Class balance */
+(function () {
+  const { classes, majority, accuracy } = P5_BALANCE;
+  document.getElementById("p5-balance-body").innerHTML = classes.map(c => `<tr>` +
+    `<th scope="row"><span class="key key-bar-${c.key}">${esc(c.label)}</span>${c === majority ? ' <span class="tag">More common</span>' : ""}</th>` +
+    `<td class="num">${c.value}</td><td class="num">${fmtInt(c.games)}</td><td class="num">${fmtNum(100 * c.share, 2)}%</td></tr>`).join("");
+  document.getElementById("p5-majority").innerHTML =
+    `<strong>Majority-class accuracy: ${fmtNum(100 * accuracy, 2)}%.</strong> ${esc(majority.label)} is the more common class, so always predicting it ` +
+    `(${GAMES_OUTPUT} = ${majority.value}) is right for ${fmtInt(majority.games)} of the ${fmtInt(P5.n)} games. A classifier in Parts 6 to 8 has to beat this accuracy to be worth using.`;
+})();
+
+distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top, rangeOption: true });
+
+/* Correlation matrix */
+(function () {
+  correlationHeatmap(document.getElementById("p5-corr-chart"), P5);
+  document.getElementById("p5-corr-key").textContent = `${GAMES_OUTPUT} with ${P5.top}`;
+  document.getElementById("p5-corr-caption").innerHTML = `<span class="fig-num">Figure 5.2.</span> ` +
+    `Pearson correlations over all ${fmtInt(P5.n)} games. ${GAMES_OUTPUT} is 0 or 1, so its correlation with an input is the point-biserial correlation. ` +
+    "Violet cells are negative, orange positive and gray near 0; the value is printed in each cell. " +
+    `The outlined cells pair ${esc(GAMES_OUTPUT)} with ${esc(P5.top)}, the input most correlated with it, whose name is in bold.`;
+  const [first, second] = P5.ranked;
+  document.getElementById("p5-corr-statement").innerHTML =
+    `<strong>${esc(first.name)} moves most with ${esc(GAMES_OUTPUT)}.</strong> Of the ${P5.inputs.length} numeric inputs, it has the largest correlation with ${esc(GAMES_OUTPUT)} in absolute value: ` +
+    `r\u00a0=\u00a0${fmtNum(first.r, 3)}, against ${fmtNum(second.r, 3)} for ${esc(second.name)}, the next largest.`;
+})();
+
+/* Each input by class: overlaid histograms */
+(function () {
+  const DEFAULTS = Object.freeze({ input: P5.top, full: false });
+  const state = { ...DEFAULTS };
+  const $ = id => document.getElementById(`p5-hist-${id}`);
+  const sel = $("input"), full = $("full");
+  fillSelect(sel, [{ label: "Numeric inputs", names: P5.inputs }]);
+  const y = P5.cols[GAMES_OUTPUT];
+  const [WIN, NOWIN] = P5_BALANCE.classes;         // White wins, any other result
+  const pct = v => `${fmtNum(v, 2)}%`;
+
+  function draw() {
+    sel.value = state.input;
+    full.checked = state.full;
+    const name = state.input, info = P5.info(name), x = P5.cols[name];
+    const values = c => x.filter((_, i) => y[i] === c.value);
+    // Off, the bins cover the 1st to 99th percentiles of all games, as in Figure 5.1; games
+    // beyond the outer edges are not drawn.
+    const edges = state.full ? undefined : centralEdges(x);
+    const series = [
+      { name: NOWIN.label, values: values(NOWIN), cls: "bar-nowin", scale: 100 / NOWIN.games },
+      { name: WIN.label, values: values(WIN), cls: "bar-win-over", hollow: true, scale: 100 / WIN.games },
+    ];
+    const tip = (b, counts, E) => {
+      const [c0, c1] = [counts[0][b], counts[1][b]];
+      return `${name} ${fmtAuto(E[b])} to ${fmtAuto(E[b + 1])}\n` +
+        `${WIN.label}: ${fmtInt(c1)} of ${fmtInt(WIN.games)} (${pct(100 * c1 / WIN.games)})\n` +
+        `${NOWIN.label}: ${fmtInt(c0)} of ${fmtInt(NOWIN.games)} (${pct(100 * c0 / NOWIN.games)})` +
+        (c0 + c1 ? `\nWhite won ${pct(100 * c1 / (c0 + c1))} of the ${c0 + c1 === 1 ? "one game" : `${fmtInt(c0 + c1)} games`} in this bin` : "");
+    };
+    const shown = histogram($("chart"), {
+      series, edges, overlay: true, binTip: tip,
+      x: { label: P5.axisLabel(name) }, y: { label: "Percent of the class's games", format: v => `${fmtNum(v, Number.isInteger(v) ? 0 : 1)}%` },
+      height: W => Math.round(Math.min(380, Math.max(260, W * 0.5))),
+      aria: `Overlaid histograms of ${name} for White wins and for any other result, each as a percent of its class's games`,
+    });
+    const E = shown.edges, nb = E.length - 1, width = E[1] - E[0];
+    const out = c => beyondEdges(values(c), E);
+    const outWin = out(WIN), outNo = out(NOWIN), outAll = outWin + outNo;
+    const outText = (w, o) => (!o ? (w === 1 ? "a White win" : "all White wins") : !w ? (o === 1 ? "another result" : "all other results")
+      : `${fmtInt(w)} White win${w === 1 ? "" : "s"}, ${fmtInt(o)} other result${o === 1 ? "" : "s"}`);
+    $("legend").innerHTML = legendHTML([
+      { key: "bar-win", label: `${WIN.label} (${fmtInt(WIN.games)} games)` },
+      { key: "bar-nowin", label: `${NOWIN.label} (${fmtInt(NOWIN.games)} games)` },
+    ]);
+    const rangeText = state.full
+      ? ` The bins cover every game, from ${fmtAuto(P5.summary[name].min)} to ${fmtAuto(P5.summary[name].max)}.`
+      : ` The bins run from ${fmtAuto(E[0])} to ${fmtAuto(E[nb])}, the ones that cover the 1st to 99th percentiles of all ${fmtInt(P5.n)} games. ` +
+        (outAll ? `The ${outAll === 1 ? "one game" : `${fmtInt(outAll)} games`} beyond them (${outText(outWin, outNo)}) ${outAll === 1 ? "is" : "are"} not drawn, so each class's bars add up to a little less than 100%; tick Show the full range to include ${outAll === 1 ? "it" : "them"}.`
+          : "Every game lies within them.");
+    $("caption").innerHTML = `<span class="fig-num">Figure 5.3.</span> Histograms of ${esc(name)} for the two classes on the same bins, ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide: ` +
+      "White wins as hollow green bars over the filled amber bars of any other result. " +
+      `Each bar is a percent of its own class's games, so the two shapes compare although the classes differ in size. Each bin holds its left edge, and the last bin both edges.${esc(rangeText)} Hover over a bin for its counts.`;
+    $("by-class").textContent = `${name} by class (${info.axis})`;
+    const byClass = P5_BY_CLASS[name];
+    $("by-class-body").innerHTML = [["Mean", "mean"], ["Median", "median"], ["Standard deviation", "sd"]].map(([label, k]) =>
+      `<tr><th scope="row">${label}</th><td class="num">${fmtNum(byClass[WIN.value][k], 2)}</td><td class="num">${fmtNum(byClass[NOWIN.value][k], 2)}</td></tr>`).join("");
+  }
+  sel.addEventListener("change", () => { state.input = sel.value; draw(); });
+  full.addEventListener("change", () => { state.full = full.checked; draw(); });
+  $("restore").addEventListener("click", () => { Object.assign(state, DEFAULTS); draw(); });
+  draw();
+})();
+
+/* Two inputs, by class */
+(function () {
+  const DEFAULTS = Object.freeze({ x: "rating_diff", y: "avg_rating", seed: 381, locked: false });
+  const state = { ...DEFAULTS };
+  const panel = document.getElementById("p5-scatter");
+  const $ = id => document.getElementById(`p5-sc-${id}`);
+  const selX = $("x"), selY = $("y"), seed = $("seed"), lock = $("lock"), again = $("rejitter");
+  for (const sel of [selX, selY]) fillSelect(sel, [{ label: "Numeric inputs", names: P5.inputs }]);
+  const win = P5.cols[GAMES_OUTPUT], n = P5.n;
+  const [WIN, NOWIN] = P5_BALANCE.classes;
+  let u = null, v = null, uSeed = null;             // jitter draws: u for the horizontal axis, v for the vertical
+
+  function show() {
+    selX.value = state.x;
+    selY.value = state.y;
+    // An input can't be on both axes: each select disables the other's choice.
+    for (const [sel, other] of [[selX, state.y], [selY, state.x]]) for (const o of sel.options) o.disabled = o.value === other;
+    seed.value = state.seed;
+    lock.checked = state.locked;
+    seed.disabled = again.disabled = state.locked;
+  }
+
+  function draw() {
+    show();
+    if (uSeed !== state.seed) {                      // n draws for the horizontal axis, then n for the vertical
+      const rng = mulberry32(state.seed);
+      u = Float64Array.from({ length: n }, () => 2 * rng() - 1);
+      v = Float64Array.from({ length: n }, () => 2 * rng() - 1);
+      uSeed = state.seed;
+    }
+    const xn = state.x, yn = state.y, xs = P5.cols[xn], ys = P5.cols[yn], jx = JITTER[xn], jy = JITTER[yn];
+    const points = xs.map((xv, i) => ({
+      x: jx ? xv + u[i] * jx.amount : xv, y: jy ? ys[i] + v[i] * jy.amount : ys[i],
+      cls: win[i] === WIN.value ? "pt-win" : "pt-nowin",
+      tip: `Row ${i + 1}: ${win[i] === WIN.value ? WIN.label.toLowerCase() : NOWIN.label.toLowerCase()} (${GAMES_OUTPUT} = ${win[i]})\n${xn}: ${fmtValue(xv)}\n${yn}: ${fmtValue(ys[i])}`,
+    }));
+    // A jittered input's axis spans its values plus the jitter, as in Part 1.
+    const axis = (name, j) => {
+      const [lo, hi] = extentOf(P5.cols[name]);
+      return j ? { label: P5.axisLabel(name), domain: [lo - j.amount, hi + j.amount], nice: false } : { label: P5.axisLabel(name) };
+    };
+    scatterPlot($("chart"), {
+      x: axis(xn, jx), y: axis(yn, jy), points, r: 3.5,
+      height: W => Math.round(Math.min(520, Math.max(280, W * 0.66))),
+      aria: `Scatter of ${yn} against ${xn} for ${n} games, White wins as hollow green circles and any other result as filled amber circles`,
+    });
+    $("legend").innerHTML = legendHTML([
+      { key: "win", label: `${WIN.label} (${fmtInt(WIN.games)} games)` },
+      { key: "nowin", label: `${NOWIN.label} (${fmtInt(NOWIN.games)} games)` },
+    ]);
+    const jitterText = (name, j, way) => j
+      ? `${name} takes only ${fmtInt(P5.distinct[name])} values, so every point is shifted ${way} at random by up to ±${j.text}`
+      : "";
+    const jittered = [jitterText(xn, jx, "sideways"), jitterText(yn, jy, "up or down")].filter(Boolean)
+      .map((t, k, all) => t + (k === all.length - 1 ? ` (jitter seed ${state.seed}).` : "."));
+    const plain = [[xn, jx], [yn, jy]].filter(([, j]) => !j).map(([name]) => name);
+    const plainText = plain.length === 2 ? `Neither ${plain[0]} nor ${plain[1]} is jittered: ratings are drawn where they are.`
+      : plain.length === 1 ? `${plain[0]} is not jittered.` : "";
+    $("caption").innerHTML = `<span class="fig-num">Figure 5.4.</span> ${esc(yn)} against ${esc(xn)} for all ${fmtInt(n)} games: a hollow green circle for a White win and a filled amber circle for any other result. ` +
+      "Points are drawn in row order, so neither class always lies on top. " + esc([...jittered, plainText].filter(Boolean).join(" ")) +
+      (jittered.length ? " Hover over a point for its true values." : " Hover over a point for its values.");
+  }
+
+  function apply(changes) { Object.assign(state, changes); setStatus(panel, ""); draw(); }
+  selX.addEventListener("change", () => apply({ x: selX.value }));
+  selY.addEventListener("change", () => apply({ y: selY.value }));
+  bindJitterSeed(panel, { seed, lock, again }, state, apply, show);
+  $("restore").addEventListener("click", () => apply({ ...DEFAULTS }));
+  draw();
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */

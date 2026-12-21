@@ -309,3 +309,23 @@ Tell me which inputs the lasso sets to zero in the multivariate model at its tun
 
 Add the conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: The regression task (Parts 1–4) is verified.
+
+Ask: Build Part 5 for the classification task:
+- the data card, variable table, distribution explorer and correlation matrix, as in Part 1;
+- class counts and shares, with the accuracy of always predicting the more common class;
+- overlaid histograms of a selected numeric input, split by white_win;
+- a scatter of two selected numeric inputs, colored by class.
+
+Constraints: Reuse the Part 1 components. The default scatter axes are [rating_diff and avg_rating].
+
+Verify: Print the class shares, the majority-class accuracy, and the mean, median and standard deviation of every numeric variable.
+````
+
+````text
+All eight decisions confirmed, with one change to decision 3: give the Part 5 distribution explorer the same range option as the by-class histogram, defaulting to the 1st to 99th percentiles with a "Show the full range" checkbox and a count of the games left out. The summary statistics beside it stay on all games. Don't change Part 1.
+
+Add the conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
+````
