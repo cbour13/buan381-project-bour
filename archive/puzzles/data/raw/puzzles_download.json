@@ -1,0 +1,9 @@
+{
+  "source": "https://database.lichess.org/lichess_db_puzzle.csv.zst",
+  "license": "CC0",
+  "obtained": "downloaded by this script",
+  "downloaded_at_utc": "2026-12-21T09:25:43+00:00",
+  "server_last_modified": "Tue, 01 Dec 2026 20:55:29 GMT",
+  "bytes": 311006374,
+  "sha256": "5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a"
+}
