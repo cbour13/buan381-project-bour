@@ -1,0 +1,208 @@
+{
+  "source": {
+    "dataset": "https://huggingface.co/datasets/Lichess/standard-chess-games",
+    "license": "CC0",
+    "file": "data/year=2025/month=06/train-00000-of-00065.parquet",
+    "url": "https://huggingface.co/datasets/Lichess/standard-chess-games/resolve/main/data/year=2025/month=06/train-00000-of-00065.parquet",
+    "local_file": "data/raw/lichess_standard-chess-games_2025-06_train-00000-of-00065.parquet",
+    "bytes": 1006421631,
+    "sha256": "63b42b6d407ae40ddb78e19c92d0432ea62e8305021258e9b48669f1b19be8a7",
+    "obtained": "already in data/raw/",
+    "file_modified_utc": "2026-12-21T09:52:21+00:00",
+    "covers_utc": [
+      "2025-06-01 00:00:00",
+      "2025-06-01 13:31:25"
+    ],
+    "rows": 1402911
+  },
+  "seed": 381,
+  "n": 2000,
+  "min_moves": 20,
+  "filters": {
+    "total": 1402911,
+    "rated": 1402911,
+    "eval": 132282,
+    "clock": 132095,
+    "moves": 115572,
+    "eligible": 114667
+  },
+  "eval_share_of_rated": 0.09429108475163428,
+  "covers_utc": {
+    "file": [
+      "2025-06-01 00:00:00",
+      "2025-06-01 13:31:25"
+    ],
+    "eligible": [
+      "2025-06-01 00:00:00",
+      "2025-06-01 13:31:25"
+    ]
+  },
+  "raw_sample_identical": true,
+  "dropped": [],
+  "clean_rows": 2000,
+  "summary": {
+    "white_acpl": {
+      "count": 2000.0,
+      "mean": 62.0305,
+      "std": 33.522,
+      "min": 5.92,
+      "25%": 38.3536,
+      "50%": 55.8655,
+      "75%": 79.2827,
+      "max": 308.56
+    },
+    "white_rating": {
+      "count": 2000.0,
+      "mean": 1599.4375,
+      "std": 425.1095,
+      "min": 435.0,
+      "25%": 1280.0,
+      "50%": 1605.5,
+      "75%": 1899.0,
+      "max": 3148.0
+    },
+    "black_rating": {
+      "count": 2000.0,
+      "mean": 1603.1705,
+      "std": 431.6032,
+      "min": 416.0,
+      "25%": 1286.0,
+      "50%": 1610.0,
+      "75%": 1906.0,
+      "max": 3071.0
+    },
+    "n_moves": {
+      "count": 2000.0,
+      "mean": 35.462,
+      "std": 13.1831,
+      "min": 20.0,
+      "25%": 26.0,
+      "50%": 32.0,
+      "75%": 41.0,
+      "max": 133.0
+    },
+    "base_seconds": {
+      "count": 2000.0,
+      "mean": 366.12,
+      "std": 359.7969,
+      "min": 0.0,
+      "25%": 180.0,
+      "50%": 300.0,
+      "75%": 600.0,
+      "max": 5400.0
+    },
+    "increment_seconds": {
+      "count": 2000.0,
+      "mean": 1.5265,
+      "std": 3.119,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 2.0,
+      "max": 45.0
+    }
+  },
+  "time_class": {
+    "bullet": 433,
+    "blitz": 893,
+    "rapid": 616,
+    "classical": 58
+  },
+  "correlation": {
+    "white_rating": -0.3277993821619052,
+    "black_rating": -0.31501386552748417,
+    "n_moves": -0.14613283336810048,
+    "base_seconds": -0.03662899688433931,
+    "increment_seconds": -0.01685936240533132
+  },
+  "distinct": {
+    "white_rating": 1153,
+    "black_rating": 1161,
+    "n_moves": 71,
+    "base_seconds": 23,
+    "increment_seconds": 15
+  },
+  "quartiles": {
+    "white_rating": [
+      1280.0,
+      1605.5,
+      1899.0
+    ],
+    "black_rating": [
+      1286.0,
+      1610.0,
+      1906.0
+    ],
+    "n_moves": [
+      26.0,
+      32.0,
+      41.0
+    ],
+    "base_seconds": [
+      180.0,
+      300.0,
+      600.0
+    ],
+    "increment_seconds": [
+      0.0,
+      0.0,
+      2.0
+    ]
+  },
+  "corr_white_black_rating": 0.9306710665890278,
+  "key_input": "white_rating",
+  "knots": {
+    "1": [
+      1605.5
+    ],
+    "2": [
+      1401.3333333333333,
+      1797.333333333333
+    ],
+    "3": [
+      1280.0,
+      1605.5,
+      1899.0
+    ],
+    "4": [
+      1213.0,
+      1491.6,
+      1724.3999999999999,
+      1970.0
+    ],
+    "5": [
+      1156.0,
+      1401.3333333333333,
+      1605.5,
+      1797.333333333333,
+      2011.0
+    ]
+  },
+  "spline_ranks": {
+    "1": [
+      5,
+      5
+    ],
+    "2": [
+      6,
+      6
+    ],
+    "3": [
+      7,
+      7
+    ],
+    "4": [
+      8,
+      8
+    ],
+    "5": [
+      9,
+      9
+    ]
+  },
+  "ties": false,
+  "time_class_agrees_with_clock_rule": 2000,
+  "scored_equals_n_moves_minus_1": 2000,
+  "white_checkmates": 326,
+  "built_at_utc": "2026-12-21T10:36:49+00:00"
+}

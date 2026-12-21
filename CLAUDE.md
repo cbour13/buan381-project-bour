@@ -2,8 +2,10 @@
 
 BUAN/ECON 381 project: one interactive HTML page with two chess tasks built on Lichess data.
 
-- **Regression:** predict a puzzle's rating.
+- **Regression:** predict White's average centipawn loss (`white_acpl`) in Lichess rated games with engine evaluations, from the ratings, the time control and the game length. The question is fair-play review: flag games far more accurate than expected. The prediction is made after the game ends, so `n_moves` is known.
 - **Classification:** predict whether White wins a game.
+
+The regression data, its filters and the white_acpl scoring conventions are in `codebook.md`. The earlier puzzle-rating task was dropped because its key input's spline knots tie; it is kept in `archive/puzzles/`.
 
 ## Standing rules
 
@@ -19,13 +21,14 @@ BUAN/ECON 381 project: one interactive HTML page with two chess tasks built on L
 ## Layout
 
 - `index.html`: the deliverable page.
-- `data/raw/`: Lichess downloads, untouched. The full downloads are gitignored (too large for GitHub).
-- `scripts/prep/`: scripts that turn `data/raw/` into `data/clean/`.
+- `data/raw/`: Lichess downloads, untouched. The full downloads (`*.parquet`, `*.zst`, `*.pgn`) are gitignored (too large for GitHub).
+- `scripts/prep/`: scripts that turn `data/raw/` into `data/clean/`. `prep_acpl.py` builds `data/clean/acpl.csv`; `explore_acpl.py` was the exploration that preceded it.
 - `data/clean/`: the cleaned samples the page embeds.
 - `data/check/`: outputs used to verify the page's numbers.
 - `scripts/replication.py`, `scripts/replication.R`: reproduce the page's results outside the browser.
 - `codebook.md`: variable definitions. `proposal.md`: the project proposal. `prompt-log.md`: every prompt, verbatim, dated.
 - `docs/`: course instructions and reference material.
+- `archive/puzzles/`: the dropped puzzle-rating task, in the same layout; its script still runs there.
 
 ## Environment
 

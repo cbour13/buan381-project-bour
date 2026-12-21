@@ -1,0 +1,115 @@
+{
+  "source": "data/raw/lichess_standard-chess-games_2025-06_train-00000-of-00065.parquet",
+  "seed": 381,
+  "n": 2000,
+  "filters": {
+    "total": 1402911,
+    "rated": 1402911,
+    "clock": 1401681,
+    "ended": 1397985,
+    "eligible": 1382596
+  },
+  "covers_utc": {
+    "file": [
+      "2025-06-01 00:00:00",
+      "2025-06-01 13:31:25"
+    ],
+    "eligible": [
+      "2025-06-01 00:00:00",
+      "2025-06-01 13:31:25"
+    ]
+  },
+  "raw_sample_identical": true,
+  "sample_with_evals": 207,
+  "sample_results": {
+    "1-0": 971,
+    "0-1": 946,
+    "1/2-1/2": 83
+  },
+  "dropped": [],
+  "clean_rows": 2000,
+  "class_counts": {
+    "1": 971,
+    "0": 1029
+  },
+  "smaller_class_share": 0.4855,
+  "majority_class_accuracy": 0.5145,
+  "summary": {
+    "white_win": {
+      "count": 2000.0,
+      "mean": 0.4855,
+      "std": 0.4999,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 1.0,
+      "max": 1.0
+    },
+    "rating_diff": {
+      "count": 2000.0,
+      "mean": 2.689,
+      "std": 109.6147,
+      "min": -767.0,
+      "25%": -31.0,
+      "50%": 0.0,
+      "75%": 33.0,
+      "max": 890.0
+    },
+    "avg_rating": {
+      "count": 2000.0,
+      "mean": 1676.3315,
+      "std": 397.8311,
+      "min": 447.5,
+      "25%": 1406.5,
+      "50%": 1690.0,
+      "75%": 1950.0,
+      "max": 3057.0
+    },
+    "base_seconds": {
+      "count": 2000.0,
+      "mean": 246.99,
+      "std": 246.6764,
+      "min": 0.0,
+      "25%": 60.0,
+      "50%": 180.0,
+      "75%": 300.0,
+      "max": 3600.0
+    },
+    "increment_seconds": {
+      "count": 2000.0,
+      "mean": 0.7515,
+      "std": 1.9379,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 0.0,
+      "75%": 1.0,
+      "max": 40.0
+    }
+  },
+  "time_class": {
+    "bullet": 742,
+    "blitz": 907,
+    "rapid": 334,
+    "classical": 17
+  },
+  "white_win_by_time_class": {
+    "bullet": 0.4394,
+    "blitz": 0.5072,
+    "rapid": 0.524,
+    "classical": 0.5882
+  },
+  "correlation": {
+    "rating_diff": 0.1764175114913844,
+    "avg_rating": -0.03284471135959221,
+    "base_seconds": 0.05084037104140026,
+    "increment_seconds": 0.017191335195808424
+  },
+  "distinct": {
+    "rating_diff": 419,
+    "avg_rating": 1444,
+    "base_seconds": 17,
+    "increment_seconds": 13
+  },
+  "time_class_agrees_with_clock_rule": 2000,
+  "built_at_utc": "2026-12-21T10:20:19+00:00"
+}

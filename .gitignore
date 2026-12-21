@@ -3,6 +3,7 @@
 lichess_db_*
 *.zst
 *.pgn
+*.parquet
 
 # OS and editor
 .DS_Store
