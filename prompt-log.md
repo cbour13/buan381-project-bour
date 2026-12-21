@@ -285,3 +285,27 @@ Verify: Print where gradient descent stops at the default settings and its dista
 ````text
 All seven decisions confirmed. State the stopping rule in the panel's caption. Then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: Parts 1–3 are verified. The regression models are the optimal polynomial, the spline, the linear multivariate model and k-nearest neighbors.
+
+Ask: Build Part 4 with a model selector.
+- Optimal polynomial and linear multivariate model: a ridge / lasso toggle and a λ slider on a grid starting at 0; tune λ by cross-validation with the same folds as Part 3; plot each coefficient against λ.
+- Spline: tune the number of interior knots (1–5).
+- k-nearest neighbors: tune k over [1, 3, 5, …, 51].
+- For every model, plot expected in-sample error in blue and cross-validated error in red against the tuning value, with a vertical line at the tuned value.
+- On the parameter space map from Part 3, draw the ridge circle or lasso diamond for the current λ and mark the regularized solution.
+- A summary table: model, what was tuned, tuned value, holdout error before, holdout error after, improved?
+
+Constraints: The penalized cost is exactly Cλ(β) = (1/n)Σ(y − ŷ)² + λΣβj² for ridge, or + λΣ|βj| for lasso, with the intercept unpenalized and inputs standardized with training statistics. Solve lasso by coordinate descent. At λ = 0 the coefficients must equal the unregularized ones. Say whether the ranking from Part 3 changed.
+
+Verify: Print each row of the summary table, and confirm the λ = 0 check passes for both penalized models. Tell me if any tuned value sits at the edge of its grid; if one does, widen that grid and rerun.
+````
+
+````text
+All nine decisions confirmed. Two captions: state that the polynomial penalty acts on the powers of z without re-standardizing each power, and label the 0-knot setting as a straight line. Keep the Part 3 knots slider at 1 to 5.
+
+Tell me which inputs the lasso sets to zero in the multivariate model at its tuned λ, and the order in which coefficients reach zero as λ grows.
+
+Add the conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
+````

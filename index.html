@@ -871,6 +871,28 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .map-result { margin: 0 0 0.5rem; font-variant-numeric: tabular-nums; }
 .map-message { margin: 0 0 0.75rem; color: var(--ink); }
 .map-legend { margin-bottom: 0.5rem; }
+
+/* Part 4: tuning plots, the penalty on the parameter map, and the before-and-after table */
+.chart .constraint { fill: var(--ink); fill-opacity: 0.06; }
+.chart .constraint-edge { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.chart .contour-key { stroke: var(--ink-2); stroke-width: 1.75; }
+.chart .reg-trace { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .reg-point { stroke: var(--surface); stroke-width: 2; }
+.chart .axis-break { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+.chart .label-bg { fill: var(--surface); stroke: var(--hairline); stroke-width: 1; }
+.chart .cur-line { stroke: var(--ink-2); stroke-width: 1.5; }
+.chart .coef-line { fill: none; stroke: var(--ink-2); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
+.key-region::before  { border-radius: 50%; background: rgba(25, 25, 25, 0.06); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.key-diamond::before { border-radius: 1px; transform: rotate(45deg) scale(0.78); background: rgba(25, 25, 25, 0.06); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.tune-result { margin: 0; max-width: var(--measure); font-variant-numeric: tabular-nums; }
+.tune-result + .note { margin: 0; }
+#p4-coef-block { min-width: 0; }      /* a grid item: without this the table's width stretches the column */
+.coef-table { max-width: 40rem; }
+.coef-table td.num, .coef-table th.num { white-space: nowrap; }
+.coef-note { margin: 0.5rem 0 0; }
+.tune-table td.num, .tune-table th.num { white-space: nowrap; }
+.tune-table td.verdict { white-space: nowrap; }
+#p4-ranking { margin-bottom: 0.75rem; }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -1351,7 +1373,86 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-4" aria-labelledby="part-4-title">
   <div class="wrap">
     <h2 id="part-4-title"><span class="part-kicker">Part 4 · Regression</span>Tuning and regularizing each model</h2>
-    <!-- Part 4 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 4 tunes each of the four models on the folds of Part 3 and asks whether tuning lowers the error on games the models never saw. The optimal polynomial and the multivariate linear model get a penalty on the size of their coefficients, ridge or lasso, with its weight <var>λ</var> chosen by cross-validation. The spline's number of interior knots and k-nearest neighbors' <var>k</var> are chosen the same way.</p>
+      <p>Pick a model in the first panel. Look for the cross-validated error falling and then rising as the tuning value moves, and for the vertical line at its lowest point. For the penalized models, drag <var>λ</var> and watch the coefficients shrink and the constraint region close in on the origin of the parameter map. The table at the end compares each model's holdout error before and after tuning.</p>
+    </div>
+
+    <div class="panel" id="p4-tune">
+      <div class="panel-head">
+        <h3 id="p4-tune-title">Tuning one model</h3>
+        <button type="button" class="link-button" id="p4-restore">Restore defaults</button>
+        <p class="panel-sub" id="p4-tune-sub"></p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <fieldset class="field p4-model-list">
+              <legend>Model</legend>
+              <label class="check"><input type="radio" name="p4-model" id="p4-model-polynomial" value="polynomial"> <span id="p4-model-polynomial-label">Optimal polynomial</span></label>
+              <label class="check"><input type="radio" name="p4-model" id="p4-model-spline" value="spline"> Spline</label>
+              <label class="check"><input type="radio" name="p4-model" id="p4-model-linear" value="linear"> Multivariate linear</label>
+              <label class="check"><input type="radio" name="p4-model" id="p4-model-knn" value="knn"> Multivariate k-nearest neighbors</label>
+            </fieldset>
+            <fieldset class="field" id="p4-penalty-field">
+              <legend>Penalty</legend>
+              <div class="segmented">
+                <input type="radio" id="p4-pen-ridge" name="p4-penalty" value="ridge"><label for="p4-pen-ridge">Ridge</label>
+                <input type="radio" id="p4-pen-lasso" name="p4-penalty" value="lasso"><label for="p4-pen-lasso">Lasso</label>
+              </div>
+            </fieldset>
+            <div class="field" id="p4-lambda-field">
+              <label class="field-label" for="p4-lambda"><span>Penalty weight <var>λ</var></span><output id="p4-lambda-out" for="p4-lambda"></output></label>
+              <input type="range" id="p4-lambda" min="0" max="51" step="1" aria-describedby="p4-hint">
+              <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
+            </div>
+          </div>
+          <p class="hint" id="p4-hint"></p>
+        </div>
+        <div class="panel-output">
+          <p class="tune-result" id="p4-result" aria-live="polite"></p>
+          <p class="note" id="p4-edge" hidden></p>
+          <figure class="figure">
+            <div id="p4-err-legend"></div>
+            <div id="p4-err-chart"></div>
+            <figcaption id="p4-err-caption"></figcaption>
+          </figure>
+          <figure class="figure" id="p4-coef-figure">
+            <div id="p4-coef-chart"></div>
+            <figcaption id="p4-coef-caption"></figcaption>
+          </figure>
+          <div id="p4-coef-block">
+            <div class="table-wrap" role="region" aria-label="Coefficients at λ = 0 and at the λ set by the slider" tabindex="0">
+              <table id="p4-coef-table" class="coef-table"></table>
+            </div>
+            <p class="hint coef-note" id="p4-coef-note"></p>
+          </div>
+          <figure class="figure map-figure" id="p4-map-figure">
+            <h4 class="map-title" id="p4-map-title"></h4>
+            <p class="map-result" id="p4-map-result" aria-live="polite"></p>
+            <div class="map-legend" id="p4-map-legend"></div>
+            <div id="p4-map"></div>
+            <figcaption id="p4-map-caption"></figcaption>
+          </figure>
+          <p class="note" id="p4-map-none" hidden></p>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p4-summary">
+      <div class="panel-head">
+        <h3 id="p4-summary-title">Before and after tuning</h3>
+        <p class="panel-sub" id="p4-summary-sub"></p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p4-summary-title" tabindex="0">
+        <table id="p4-table" aria-labelledby="p4-summary-title"></table>
+      </div>
+      <p class="selection-note" id="p4-ranking" aria-live="polite"></p>
+      <p class="hint" id="p4-check"></p>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -5778,8 +5879,11 @@ function fingerprint(text) {
    barChart(el, { categories, series, y, aria, highlight })
    linePlot(el, { x, y, series, vlines, aria })
    heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
-   levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria })
-   x and y are axis specs: { label, domain, ticks, format, zero, nice }. aria describes the
+   levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
+                  region, emphasis, trace, point })
+   mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
+   startLabel, a label on the line at its first point.
+   x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
    chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
 
 const CHART = { charW: 6.8, minWidth: 260 };
@@ -5940,6 +6044,11 @@ function renderXY(spec, W, id) {
   });
   if (spec.x.grid) for (const v of xt.values) s += `<line class="gridline" x1="${r1(x(v))}" x2="${r1(x(v))}" y1="${m.top}" y2="${H - m.bottom}"/>`;
   s += `<line class="axis-line" x1="${m.left}" x2="${W - m.right}" y1="${H - m.bottom}" y2="${H - m.bottom}"/>`;
+  if (spec.x.breakAt != null) {                    // two slashes where the axis skips a stretch (λ = 0 before 0.001)
+    const px = r1(x(spec.x.breakAt)), py = H - m.bottom;
+    s += `<rect x="${px - 5}" y="${py - 3}" width="10" height="6" fill="var(--surface)"/>` +
+      `<path class="axis-break" d="M${px - 6},${py + 5}L${px - 2},${py - 5}M${px + 2},${py + 5}L${px + 6},${py - 5}"/>`;
+  }
   for (const v of xt.values) {
     const px = r1(x(v));
     s += `<line class="tick-mark" x1="${px}" x2="${px}" y1="${H - m.bottom}" y2="${H - m.bottom + 5}"/>`;
@@ -5948,7 +6057,7 @@ function renderXY(spec, W, id) {
   if (spec.x.label) s += `<text class="axis-title" x="${r1((m.left + W - m.right) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
   if (spec.y.label) s += `<text class="axis-title" x="2" y="14">${esc(spec.y.label)}</text>`;
 
-  const hover = [], labels = [];
+  const hover = [], labels = [], startLabels = [];
   const defaultTip = p => `${spec.x.label || "x"}: ${fmtAuto(p.x)}\n${spec.y.label || "y"}: ${fmtAuto(p.y)}`;
   for (const L of layers) {
     if (L.type === "rects") {
@@ -5986,6 +6095,10 @@ function renderXY(spec, W, id) {
         const last = L.points.filter(([vx, vy]) => Number.isFinite(vx) && Number.isFinite(vy) && vy >= yd[0] && vy <= yd[1]).at(-1);
         if (last) labels.push({ y: y(last[1]), text: L.label, color: L.color });
       }
+      if (L.startLabel) {                          // a label on the line at its first point, at any width
+        const first = L.points.find(([vx, vy]) => Number.isFinite(vx) && Number.isFinite(vy));
+        if (first) startLabels.push({ x: x(first[0]), y: y(first[1]), text: L.startLabel });
+      }
     } else if (L.type === "points") {
       const r = L.r || 4;
       for (const p of L.items) {
@@ -6002,6 +6115,17 @@ function renderXY(spec, W, id) {
   labels.sort((a, b) => a.y - b.y);              // direct labels at line ends, nudged 14 px apart
   for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
   for (const l of labels) s += `<text class="direct-label" x="${W - m.right + 6}" y="${r1(l.y + 4)}">${esc(l.text)}</text>`;
+  // Start labels sit on their lines on a box of the surface color, nudged 16 px apart and kept
+  // inside the plot; the line runs on from the label's right edge.
+  startLabels.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < startLabels.length; i++) startLabels[i].y = Math.max(startLabels[i].y, startLabels[i - 1].y + 16);
+  const over = startLabels.length ? startLabels.at(-1).y - (H - m.bottom - 6) : 0;
+  if (over > 0) startLabels.forEach(l => { l.y -= over; });
+  for (const l of startLabels) {
+    const w = l.text.length * 7 + 8;
+    s += `<rect class="label-bg" x="${r1(l.x)}" y="${r1(l.y - 8)}" width="${w}" height="16" rx="3"/>` +
+      `<text class="direct-label" x="${r1(l.x + 4)}" y="${r1(l.y + 4)}">${esc(l.text)}</text>`;
+  }
   return { svg: s + "</svg>", hover };
 }
 
@@ -6199,6 +6323,18 @@ function renderLevels(spec, W, id) {
   const gx = i => m.left + (i * pw) / nx, gy = j => H - m.bottom - (j * ph) / ny;
   const placed = [], fmt = spec.levelFormat || fmtAuto;
   let labels = "";
+  // A constraint region about the origin, { shape: "circle" | "diamond", r, tip }: shaded under
+  // the level curves, outlined over them.
+  let regionEdge = "";
+  if (spec.region && spec.region.r > 0) {
+    const ox = x(0), oy = y(0), rp = (spec.region.r * pw) / (xd[1] - xd[0]);
+    const d = spec.region.shape === "circle"
+      ? `M${r1(ox - rp)},${r1(oy)}a${r1(rp)},${r1(rp)} 0 1,0 ${r1(2 * rp)},0a${r1(rp)},${r1(rp)} 0 1,0 ${r1(-2 * rp)},0Z`
+      : `M${r1(ox + rp)},${r1(oy)}L${r1(ox)},${r1(oy - rp)}L${r1(ox - rp)},${r1(oy)}L${r1(ox)},${r1(oy + rp)}Z`;
+    s += `<path class="constraint" d="${d}" clip-path="url(#${clip})"/>`;
+    regionEdge = `<path class="constraint-edge" d="${d}" clip-path="url(#${clip})"${tipAttr(spec.region.tip)}/>`;
+  }
+  const contourPath = segs => segs.map(([i0, j0, i1, j1]) => `M${r1(gx(i0))},${r1(gy(j0))}L${r1(gx(i1))},${r1(gy(j1))}`).join("");
   s += `<g clip-path="url(#${clip})">`;
   for (const level of spec.levels || []) {
     const segs = levelSegments(values, nx, ny, level);
@@ -6218,9 +6354,22 @@ function renderLevels(spec, W, id) {
       labels += `<text class="contour-label" x="${r1(top[0])}" y="${r1(top[1] + 4)}" text-anchor="middle">${esc(text)}</text>`;
     }
   }
-  s += labels + "</g>";
+  // One level drawn darker, such as the curve that touches a constraint region.
+  if (spec.emphasis) {
+    const segs = levelSegments(values, nx, ny, spec.emphasis.level);
+    if (segs.length) s += `<path class="contour contour-key" d="${contourPath(segs)}"${tipAttr(spec.emphasis.tip)}/>`;
+  }
+  s += labels + "</g>" + regionEdge;
 
   const hover = [];
+  // A line through points without step markers, such as the solutions over a grid of λ.
+  if (spec.trace && spec.trace.points.length > 1) {
+    const T = spec.trace;
+    let d = "";
+    T.points.forEach(([a, b], k) => { d += (k ? "L" : "M") + r1(x(a)) + "," + r1(y(b)); });
+    s += `<g clip-path="url(#${clip})"><path class="casing" d="${d}"/><path class="reg-trace" d="${d}"${styleAttr("stroke", T.color)}/></g>`;
+    if (T.tip) T.points.forEach(([a, b], k) => { const px = x(a), py = y(b); if (inside(px, py)) hover.push({ x: px, y: py, pri: true, tip: T.tip(k) }); });
+  }
   if (spec.path && spec.path.points.length) {
     const P = spec.path, color = P.color || "var(--ink)";
     let d = "";
@@ -6258,6 +6407,13 @@ function renderLevels(spec, W, id) {
     if (inside(px, py)) {
       s += `<circle class="start-mark" cx="${r1(px)}" cy="${r1(py)}" r="5.5"${styleAttr("stroke", spec.start.color)}/>`;
       hover.push({ x: px, y: py, pri: true, tip: spec.start.tip });
+    }
+  }
+  if (spec.point) {                                // a solution marked on the map, drawn last so it stays on top
+    const [a, b] = spec.point.at, px = x(a), py = y(b);
+    if (inside(px, py)) {
+      s += `<circle class="reg-point" cx="${r1(px)}" cy="${r1(py)}" r="6"${styleAttr("fill", spec.point.color)}/>`;
+      hover.unshift({ x: px, y: py, pri: true, tip: spec.point.tip });
     }
   }
   const ax = scaleLinear([m.left, W - m.right], xd), ay = scaleLinear([H - m.bottom, m.top], yd);
@@ -7532,6 +7688,650 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
   onRegBenchmark((bench, opts) => {
     try { rebuild(bench, opts); }
     catch (err) { setStatus(panel, err.message, "error"); console.error(err); }
+  });
+})();
+
+/* ---------- Part 4: tuning each model ----------
+   Every model is tuned on the folds of Part 3's partition (design decision 1), or, when
+   Part 3 uses leave-one-out, on K = 10 folds dealt from the same seed (design decision 2).
+   The tuned value has the lowest cross-validated error; only then are the holdout rows
+   predicted. */
+
+// λ: 0, then 0.001 to 100 with ten values per decade.
+const LAMBDA_GRID = Object.freeze([0, ...Array.from({ length: 51 }, (_, j) => Number((10 ** (j / 10 - 3)).toPrecision(12)))]);
+// Interior knots 0 to 5: 1 to 5 left the tuned value at its lower edge at most seeds. With 0
+// knots the natural spline is a straight line in z, the same fit as the degree-1 polynomial.
+const KNOT_GRID = Object.freeze([0, 1, 2, 3, 4, 5]);
+// k: the odd numbers 1 to 201. 1 to 51 left the tuned k at 51 at most seeds.
+const K_GRID = Object.freeze(Array.from({ length: 101 }, (_, j) => 2 * j + 1));
+const TUNE_LOO_K = 10;                           // folds for tuning when Part 3 uses leave-one-out
+const LASSO_TOL = 1e-12, LASSO_MAX_SWEEPS = 100000;
+const ZERO_CHECK_TOL = 1e-8;                     // at λ = 0, the largest allowed gap from least squares
+const fmtLambda = v => (v === 0 ? "0" : String(Number(v.toPrecision(3))));
+
+// The penalized models' columns, from the estimation rows only (rule 6): the polynomial's
+// powers z, z², …, z^d of the standardized key input, or the linear model's seven
+// standardized inputs. Centering the columns and the output on the estimation rows takes the
+// intercept, which is not penalized, out of the problem: β0 = ȳ − Σ βj x̄j. With S = XcᵀXc / n,
+// s = Xcᵀyc / n and q = ycᵀyc / n, the mean squared error is C(β) = q − 2sᵀβ + βᵀSβ.
+function penalizedDesign(model, rows, degree) {
+  let names, features;
+  if (model === "polynomial") {
+    const std = keyStandardizer(rows);
+    names = Array.from({ length: degree }, (_, j) => `β${j + 1}`);
+    features = rs => rs.map(i => polyRow(std.z(REG_KEY_X[i]), degree).slice(1));
+  } else {
+    const m = inputMatrix(ACPL, REG_INPUTS, rows), std = fitStandardizer(m.X, m.names);
+    names = m.names;
+    features = rs => std.apply(inputMatrix(ACPL, REG_INPUTS, rs).X);
+  }
+  const F = features(rows), n = rows.length, p = names.length, y = outputOf(rows);
+  const xbar = new Float64Array(p);
+  for (const r of F) for (let j = 0; j < p; j++) xbar[j] += r[j];
+  for (let j = 0; j < p; j++) xbar[j] /= n;
+  const ybar = mean(y);
+  const Xc = F.map(r => Float64Array.from(r, (v, j) => v - xbar[j])), yc = Float64Array.from(y, v => v - ybar);
+  const S = new Float64Array(p * p), s = new Float64Array(p);
+  let q = 0;
+  for (let i = 0; i < n; i++) {
+    const r = Xc[i];
+    for (let a = 0; a < p; a++) {
+      s[a] += r[a] * yc[i];
+      for (let b = 0; b < p; b++) S[a * p + b] += r[a] * r[b];
+    }
+    q += yc[i] * yc[i];
+  }
+  for (let a = 0; a < p * p; a++) S[a] /= n;
+  for (let a = 0; a < p; a++) s[a] /= n;
+  return { model, names, n, p, xbar, ybar, Xc, yc, S, s, q: q / n, features };
+}
+
+// Ridge: minimize Cλ(β) = (1/n) Σ (yc − Xc β)² + λ Σ βj², which is least squares on the rows
+// plus p more rows √(nλ)·I with output 0. The same QR solver as the unpenalized fit, so at
+// λ = 0 it is ordinary least squares.
+function ridgeSolve(D, lambda) {
+  if (lambda === 0) return leastSquares(D.Xc, D.yc).beta;
+  const a = Math.sqrt(D.n * lambda);
+  const extra = Array.from({ length: D.p }, (_, j) => { const r = new Float64Array(D.p); r[j] = a; return r; });
+  const y = new Float64Array(D.n + D.p);
+  y.set(D.yc);
+  return leastSquares(D.Xc.concat(extra), y).beta;
+}
+
+// Lasso: minimize Cλ(β) = (1/n) Σ (yc − Xc β)² + λ Σ |βj| by coordinate descent. Each βj in
+// turn takes its best value with the others held:
+//   βj = soft(sj − Σk≠j Sjk βk, λ/2) / Sjj,   soft(u, t) = sign(u) · max(|u| − t, 0),
+// sweeping until no coefficient moves by more than LASSO_TOL.
+function lassoSolve(D, lambda, start) {
+  const { p, S, s } = D, b = start ? Float64Array.from(start) : new Float64Array(p), t = lambda / 2;
+  for (let sweep = 1; sweep <= LASSO_MAX_SWEEPS; sweep++) {
+    let moved = 0;
+    for (let j = 0; j < p; j++) {
+      let u = s[j];
+      for (let k = 0; k < p; k++) if (k !== j) u -= S[j * p + k] * b[k];
+      const v = (Math.sign(u) * Math.max(Math.abs(u) - t, 0)) / S[j * p + j] || 0;   // || 0 turns −0 into 0
+      moved = Math.max(moved, Math.abs(v - b[j]));
+      b[j] = v;
+    }
+    if (moved <= LASSO_TOL) return { beta: b, sweeps: sweep, converged: true };
+  }
+  return { beta: b, sweeps: LASSO_MAX_SWEEPS, converged: false };
+}
+
+// Solutions over the λ grid, each with its intercept. Lasso runs from the largest λ down,
+// starting each solve from the solution before it.
+function penalizedPath(D, penalty) {
+  const out = new Array(LAMBDA_GRID.length);
+  const finish = (beta, extra) => ({ b0: D.ybar - dot(beta, D.xbar), beta: Float64Array.from(beta), ...extra });
+  if (penalty === "ridge") LAMBDA_GRID.forEach((lam, i) => { out[i] = finish(ridgeSolve(D, lam)); });
+  else {
+    let warm = null;
+    for (let i = LAMBDA_GRID.length - 1; i >= 0; i--) {
+      const r = lassoSolve(D, LAMBDA_GRID[i], warm);
+      warm = r.beta;
+      out[i] = finish(r.beta, { sweeps: r.sweeps, converged: r.converged });
+    }
+  }
+  return out;
+}
+const predictPenalized = (sol, F) => Float64Array.from(F, r => sol.b0 + dot(sol.beta, r));
+
+// k-nearest-neighbor predictions for every k in ks at once: the rule of fitKNN (squared
+// Euclidean distance on the inputs standardized with the estimation rows, ties to the row that
+// comes first), keeping each query's nearest max(ks) rows in order and averaging the first k.
+function knnGridPredictions(estRows, queryRows, ks) {
+  const { names, X } = inputMatrix(ACPL, REG_INPUTS, estRows);
+  const std = fitStandardizer(X, names), Z = std.apply(X), y = outputOf(estRows);
+  const Q = std.apply(inputMatrix(ACPL, REG_INPUTS, queryRows).X);
+  const n = Z.length, p = Z[0].length, kmax = Math.min(ks[ks.length - 1], n);
+  const flat = new Float64Array(n * p);
+  Z.forEach((r, t) => flat.set(r, t * p));
+  const ids = Int32Array.from(estRows), out = ks.map(() => new Float64Array(Q.length));
+  const bestD = new Float64Array(kmax), bestId = new Int32Array(kmax), bestY = new Float64Array(kmax);
+  Q.forEach((q, t) => {
+    bestD.fill(Infinity); bestId.fill(2147483647);
+    for (let r = 0; r < n; r++) {
+      let d = 0;
+      for (let j = 0, o = r * p; j < p; j++) { const u = flat[o + j] - q[j]; d += u * u; }
+      const id = ids[r];
+      if (d > bestD[kmax - 1] || (d === bestD[kmax - 1] && id > bestId[kmax - 1])) continue;
+      let pos = kmax - 1;                                    // insert, keeping (distance, row) order
+      while (pos > 0 && (bestD[pos - 1] > d || (bestD[pos - 1] === d && bestId[pos - 1] > id))) {
+        bestD[pos] = bestD[pos - 1]; bestId[pos] = bestId[pos - 1]; bestY[pos] = bestY[pos - 1]; pos--;
+      }
+      bestD[pos] = d; bestId[pos] = id; bestY[pos] = y[r];
+    }
+    let s = 0, next = 0;
+    for (let j = 0; j < kmax && next < ks.length; j++) {
+      s += bestY[j];
+      while (next < ks.length && ks[next] === j + 1) { out[next][t] = s / (j + 1); next++; }
+    }
+  });
+  return out;
+}
+
+// Tune all four models on one partition. Each curve holds, for every grid value, the fold
+// MSEs, the cross-validated RMSE (square root of their mean, design decision 8) and the
+// expected in-sample RMSE of the fit on all training rows.
+function tuneRegression(part, degree) {
+  const cvPart = part.k === "n" ? makePartition(part.n, { seed: part.seed, sharePct: part.sharePct, k: TUNE_LOO_K }) : part;
+  const K = cvPart.K, folds = Array.from({ length: K }, (_, f) => foldSplit(cvPart, f));
+  const train = part.train, mse = (pred, rows) => sumSquaredErrors(pred, rows) / rows.length;
+  const argmin = v => v.reduce((best, x, i) => (x < v[best] ? i : best), 0);
+  const finish = (grid, foldMSE, inSample) => {
+    const cv = foldMSE.map(m => Math.sqrt(mean(m)));
+    return { grid, foldMSE, cv, inSample, tuned: argmin(cv) };
+  };
+  const out = { part, cvPart, K, degree, penalized: {} };
+
+  for (const model of ["polynomial", "linear"]) {
+    const design = penalizedDesign(model, train, degree);
+    const foldDesigns = folds.map(({ estimation }) => penalizedDesign(model, estimation, degree));
+    const foldF = folds.map(({ left }, f) => foldDesigns[f].features(left)), trainF = design.features(train);
+    out.penalized[model] = { design };
+    for (const penalty of ["ridge", "lasso"]) {
+      const foldMSE = LAMBDA_GRID.map(() => new Float64Array(K));
+      folds.forEach(({ left }, f) => penalizedPath(foldDesigns[f], penalty).forEach((sol, i) => { foldMSE[i][f] = mse(predictPenalized(sol, foldF[f]), left); }));
+      const path = penalizedPath(design, penalty);
+      const r = { penalty, path, ...finish(LAMBDA_GRID, foldMSE, path.map(sol => rmseOf(predictPenalized(sol, trainF), train))) };
+      r.holdout = rmseOf(predictPenalized(path[r.tuned], design.features(part.holdout)), part.holdout);   // after selection
+      out.penalized[model][penalty] = r;
+    }
+  }
+
+  {
+    const foldMSE = KNOT_GRID.map(() => new Float64Array(K));
+    folds.forEach(({ estimation, left }, f) => KNOT_GRID.forEach((g, i) => { foldMSE[i][f] = mse(fitSpline(estimation, g).predict(left), left); }));
+    const fits = KNOT_GRID.map(g => fitSpline(train, g));
+    out.spline = { fits, ...finish(KNOT_GRID, foldMSE, fits.map(fit => rmseOf(fit.predict(train), train))) };
+    out.spline.holdout = rmseOf(fits[out.spline.tuned].predict(part.holdout), part.holdout);
+  }
+
+  {
+    const foldMSE = K_GRID.map(() => new Float64Array(K));
+    folds.forEach(({ estimation, left }, f) => knnGridPredictions(estimation, left, K_GRID).forEach((pred, i) => { foldMSE[i][f] = mse(pred, left); }));
+    out.knn = finish(K_GRID, foldMSE, knnGridPredictions(train, train, K_GRID).map(pred => rmseOf(pred, train)));
+    out.knn.holdout = rmseOf(knnGridPredictions(train, part.holdout, [K_GRID[out.knn.tuned]])[0], part.holdout);
+  }
+
+  // λ = 0 must return the unpenalized coefficients of Part 2, intercept included.
+  const ls = { polynomial: fitPolynomial(train, degree).beta, linear: fitLinear(train).beta };
+  out.zeroCheck = {};
+  for (const model of ["polynomial", "linear"]) for (const penalty of ["ridge", "lasso"]) {
+    const sol = out.penalized[model][penalty].path[0], b = [sol.b0, ...sol.beta];
+    const diff = Math.max(...b.map((v, j) => Math.abs(v - ls[model][j])));
+    out.zeroCheck[`${model}.${penalty}`] = { maxAbsDiff: diff, pass: diff <= ZERO_CHECK_TOL, sweeps: sol.sweeps };
+  }
+  out.zeroPass = Object.values(out.zeroCheck).every(c => c.pass);
+  return out;
+}
+
+(function () {
+  const tunePanel = document.getElementById("p4-tune"), sumPanel = document.getElementById("p4-summary");
+  const $ = id => document.getElementById(id);
+  const PENALIZED = ["polynomial", "linear"];
+  const DEFAULTS = Object.freeze({ model: "polynomial", penalty: "ridge" });
+  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, lambdaIndex: 0 };
+  const f2 = v => fmtNum(v, 2), f4 = v => fmtNum(v, 4);
+  const SUBS = "₀₁₂₃₄", SUPS = ["", "", "²", "³", "⁴"];
+  const lambdaSlider = $("p4-lambda"), lambdaOut = $("p4-lambda-out");
+  let tuned = null, bench = null, cacheKey = "";
+
+  // λ on a log axis, with λ = 0 set apart at the left past a break.
+  const ZERO_AT = -3.6;
+  const lambdaPos = lam => (lam === 0 ? ZERO_AT : Math.log10(lam));
+  const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", domain: [-3.78, 2.18], ticks: [ZERO_AT, -3, -2, -1, 0, 1, 2],
+    format: v => (v < -3.3 ? "0" : fmtLambda(10 ** v)), breakAt: -3.3, nice: false });
+
+  const isPenalized = () => PENALIZED.includes(state.model);
+  const curve = () => (isPenalized() ? tuned.penalized[state.model][state.penalty] : tuned[state.model]);
+  const modelLabel = id => ({ polynomial: `Optimal polynomial (degree ${tuned.degree})`, spline: "Spline", linear: "Multivariate linear", knn: "Multivariate k-nearest neighbors" })[id];
+  const benchRow = id => bench.rows.find(r => r.id === ({ polynomial: `deg${tuned.degree}`, spline: "spline", linear: "linear", knn: "knn" })[id]);
+  const settingText = (id, v) => (id === "spline" ? `${v} interior knot${v === 1 ? "" : "s"}` : id === "knn" ? `k\u00a0=\u00a0${v}` : `λ\u00a0=\u00a0${fmtLambda(v)}`);
+  const valueText = (id, v) => (PENALIZED.includes(id) ? fmtLambda(v) : id === "spline" && v === 0 ? "0 (a straight line)" : String(v));
+  const settingLabel = (id, v) => settingText(id, v) + (id === "spline" && v === 0 ? " (a straight line)" : "");
+  const modelNoun = id => ({ polynomial: `the optimal polynomial (degree ${tuned.degree})`, spline: "the spline", linear: "the multivariate linear model", knn: "k-nearest neighbors" })[id];
+  const coefNames = model => (model === "polynomial"
+    ? tuned.penalized.polynomial.design.names.map((_, j) => `β${SUBS[j + 1]} (z${SUPS[j + 1]})`)
+    : tuned.penalized.linear.design.names);
+  const coefHTML = (model, j) => (model === "polynomial" ? `<var>β</var><sub>${j + 1}</sub> (<var>z</var>${j ? `<sup>${j + 1}</sup>` : ""})` : esc(tuned.penalized.linear.design.names[j]));
+  function sci(v) {                                      // 3.6 × 10⁻¹⁴, as HTML
+    if (v === 0) return "0";
+    const [m, e] = v.toExponential(1).split("e");
+    return `${m} × 10<sup>${Number(e) < 0 ? MINUS : ""}${Math.abs(Number(e))}</sup>`;
+  }
+  const fmtDiff = v => fmtNum(v, v >= 0.0005 ? 3 : 5);
+
+  // The "before" setting is Part 3's: least squares, its knots, its k.
+  function beforeIndex(id, r) {
+    if (PENALIZED.includes(id)) return 0;
+    return r.grid.indexOf(id === "spline" ? bench.settings.knots : bench.settings.k);
+  }
+
+  // Which edge of its grid a tuned value sits on, if any.
+  function edgeText(id, r) {
+    const i = r.tuned, last = r.grid.length - 1, v = r.grid[i];
+    if (i !== 0 && i !== last) return "";
+    if (PENALIZED.includes(id)) return i === 0
+      ? `<strong>λ = 0 is at the bottom of the grid</strong>, and λ cannot be negative: no penalty on the grid did better on cross-validation, so the tuned model is the least-squares fit.`
+      : `<strong>λ = ${fmtLambda(v)} is at the top of the grid</strong>: a larger λ might do better.`;
+    if (id === "spline") return i === 0
+      ? "<strong>0 interior knots is at the bottom of the grid</strong>, and there is nothing below it: a straight line in <var>z</var> did best."
+      : `<strong>${v} interior knots is at the top of the grid</strong>: more knots might do better.`;
+    return i === 0 ? "<strong><var>k</var> = 1 is the smallest possible <var>k</var></strong>, at the bottom of the grid."
+      : `<strong><var>k</var> = ${v} is at the top of the grid</strong>: a larger <var>k</var> might do better.`;
+  }
+
+  function showControls() {
+    for (const el of document.querySelectorAll('input[name="p4-model"]')) el.checked = el.value === state.model;
+    for (const el of document.querySelectorAll('input[name="p4-penalty"]')) el.checked = el.value === state.penalty;
+    const pen = isPenalized();
+    $("p4-penalty-field").hidden = !pen;
+    $("p4-lambda-field").hidden = !pen;
+    lambdaSlider.value = state.lambdaIndex;
+    const lam = LAMBDA_GRID[state.lambdaIndex];
+    lambdaOut.textContent = fmtLambda(lam);
+    lambdaSlider.setAttribute("aria-valuetext", `λ = ${fmtLambda(lam)}`);
+    if (tuned) $("p4-model-polynomial-label").textContent = `Optimal polynomial (degree ${tuned.degree})`;
+  }
+
+  function renderHead() {
+    const part = tuned.part;
+    $("p4-tune-sub").textContent = `RMSE in centipawns. Seed ${part.seed}, training share ${part.sharePct}% (${fmtInt(part.train.length)} games), ` +
+      (part.k === "n" ? `K = ${TUNE_LOO_K}: Part 3 uses leave-one-out, so tuning deals ${TUNE_LOO_K} folds from the same seed and training rows (design decision 2).`
+        : `K = ${part.K}: the partition and folds of Part 3.`);
+    const m = state.model;
+    $("p4-hint").innerHTML = isPenalized()
+      ? `Ridge minimizes <var>C</var><sub><var>λ</var></sub>(<var>β</var>) = (1/<var>n</var>) Σ (<var>y</var> − <var>ŷ</var>)² + <var>λ</var> Σ <var>β</var><sub><var>j</var></sub>²; lasso adds <var>λ</var> Σ |<var>β</var><sub><var>j</var></sub>| instead and is solved by coordinate descent. ` +
+        `The intercept is not penalized, and ${m === "polynomial" ? "<var>z</var> is" : "the inputs are"} standardized with the training statistics. The slider steps through the grid: 0, then 0.001 to 100 with ten values per decade.`
+      : m === "spline"
+        ? "Interior knots from 0 to 5, at evenly spaced quantiles of the training ratings, as in Part 3. With 0 knots the natural spline is a straight line in <var>z</var>, the same fit as the degree-1 polynomial."
+        : "<var>k</var> runs over the odd numbers from 1 to 201. Distances use the seven inputs standardized with the training statistics, as in Part 3.";
+  }
+
+  function renderResult() {
+    const m = state.model, r = curve(), b = beforeIndex(m, r), v = r.grid[r.tuned];
+    const before = PENALIZED.includes(m) ? "λ\u00a0=\u00a00 (least squares)" : `Part 3's ${settingText(m, r.grid[b])}`;
+    $("p4-result").innerHTML = `<strong>Tuned: ${esc(settingLabel(m, v))}</strong>, the lowest cross-validated error, ${f2(r.cv[r.tuned])} centipawns` +
+      (r.tuned === b ? `. That is Part 3's setting${PENALIZED.includes(m) ? ", least squares" : ""}, so tuning changes nothing.` : `, against ${f2(r.cv[b])} with ${before}.`);
+    const edge = edgeText(m, r), note = $("p4-edge");
+    note.innerHTML = edge; note.hidden = !edge;
+  }
+
+  function renderErrors() {
+    const m = state.model, r = curve(), pen = isPenalized();
+    const xs = pen ? r.grid.map(lambdaPos) : r.grid.slice();
+    // The y axis covers the settings whose cross-validated error is within 10% of the lowest;
+    // the rest (k-nearest neighbors at its smallest k) runs off the chart.
+    const lowest = r.cv[r.tuned], vals = [];
+    r.grid.forEach((_, i) => { if (r.cv[i] <= 1.1 * lowest) vals.push(r.cv[i], r.inSample[i]); });
+    const yd = niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    const xAxis = pen ? LAMBDA_AXIS
+      : m === "spline" ? { label: "Interior knots", domain: [-0.35, 5.35], ticks: KNOT_GRID, format: v => String(v), nice: false }
+        : { label: "k, the number of neighbors", domain: [-5, 207], ticks: [1, 51, 101, 151, 201], format: v => String(v), nice: false };
+    const ERRS = [{ key: "inSample", name: "Expected in-sample error", color: "var(--train)" }, { key: "cv", name: "Cross-validated error", color: "var(--holdout)" }];
+    const name = i => settingLabel(m, r.grid[i]);
+    const tipAt = i => `${name(i)}\nExpected in-sample error: ${f2(r.inSample[i])}\nCross-validated error: ${f2(r.cv[i])}`;
+    const showCurrent = pen && state.lambdaIndex !== r.tuned;
+    const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned: ${name(r.tuned)}, the lowest cross-validated error, ${f2(lowest)}` }];
+    if (showCurrent) layers.push({ type: "vline", x: xs[state.lambdaIndex], cls: "cur-line", tip: `Set by the slider: ${name(state.lambdaIndex)}` });
+    const markers = m === "spline";
+    for (const e of ERRS) layers.push({ type: "line", cls: "line", color: e.color, markers, points: r.grid.map((_, i) => [xs[i], r[e.key][i]]), tip: vx => tipAt(xs.indexOf(vx)) });
+    if (!markers) layers.push({ type: "points", cls: "hit", r: 6, extent: false,
+      items: r.grid.flatMap((_, i) => ERRS.map(e => ({ x: xs[i], y: r[e.key][i], tip: tipAt(i) })).filter(p => p.y >= yd[0] && p.y <= yd[1])) });
+    mountChart($("p4-err-chart"), "xy", {
+      x: xAxis, y: { label: "RMSE (centipawns)", domain: yd, nice: false }, layers,
+      height: W => Math.round(Math.min(360, Math.max(240, W * 0.5))),
+      aria: `Line plot of the expected in-sample and cross-validated errors of ${modelNoun(m)}${pen ? ` with a ${state.penalty} penalty` : ""} against ${pen ? "λ" : m === "spline" ? "the number of interior knots" : "k"}. The lowest cross-validated error, ${f2(lowest)}, is at ${name(r.tuned)}.`,
+    });
+    $("p4-err-legend").innerHTML = legendHTML([
+      ...ERRS.map(e => ({ key: "line", color: e.color, label: e.name })),
+      { key: "line", color: "var(--ink)", dash: true, label: "Tuned value" },
+      ...(showCurrent ? [{ key: "line", color: "var(--ink-2)", label: "λ set by the slider" }] : []),
+    ]);
+    const off = r.grid.map((_, i) => i).filter(i => r.cv[i] > yd[1] || r.inSample[i] < yd[0] || r.cv[i] < yd[0] || r.inSample[i] > yd[1]);
+    const offList = !off.length ? "" : off.length === 1 ? name(off[0]) : `${name(off[0])} ${off.length === 2 ? "and" : "to"} ${name(off.at(-1))}`;
+    const offText = off.length ? ` The scale covers the settings whose cross-validated error is within 10% of the lowest; ${offList} ${off.length === 1 ? "runs" : "run"} off the chart ` +
+      `(at ${name(off[0])}, expected in-sample error ${f2(r.inSample[off[0]])} and cross-validated error ${f2(r.cv[off[0]])}).` : "";
+    const tunedText = `The dashed line marks the tuned value, ${esc(name(r.tuned))}, the lowest cross-validated error.`;
+    let text;
+    if (pen) {
+      text = `Expected in-sample error (blue) and cross-validated error (red) of ${esc(modelNoun(m))} with a ${state.penalty} penalty, at each λ on the grid. ` +
+        `λ = 0 is the least-squares fit; the axis breaks between it and 0.001. A larger λ shrinks the coefficients more: the expected in-sample error can only rise, while the cross-validated error may first fall. ${tunedText}` +
+        (showCurrent ? " The solid gray line is the λ set by the slider." : "");
+    } else if (m === "spline") {
+      text = `Expected in-sample error (blue) and cross-validated error (red) of the spline with 0 to 5 interior knots. The 0-knot setting is a straight line: with no interior knots the natural spline is linear in <var>z</var>, the same fit as the degree-1 polynomial. ${tunedText}`;
+    } else {
+      text = `Expected in-sample error (blue) and cross-validated error (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 201. A larger <var>k</var> averages more games, so the fit is smoother and the expected in-sample error rises; ` +
+        `it is lowest at <var>k</var> = 1, where each training game is its own nearest neighbor. ${tunedText}`;
+    }
+    $("p4-err-caption").innerHTML = `<span class="fig-num">Figure 4.1.</span> ${text}${offText} Hover for the values.`;
+  }
+
+  function renderCoefficients() {
+    const show = isPenalized();
+    $("p4-coef-figure").hidden = !show;
+    $("p4-coef-block").hidden = !show;
+    if (!show) return;
+    const m = state.model, r = curve(), names = coefNames(m), xs = r.grid.map(lambdaPos), i = state.lambdaIndex, lam = r.grid[i];
+    const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned λ = ${fmtLambda(r.grid[r.tuned])}` }];
+    if (i !== r.tuned) layers.push({ type: "vline", x: xs[i], cls: "cur-line", tip: `Set by the slider: λ = ${fmtLambda(lam)}` });
+    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm }));
+    layers.push({ type: "points", cls: "hit", r: 6, extent: false,
+      items: names.flatMap((nm, j) => r.grid.map((v, g) => ({ x: xs[g], y: r.path[g].beta[j], tip: `${nm}\nλ = ${fmtLambda(v)}: ${f4(r.path[g].beta[j])}` }))) });
+    mountChart($("p4-coef-chart"), "xy", {
+      x: LAMBDA_AXIS, y: { label: m === "polynomial" ? "Coefficient (centipawns)" : "Coefficient (centipawns per SD)", zero: true }, layers,
+      height: W => Math.round(Math.min(380, Math.max(260, W * 0.52))),
+      aria: `Line plot of each of the ${names.length} penalized coefficients of ${modelLabel(m)} against λ, ${state.penalty} penalty: each starts at its least-squares value at λ = 0 and shrinks toward 0 as λ grows.`,
+    });
+    const how = state.penalty === "ridge"
+      ? "Ridge shrinks every coefficient smoothly toward 0 and sets none of them exactly to 0."
+      : "Lasso shrinks the coefficients and sets them to exactly 0 one at a time; a coefficient at 0 drops out of the model.";
+    const powers = Array.from({ length: tuned.degree - 1 }, (_, j) => `<var>z</var><sup>${j + 2}</sup>`);
+    const powerList = powers.length < 3 ? powers.join(" and ") : `${powers.slice(0, -1).join(", ")} and ${powers.at(-1)}`;
+    const scale = m === "polynomial"
+      ? "Each coefficient multiplies a power of <var>z</var>, the rating standardized with the training statistics." +
+        (powers.length ? ` The penalty acts on the powers of <var>z</var> without standardizing each power again: <var>z</var> is standardized once, and ${powerList} ${powers.length === 1 ? "enters as it is" : "enter as they are"}, ` +
+          "so the coefficients stay on the scale of Parts 2 and 3." : "")
+      : "The inputs are standardized, so each coefficient is the change in white_acpl, in centipawns, for one standard deviation of its input, and they share one scale.";
+    $("p4-coef-caption").innerHTML = `<span class="fig-num">Figure 4.2.</span> Each penalized coefficient of ${esc(modelNoun(m))} against λ, on the axis of Figure 4.1, named at its least-squares value on the left. ${how} ${scale} The intercept is not penalized and is not shown.`;
+
+    // The coefficients at λ = 0 and at the slider's λ.
+    const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
+    const head = `<thead><tr><th scope="col">Coefficient</th><th scope="col" class="num">Least squares, λ = 0</th><th scope="col" class="num">λ = ${fmtLambda(lam)}${i === r.tuned ? " (tuned)" : ""}</th></tr></thead>`;
+    const body = [`<tr><th scope="row">${m === "polynomial" ? "<var>β</var><sub>0</sub>" : "Intercept"}, not penalized</th><td class="num">${f4(r.path[0].b0)}</td><td class="num">${f4(r.path[i].b0)}</td></tr>`,
+      ...names.map((_, j) => `<tr><th scope="row">${coefHTML(m, j)}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
+    $("p4-coef-table").innerHTML = head + "<tbody>" + body.join("") + "</tbody>";
+    const c = tuned.zeroCheck[`${m}.${state.penalty}`];
+    $("p4-coef-note").innerHTML = `At λ = 0 the ${state.penalty} solver returns the least-squares coefficients of Part 2: the largest difference is ${sci(c.maxAbsDiff)}${c.pass ? "" : ", which fails the check"}.` +
+      (state.penalty === "lasso" ? ` Coordinate descent took ${fmtInt(c.sweeps)} sweep${c.sweeps === 1 ? "" : "s"} there.` : "");
+  }
+
+  // C(β) over (β1, β2) of the polynomial: β0 takes its best value at every point (the columns
+  // are centered), and β3, β4 stay at the regularized solution's values.
+  function sliceOf(D, sol) {
+    const p = D.p, S = D.S, s = D.s, held = Array.from(sol.beta).slice(2);
+    const full = (u, v) => { const b = new Float64Array(p); b[0] = u; b[1] = v; held.forEach((h, k) => { b[k + 2] = h; }); return b; };
+    const cost = (u, v) => {
+      const b = full(u, v);
+      let c = D.q;
+      for (let a = 0; a < p; a++) { c -= 2 * s[a] * b[a]; for (let e = 0; e < p; e++) c += b[a] * S[a * p + e] * b[e]; }
+      return c;
+    };
+    const r = [0, 1].map(a => s[a] - held.reduce((t, h, k) => t + S[a * p + k + 2] * h, 0));
+    const det = S[0] * S[p + 1] - S[1] * S[1];
+    const min = [(S[p + 1] * r[0] - S[1] * r[1]) / det, (S[0] * r[1] - S[1] * r[0]) / det];
+    return { cost, min, cmin: cost(...min) };
+  }
+
+  // C(β) at a full set of coefficients β1 … βd, with β0 at its best value.
+  function costAt(D, beta) {
+    let c = D.q;
+    for (let a = 0; a < D.p; a++) { c -= 2 * D.s[a] * beta[a]; for (let e = 0; e < D.p; e++) c += beta[a] * D.S[a * D.p + e] * beta[e]; }
+    return c;
+  }
+
+  function renderMap() {
+    const poly = state.model === "polynomial", show = poly && tuned.degree >= 2;
+    $("p4-map-figure").hidden = !show;
+    const none = $("p4-map-none");
+    none.hidden = !(poly && tuned.degree < 2);
+    if (!none.hidden) none.textContent = "The optimal polynomial is degree 1 at this partition: it has one penalized coefficient, so there is no map over β1 and β2.";
+    if (!show) return;
+    const d = tuned.degree, r = curve(), D = tuned.penalized.polynomial.design, i = state.lambdaIndex, lam = r.grid[i], sol = r.path[i];
+    const ridge = state.penalty === "ridge", color = `var(--model-${Math.min(d, 4)})`;
+    const size = sl => (ridge ? Math.hypot(sl.beta[0], sl.beta[1]) : Math.abs(sl.beta[0]) + Math.abs(sl.beta[1]));
+    const slice = sliceOf(D, sol), ls = r.path[0];
+    // A fixed square about the origin that holds every region on the grid, so dragging λ
+    // changes the picture, not the scale.
+    const half = 1.1 * Math.max(...r.path.map(size), Math.abs(ls.beta[0]), Math.abs(ls.beta[1]));
+    const excess = Math.max(slice.cost(0, 0) - slice.cmin, 1e-6 * slice.cmin);
+    const levels = Array.from({ length: 14 }, (_, j) => slice.cmin + excess * ((j + 1) / 6) ** 2);
+    const at = [sol.beta[0], sol.beta[1]], cAt = slice.cost(...at), rNow = size(sol);
+    const pair = (u, v) => `β₁ = ${f4(u)}, β₂ = ${f4(v)}`;
+    const held = d > 2 ? Array.from({ length: d - 2 }, (_, k) => `β${SUBS[k + 3]}`) : [];
+    const minName = d === 2 ? "Least-squares solution" : "Lowest C(β) on this map";
+    const regionName = ridge ? "Ridge constraint: β₁² + β₂² ≤ r²" : "Lasso constraint: |β₁| + |β₂| ≤ r";
+    $("p4-map-title").innerHTML = `The optimal polynomial, degree ${d}: <var>β</var><sub>1</sub> and <var>β</var><sub>2</sub> with the ${ridge ? "ridge circle" : "lasso diamond"} at λ = ${fmtLambda(lam)}`;
+    $("p4-map-result").innerHTML = lam === 0
+      ? `At λ = 0 there is no penalty: the regularized solution is the least-squares solution (${f4(at[0])}, ${f4(at[1])}), and C(β) = ${f2(cAt)}.`
+      : `<strong>Regularized solution</strong> at λ = ${fmtLambda(lam)}: (<var>β</var><sub>1</sub>, <var>β</var><sub>2</sub>) = (${f4(at[0])}, ${f4(at[1])}), against least squares (${f4(ls.beta[0])}, ${f4(ls.beta[1])}). ` +
+        `C(β) = ${f2(cAt)}, against ${f2(costAt(D, ls.beta))} at least squares.`;
+    $("p4-map-legend").innerHTML = legendHTML([
+      { key: "line", color: "var(--axis)", label: "Level curve of C(β)" },
+      ...(lam > 0 ? [{ key: "line", color: "var(--ink-2)", label: "Level curve through the regularized solution" }] : []),
+      { key: "cross", label: minName },
+      { key: ridge ? "region" : "diamond", label: regionName },
+      { key: "dot", color, label: `Regularized solution at λ = ${fmtLambda(lam)}` },
+      { key: "line", color, label: "Regularized solution for each λ on the grid" },
+    ]);
+    levelMap($("p4-map"), {
+      x: { label: "β₁ (coefficient on z)" }, y: { label: "β₂ (coefficient on z²)" },
+      box: { x: [-half, half], y: [-half, half] }, levels, fn: slice.cost,
+      levelFormat: v => fmtNum(v, 0), levelName: "C(β) =",
+      region: { shape: ridge ? "circle" : "diamond", r: rNow, tip: `${regionName}, r = ${f4(rNow)}` },
+      emphasis: lam > 0 ? { level: cAt, tip: `C(β) = ${f2(cAt)}: the level curve through the regularized solution` } : null,
+      trace: { points: r.path.map(sl => [sl.beta[0], sl.beta[1]]), color, tip: k => `λ = ${fmtLambda(r.grid[k])}\n${pair(r.path[k].beta[0], r.path[k].beta[1])}` },
+      target: { at: slice.min, tip: `${minName}\n${pair(...slice.min)}\nC(β) = ${f2(slice.cmin)}` },
+      point: { at, color, tip: `Regularized solution, λ = ${fmtLambda(lam)}\n${pair(...at)}\nC(β) = ${f2(cAt)}` },
+      tipAt: (u, v) => `${pair(u, v)}\nC(β) = ${f2(slice.cost(u, v))}`,
+      height: W => Math.round(Math.min(460, Math.max(300, W * 0.6))),
+      aria: `Level curves of C(β) over β1 and β2 of the degree-${d} polynomial, with the ${ridge ? "ridge circle" : "lasso diamond"} at λ = ${fmtLambda(lam)} and the regularized solution at (${f4(at[0])}, ${f4(at[1])}).`,
+    });
+    const heldText = held.length ? ` ${held.join(" and ")} ${held.length === 1 ? "is" : "are"} held at ${held.length === 1 ? "its" : "their"} regularized ${held.length === 1 ? "value" : "values"} for this λ, so the map changes with λ.` : "";
+    const region = ridge
+      ? `The shaded circle holds every (<var>β</var><sub>1</sub>, <var>β</var><sub>2</sub>) with <var>β</var><sub>1</sub>² + <var>β</var><sub>2</sub>² no larger than at the regularized solution.`
+      : `The shaded diamond holds every (<var>β</var><sub>1</sub>, <var>β</var><sub>2</sub>) with |<var>β</var><sub>1</sub>| + |<var>β</var><sub>2</sub>| no larger than at the regularized solution. Its corners lie on the axes, so the lasso solution often has a coefficient of exactly 0.`;
+    $("p4-map-caption").innerHTML = `<span class="fig-num">Figure 4.3.</span> Level curves of <var>C</var>(<var>β</var>), the mean squared error on the training rows, over <var>β</var><sub>1</sub> and <var>β</var><sub>2</sub>, with both axes on the same scale. ` +
+      `The intercept is not penalized, so at every point <var>β</var><sub>0</sub> takes its best value; that is why these curves differ from Figure 3.5, where <var>β</var><sub>0</sub> was held at its least-squares value.${heldText} ` +
+      `${region} The regularized solution is the point of the region with the lowest <var>C</var>(<var>β</var>), where a level curve${lam > 0 ? ", drawn darker," : ""} touches the region's edge. ` +
+      `The colored line traces the solution over the grid, from least squares at λ = 0 toward the origin as λ grows.`;
+  }
+
+  function summaryRows() {
+    const d = tuned.degree, out = [];
+    const verdict = (same, before, after) => (same ? "Unchanged: same setting" : after < before
+      ? `Yes, ${fmtDiff(before - after)} lower` : `No, ${fmtDiff(after - before)} higher`);
+    const add = (id, penalty, r) => {
+      const b = benchRow(id), bi = beforeIndex(id, r), same = r.tuned === bi;
+      const after = same ? b.holdout : r.holdout;
+      out.push({ id: penalty ? `${id}.${penalty}` : id, model: id, penalty, label: modelLabel(id),
+        what: penalty ? `λ, ${penalty} penalty` : id === "spline" ? "Interior knots" : "k, the number of neighbors",
+        value: r.grid[r.tuned], before: r.grid[bi], cvBefore: r.cv[bi], cvAfter: r.cv[r.tuned], holdoutBefore: b.holdout, holdoutAfter: after,
+        same, improved: !same && after < b.holdout, verdict: verdict(same, b.holdout, after), edge: r.tuned === 0 || r.tuned === r.grid.length - 1 });
+    };
+    add("polynomial", "ridge", tuned.penalized.polynomial.ridge);
+    add("polynomial", "lasso", tuned.penalized.polynomial.lasso);
+    add("spline", null, tuned.spline);
+    add("linear", "ridge", tuned.penalized.linear.ridge);
+    add("linear", "lasso", tuned.penalized.linear.lasso);
+    add("knn", null, tuned.knn);
+    return out;
+  }
+
+  // The four models ranked by cross-validated error on the tuning folds, at Part 3's settings
+  // and tuned; with K ≤ 10 the first ranking is Part 3's own. A penalized model enters with the
+  // penalty that has the lower cross-validated error.
+  function rankings(rows) {
+    const ids = ["polynomial", "spline", "linear", "knn"];
+    const before = ids.map(id => ({ id, name: modelLabel(id), cv: rows.find(r => r.model === id).cvBefore })).sort((a, b) => a.cv - b.cv);
+    const after = ids.map(id => {
+      const best = rows.filter(r => r.model === id).reduce((a, b) => (b.cvAfter < a.cvAfter ? b : a));
+      return { id, name: modelLabel(id) + (best.penalty ? `, ${best.penalty}` : ""), cv: best.cvAfter, row: best };
+    }).sort((a, b) => a.cv - b.cv);
+    return { before, after, changed: before.some((x, k) => x.id !== after[k].id) };
+  }
+
+  function renderSummary() {
+    const rows = summaryRows(), part = tuned.part;
+    $("p4-summary-sub").textContent = `Holdout RMSE in centipawns, before tuning (Part 3's settings: least squares, ${bench.settings.knots} interior knot${bench.settings.knots === 1 ? "" : "s"}, k = ${bench.settings.k}) and after. ` +
+      `The holdout rows played no part in tuning. Seed ${part.seed}, training share ${part.sharePct}%.`;
+    const COLS = ["What was tuned", "Tuned value", "Holdout error before", "Holdout error after", "Improved?"];
+    const cell = (j, v, extra = "") => `<td role="cell" class="${extra}" data-label="${COLS[j].replace("?", "")}">${v}</td>`;
+    const table = $("p4-table");
+    table.className = "tune-table stack-table";
+    table.setAttribute("role", "table");
+    table.innerHTML = `<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th>` +
+      COLS.map((c, j) => `<th scope="col" role="columnheader"${j >= 2 && j <= 3 ? ' class="num"' : ""}>${c}</th>`).join("") + `</tr></thead><tbody role="rowgroup">` +
+      rows.map(r => `<tr role="row"><th scope="row" role="rowheader">${esc(r.label)}</th>` +
+        cell(0, esc(r.what)) +
+        cell(1, `${esc(valueText(r.model, r.value))} <span class="hint">(Part 3: ${esc(valueText(r.model, r.before))})</span>`) +
+        cell(2, f2(r.holdoutBefore), "num") + cell(3, f2(r.holdoutAfter), "num") + cell(4, esc(r.verdict), "verdict") + `</tr>`).join("") + "</tbody>";
+    const rk = rankings(rows), list = xs => xs.map(x => `${esc(x.name)} (${f2(x.cv)})`).join(" &lt; ");
+    const ord = k => ["first", "second", "third", "fourth"][k];
+    const moves = rk.after.map((x, k) => ({ x, from: rk.before.findIndex(b => b.id === x.id), to: k })).filter(mv => mv.from !== mv.to);
+    // If taking one model out leaves the other three in Part 3's order, name only that model.
+    const others = id => xs => xs.filter(x => x.id !== id).map(x => x.id).join();
+    const mover = moves.find(mv => others(mv.x.id)(rk.before) === others(mv.x.id)(rk.after));
+    const moveText = !moves.length ? ""
+      : mover ? `${esc(modelLabel(mover.x.id))} moved from ${ord(mover.from)} to ${ord(mover.to)}; the other three kept their order. `
+        : moves.map(mv => `${esc(modelLabel(mv.x.id))} moved from ${ord(mv.from)} to ${ord(mv.to)}`).join("; ") + ". ";
+    const folds = part.k === "n" ? ` (on the ${TUNE_LOO_K} tuning folds; Part 3's own errors are leave-one-out)` : "";
+    $("p4-ranking").innerHTML = `<strong>The ranking ${rk.changed ? "changed" : "did not change"}.</strong> By cross-validated error${folds}, Part 3's settings rank the four models ${list(rk.before)}; tuned, they rank ${list(rk.after)}. ` +
+      moveText +
+      "Each tuned error is the lowest of many settings tried on the same folds, so it leans optimistic; the holdout errors, which played no part in tuning, are the check.";
+    const zc = tuned.zeroCheck, worst = model => Math.max(zc[`${model}.ridge`].maxAbsDiff, zc[`${model}.lasso`].maxAbsDiff);
+    $("p4-check").innerHTML = `<strong>λ = 0 check: ${tuned.zeroPass ? "passes" : "fails"}.</strong> At λ = 0, ridge and lasso return the least-squares coefficients of Part 2 for both penalized models, intercept included: ` +
+      `the largest difference is ${sci(worst("polynomial"))} for the polynomial and ${sci(worst("linear"))} for the linear model (allowed: ${sci(ZERO_CHECK_TOL)}).`;
+    return { rows, rk };
+  }
+
+  function renderAll() {
+    showControls(); renderHead(); renderResult(); renderErrors(); renderCoefficients(); renderMap();
+    return renderSummary();
+  }
+  // The slider changes only what depends on the λ it sets.
+  function renderLambda() { showControls(); renderErrors(); renderCoefficients(); renderMap(); report(); }
+
+  function report() {
+    const rows = summaryRows(), ranks = rankings(rows), part = tuned.part;
+    const curveOut = r => ({ grid: r.grid, cv_rmse: r.cv, in_sample_rmse: r.inSample, fold_mse: tuned.K <= 10 ? r.foldMSE : undefined, tuned_index: r.tuned, tuned_value: r.grid[r.tuned], holdout_rmse_tuned: r.holdout });
+    const penOut = model => Object.fromEntries(["ridge", "lasso"].map(pen => {
+      const r = tuned.penalized[model][pen];
+      return [pen, { ...curveOut(r), coefficients: { names: ["intercept", ...tuned.penalized[model].design.names], by_lambda: r.path.map(sol => [sol.b0, ...sol.beta]) } }];
+    }));
+    const cur = isPenalized() ? curve().path[state.lambdaIndex] : null;
+    reportResults("part4.tuning", {
+      settings: { seed: part.seed, train_share: part.sharePct / 100, k_folds: tuned.K, folds_from: part.k === "n" ? `K = ${TUNE_LOO_K} at the same seed (Part 3 uses leave-one-out)` : "Part 3", optimal_degree: tuned.degree,
+        part3_knots: bench.settings.knots, part3_k: bench.settings.k },
+      cost: "C_lambda(beta) = (1/n) sum (y - yhat)^2 + lambda sum beta_j^2 (ridge) or + lambda sum |beta_j| (lasso); intercept not penalized; polynomial columns z^1..z^d with z standardized on the estimation rows; linear inputs standardized on the estimation rows",
+      grids: { lambda: LAMBDA_GRID, knots: KNOT_GRID, k: K_GRID },
+      polynomial: penOut("polynomial"), linear: penOut("linear"), spline: curveOut(tuned.spline), knn: curveOut(tuned.knn),
+      lambda_zero_check: { tolerance: ZERO_CHECK_TOL, pass: tuned.zeroPass, by_model: Object.fromEntries(Object.entries(tuned.zeroCheck).map(([k, c]) => [k, { max_abs_diff: c.maxAbsDiff, pass: c.pass, lasso_sweeps: c.sweeps }])) },
+      summary: rows.map(r => ({ id: r.id, model: r.label, tuned: r.what, tuned_value: r.value, part3_value: r.before, cv_before: r.cvBefore, cv_after: r.cvAfter,
+        holdout_before: r.holdoutBefore, holdout_after: r.holdoutAfter, improved: r.improved, unchanged: r.same, at_grid_edge: r.edge })),
+      ranking_cv: { part3: ranks.before.map(x => x.id), tuned: ranks.after.map(x => x.name), changed: ranks.changed },
+      view: { model: state.model, penalty: isPenalized() ? state.penalty : null, lambda: isPenalized() ? LAMBDA_GRID[state.lambdaIndex] : null,
+        coefficients: cur ? [cur.b0, ...cur.beta] : null },
+    });
+  }
+
+  // Verify: each row of the summary table, the λ = 0 check, and any tuned value at a grid edge.
+  function log() {
+    const rows = summaryRows(), ranks = rankings(rows), part = tuned.part;
+    console.log(`Part 4 tuning (seed ${part.seed}, ${part.sharePct}%, K = ${tuned.K}${part.k === "n" ? " (Part 3 uses leave-one-out)" : ""}, optimal degree ${tuned.degree}; ` +
+      `λ grid 0 and 0.001–100, ten per decade; knots ${KNOT_GRID[0]}–${KNOT_GRID.at(-1)}; k ${K_GRID[0]}, ${K_GRID[1]}, …, ${K_GRID.at(-1)}):`);
+    console.log("  Model                             | tuned                 | tuned value   | Part 3 value | CV before  | CV after   | holdout before | holdout after | improved?");
+    for (const r of rows) {
+      console.log(`  ${r.label.padEnd(33)} | ${r.what.padEnd(21)} | ${settingText(r.model, r.value).padEnd(13)} | ${settingText(r.model, r.before).padEnd(12)} | ` +
+        `${r.cvBefore.toFixed(6)}  | ${r.cvAfter.toFixed(6)}  | ${r.holdoutBefore.toFixed(6)}      | ${r.holdoutAfter.toFixed(6)}     | ${r.verdict}${r.edge ? "   [AT GRID EDGE]" : ""}`);
+    }
+    for (const [k, c] of Object.entries(tuned.zeroCheck)) {
+      console.log(`  λ = 0 check, ${k.padEnd(17)}: max |β(λ = 0) − β(least squares)| = ${c.maxAbsDiff.toExponential(2)} → ${c.pass ? "PASS" : "FAIL"}${c.sweeps ? ` (${c.sweeps} coordinate-descent sweeps)` : ""}`);
+    }
+    const edges = rows.filter(r => r.edge);
+    console.log(`  Tuned values at a grid edge: ${edges.length ? edges.map(r => `${r.label}, ${r.what}: ${settingText(r.model, r.value)}`).join("; ") : "none"}`);
+    // Part 4 at Part 3's settings must reproduce Part 3's cross-validated errors (same folds).
+    if (part.k !== "n") {
+      const gaps = rows.map(r => Math.abs(r.cvBefore - benchRow(r.model).cv) / benchRow(r.model).cv);
+      console.log(`  Consistency: cross-validated error at Part 3's settings vs Part 3's table, largest relative gap ${Math.max(...gaps).toExponential(2)}`);
+    }
+    console.log(`  Ranking by cross-validated error, Part 3: ${ranks.before.map(x => `${x.name} ${x.cv.toFixed(4)}`).join(" < ")}`);
+    console.log(`  Ranking by cross-validated error, tuned: ${ranks.after.map(x => `${x.name} ${x.cv.toFixed(4)}`).join(" < ")}  → ${ranks.changed ? "CHANGED" : "unchanged"}`);
+  }
+  const logSoon = debounce(log, 400);
+
+  // Tuning runs after each Part 3 benchmark. Requests that arrive while a run waits join it;
+  // the run reads the latest benchmark. A benchmark on the same partition and optimal degree
+  // (after a change of Part 3's knots, say) reuses the tuning and redraws the table.
+  let pending = null, latest = null;
+  const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
+  function request(b, opts = {}) {
+    latest = { b, opts };
+    if (pending) { setStatus(tunePanel, busyText(b.part), "busy"); return pending; }
+    sumPanel.setAttribute("aria-busy", "true");
+    pending = runBusy(tunePanel, busyText(b.part), () => {
+      pending = null;
+      try {
+        const { b: bb, opts: o } = latest;
+        bench = bb;
+        const key = `${bb.part.fingerprint}|${bb.part.K}|${bb.optimal.degree}`;
+        if (key !== cacheKey) {
+          tuned = tuneRegression(bb.part, bb.optimal.degree);
+          cacheKey = key;
+          toTuned();
+        }
+        renderAll(); report();
+        if (o.now) log(); else logSoon();
+      } finally {
+        sumPanel.removeAttribute("aria-busy");
+      }
+    });
+    return pending;
+  }
+
+  // Controls: the model and the penalty put the slider at their tuned λ; the slider redraws.
+  function toTuned() { if (isPenalized()) state.lambdaIndex = curve().tuned; }
+  for (const el of document.querySelectorAll('input[name="p4-model"]')) el.addEventListener("change", () => {
+    if (!tuned || !el.checked) return;
+    state.model = el.value; toTuned(); renderAll(); report();
+  });
+  for (const el of document.querySelectorAll('input[name="p4-penalty"]')) el.addEventListener("change", () => {
+    if (!tuned || !el.checked) return;
+    state.penalty = el.value; toTuned(); renderAll(); report();
+  });
+  lambdaSlider.addEventListener("input", () => {
+    if (!tuned) return;
+    state.lambdaIndex = Number(lambdaSlider.value);
+    renderLambda();
+  });
+  $("p4-restore").addEventListener("click", () => {
+    if (!tuned) return;
+    Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
+  });
+
+  // While Part 3 re-estimates, this Part's results are out of date: say so until they return.
+  const waiting = () => {
+    [tunePanel, sumPanel].forEach(p => p.setAttribute("aria-busy", "true"));
+    setStatus(tunePanel, "Waiting for the Part 3 benchmark…", "busy");
+  };
+  onPartitionChange("regression", waiting);
+  onRegSettingsChange(waiting);
+
+  showControls();
+  onRegBenchmark((b, opts) => {
+    try { window.P4_READY = request(b, opts); }
+    catch (err) { setStatus(tunePanel, err.message, "error"); console.error(err); }
   });
 })();
 
