@@ -235,3 +235,17 @@ Constraints: Don't change anything else in Part 1.
 
 Verify: Confirm the page still loads with no console errors, then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: Part 1 works, and I've studied splines. The four segments are: (1) polynomials of degree 1–4 in [white_rating]; (2) a natural cubic regression spline in [white_rating], with interior knots at evenly spaced quantiles of the training values (default 3, at the quartiles) and boundary knots at the training minimum and maximum; (3) a linear regression of white_acpl on [all inputs], with categorical inputs as indicator variables; (4) k-nearest neighbors regression on the same standardized inputs, default [k = 15].
+
+Ask: Write the estimation code for all four segments on the training partition, and build Part 2: a table listing each model with its equation or decision rule (output named), its parameter count or tuning setting, and a one-sentence justification that points to something in Part 1. Explain k-nearest neighbors in one sentence: the prediction is the average white_acpl of the k closest training games.
+
+Constraints: Fit the polynomials on the standardized key input to avoid ill-conditioning. Build the spline from the natural cubic spline basis in The Elements of Statistical Learning (eq. 5.4–5.5), so R and Python can rebuild the identical basis by hand; with 3 interior knots it must have 5 parameters. If quantile knots tie, drop the duplicates and show the reader a note. Under the Part 2 table, add a short note on the inputs, marked DRAFT so I rewrite it myself: the result and Black's accuracy are left out because they are consequences of White's play; n_moves is kept because the prediction is made after the game; and leaving inputs out costs predictive accuracy, while the coefficients describe associations, not causes, because omitted inputs are correlated with the ones kept.
+
+Verify: At the default seed, print every coefficient, the knot positions and each model's parameter count.
+````
+
+````text
+Decisions 1, 2, 3, 4 and 6 are confirmed. For decision 5: label the seven justification sentences DRAFT as well, since I will supply my own wording for them, and extend rule 9 in CLAUDE.md to cover justifications. Then commit index.html, CLAUDE.md and prompt-log.md.
+````

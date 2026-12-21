@@ -178,10 +178,11 @@ p, ul, ol, dl { margin: 0 0 1em; }
   line-height: 1.55;
 }
 
-/* A Part's introduction stays labeled DRAFT until the author supplies the final text:
+/* A Part's introduction, and any other text the author will rewrite, stays labeled DRAFT
+   until the author supplies the final text:
    <div class="prose intro is-draft"><p class="draft-label">DRAFT placeholder</p>…</div>
    The dashed rule shows how far the draft text runs. */
-.intro.is-draft { padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
+.is-draft { padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
 .draft-label {
   display: inline-block;
   margin: 0 0 0.75rem;
@@ -823,6 +824,23 @@ details.more > summary {
   cursor: pointer;
 }
 details.more .table-wrap { margin-top: 0.25rem; }
+
+/* Part 2: the table of candidate models and the definitions under it */
+.model-table .seg-row > th {
+  padding-top: 0.875rem;
+  background: var(--surface-2);
+  font-size: 0.875rem;
+}
+.model-table .seg-row .seg-question { font-weight: 400; color: var(--ink-2); }
+.model-table td.eq { min-width: 15rem; }
+.model-table td.why { min-width: 16rem; }
+.model-table td.why .draft-label { display: block; width: fit-content; margin: 0 0 0.375rem; font-size: 0.75rem; }
+.model-table tbody th[scope="row"] { min-width: 8rem; }
+.eq var, .defs var { font-size: 1.06em; }
+.defs { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
+.defs > * { margin: 0; max-width: var(--measure); }
+.defs .equation { max-width: 100%; margin: 0; font-size: 1rem; }
+.panel > .is-draft { margin-top: 1.5rem; }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -901,6 +919,9 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   .stack-table th { padding-bottom: 0.25rem; }
   .stack-table td[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
   .stack-table tbody tr:hover > * { background: none; }
+  .stack-table .seg-row { padding: 0.5rem 0.75rem; background: var(--surface-2); }
+  .stack-table .seg-row > th { padding: 0; background: none; }
+  .model-table td.eq, .model-table td.why, .model-table tbody th[scope="row"] { min-width: 0; }
   .panel { margin-inline: calc(-0.5 * var(--gutter)); }
 }
 
@@ -1114,7 +1135,27 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-2" aria-labelledby="part-2-title">
   <div class="wrap">
     <h2 id="part-2-title"><span class="part-kicker">Part 2 · Regression</span>The models in four segments</h2>
-    <!-- Part 2 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 2 sets out the seven candidate models for white_acpl, in four segments. Segments 1 and 2 use only the key input, white_rating; segments 3 and 4 use all six inputs. The table gives each model's equation or rule, how many parameters it estimates or its tuning setting, and the reason for it, which points back to Part 1. Every model is estimated on the training partition chosen in Part 3: change the seed or the training share there, and the estimates here follow.</p>
+      <p>[Your explanation of what a spline is, what a knot is and what controls a spline's flexibility goes here. The instructions ask for it in your own words.]</p>
+    </div>
+
+    <div class="panel" id="p2-models">
+      <div class="panel-head">
+        <h3 id="p2-title">The candidate models</h3>
+        <p class="panel-sub" id="p2-sub"></p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p2-title" tabindex="0">
+        <table class="stack-table model-table" role="table" aria-labelledby="p2-title" id="p2-table"></table>
+      </div>
+      <p class="note" id="p2-knot-note" role="status" hidden></p>
+      <div class="defs" id="p2-defs"></div>
+      <div class="prose is-draft" id="p2-inputs-note">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p><strong>The inputs.</strong> The result of the game and Black's accuracy are left out: both are consequences of how White played, so they cannot explain it. n_moves stays in, because the prediction is made after the game ends, when its length is known. Leaving inputs out costs some predictive accuracy. And because the inputs left out are correlated with the ones kept, the coefficients describe associations, not causes.</p>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -6375,6 +6416,283 @@ for (const task of Object.keys(TASKS)) {
   setupPartitionPanel(task);
   updatePartition(task, { log: "now" });
 }
+
+/* ---------- Regression models: estimation (Parts 2–4) ----------
+   Each fit uses only the rows it is given, so the same functions serve the final fit on the
+   training partition and every cross-validation fold (rule 6): standardization statistics
+   and spline knots come from those rows, and predict(rows) applies the same values to any
+   other rows. Rows are 0-based indices into ACPL. */
+
+const REG_OUTPUT = ACPL_OUTPUT;
+const REG_KEY = P1.key;                                               // white_rating
+const REG_INPUTS = ["white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds", "time_class"];
+const REG_DEGREES = [1, 2, 3, 4];
+const REG_DEFAULTS = Object.freeze({ knots: 3, k: 15 });              // spline interior knots; segment 4's k
+const REG_Y = Float64Array.from(P1.cols[REG_OUTPUT]);
+const REG_KEY_X = Float64Array.from(P1.cols[REG_KEY]);
+
+const dot = (a, b) => { let s = 0; for (let j = 0; j < a.length; j++) s += a[j] * b[j]; return s; };
+const outputOf = rows => Float64Array.from(rows, i => REG_Y[i]);
+
+// The key input standardized with the mean and sample SD (n − 1) of the estimation rows.
+function keyStandardizer(rows) {
+  const x = Float64Array.from(rows, i => REG_KEY_X[i]);
+  const m = mean(x), sd = sampleSD(x);
+  if (!(sd > 0)) throw new Error(`${REG_KEY} is constant in these rows, so it cannot be standardized.`);
+  return { mean: m, sd, z: v => (v - m) / sd };
+}
+
+// Segment 1: white_acpl = β0 + β1 z + … + βd z^d, with z the standardized key input, so the
+// powers stay on similar scales and the least-squares problem is well conditioned.
+function polyRow(z, degree) {
+  const row = new Float64Array(degree + 1);
+  let p = 1;
+  for (let j = 0; j <= degree; j++) { row[j] = p; p *= z; }
+  return row;
+}
+function fitPolynomial(rows, degree) {
+  const std = keyStandardizer(rows);
+  const { beta } = leastSquares(rows.map(i => polyRow(std.z(REG_KEY_X[i]), degree)), outputOf(rows));
+  const at = v => dot(beta, polyRow(std.z(v), degree));                // the fitted curve at a key-input value
+  return { kind: "polynomial", degree, std, beta, params: beta.length, at, predict: rs => Float64Array.from(rs, i => at(REG_KEY_X[i])) };
+}
+
+// Segment 2 knots, in the key input's own units: the boundary knots at the estimation rows'
+// minimum and maximum, and `interior` knots at their quantiles j / (interior + 1) (type 7).
+// Knots that tie are dropped, so the basis keeps full rank.
+function splineKnots(rows, interior) {
+  const sorted = Float64Array.from(rows, i => REG_KEY_X[i]).sort();
+  const probs = Array.from({ length: interior }, (_, j) => (j + 1) / (interior + 1));
+  const requested = [sorted[0], ...probs.map(p => quantile(sorted, p)), sorted[sorted.length - 1]];
+  const knots = [];
+  for (const v of requested) if (knots.length === 0 || v > knots[knots.length - 1]) knots.push(v);
+  const tied = knots.filter(v => requested.filter(r => r === v).length > 1);
+  return { probs, requested, knots, tied, dropped: requested.length - knots.length };
+}
+
+// The natural cubic spline basis of The Elements of Statistical Learning, eq. 5.4–5.5, with
+// knots ξ1 < … < ξK (ξ1 and ξK the boundary knots):
+//   N1(z) = 1, N2(z) = z, N(k+2)(z) = dk(z) − d(K−1)(z) for k = 1, …, K − 2,
+//   dk(z) = [(z − ξk)³₊ − (z − ξK)³₊] / (ξK − ξk).
+// K knots give K columns. Indices below count from 0.
+function naturalSplineRow(z, xi) {
+  const K = xi.length, last = xi[K - 1], row = new Float64Array(K);
+  const cube = u => (u > 0 ? u * u * u : 0);
+  const d = k => (cube(z - xi[k]) - cube(z - last)) / (last - xi[k]);
+  row[0] = 1;
+  row[1] = z;
+  const dLast = d(K - 2);
+  for (let k = 0; k < K - 2; k++) row[k + 2] = d(k) - dLast;
+  return row;
+}
+// Segment 2: white_acpl = β1 N1(z) + … + βK NK(z). The knots are placed on the key input,
+// then standardized with the same mean and SD as z.
+function fitSpline(rows, interior) {
+  const std = keyStandardizer(rows), kn = splineKnots(rows, interior);
+  if (kn.knots.length < 2) throw new Error(`The spline needs two different values of ${REG_KEY}; these rows have one.`);
+  const xi = kn.knots.map(std.z);
+  const { beta } = leastSquares(rows.map(i => naturalSplineRow(std.z(REG_KEY_X[i]), xi)), outputOf(rows));
+  const at = v => dot(beta, naturalSplineRow(std.z(v), xi));
+  return { kind: "spline", interior, ...kn, knotsZ: xi, std, beta, params: beta.length, at, predict: rs => Float64Array.from(rs, i => at(REG_KEY_X[i])) };
+}
+
+// Segment 3: white_acpl = β0 + β1 x1 + … + β7 x7 on the seven inputs (five numeric, two
+// time_class indicators with blitz the baseline), each standardized with the estimation
+// rows' mean and SD. `original` is the same fit written in the inputs' own units.
+function fitLinear(rows) {
+  const { names, X } = inputMatrix(ACPL, REG_INPUTS, rows);
+  const std = fitStandardizer(X, names);
+  const { beta } = leastSquares(addIntercept(std.apply(X)), outputOf(rows));
+  const original = new Float64Array(beta.length);
+  original[0] = beta[0];
+  for (let j = 0; j < names.length; j++) {
+    original[j + 1] = beta[j + 1] / std.sd[j];
+    original[0] -= beta[j + 1] * std.mean[j] / std.sd[j];
+  }
+  const predict = rs => predictLinear(beta, addIntercept(std.apply(inputMatrix(ACPL, REG_INPUTS, rs).X)));
+  return { kind: "linear", names, std, beta, original, params: beta.length, predict };
+}
+
+// Segment 4: the average output of the k estimation rows nearest to q in Euclidean distance on
+// the standardized inputs. A tie in distance goes to the row that comes first in the data
+// (design decision 14). An estimation row predicted in-sample is its own nearest neighbor.
+function nearestAverage(q, Z, y, ids, k) {
+  const bestD = new Float64Array(k).fill(Infinity), bestId = new Int32Array(k).fill(2147483647), bestY = new Float64Array(k);
+  for (let t = 0; t < Z.length; t++) {
+    const zt = Z[t];
+    let d = 0;
+    for (let j = 0; j < zt.length; j++) { const u = zt[j] - q[j]; d += u * u; }
+    const id = ids[t];
+    if (d > bestD[k - 1] || (d === bestD[k - 1] && id > bestId[k - 1])) continue;
+    let p = k - 1;                                        // insert, keeping (distance, row) order
+    while (p > 0 && (bestD[p - 1] > d || (bestD[p - 1] === d && bestId[p - 1] > id))) {
+      bestD[p] = bestD[p - 1]; bestId[p] = bestId[p - 1]; bestY[p] = bestY[p - 1]; p--;
+    }
+    bestD[p] = d; bestId[p] = id; bestY[p] = y[t];
+  }
+  let s = 0;
+  for (let j = 0; j < k; j++) s += bestY[j];
+  return s / k;
+}
+function fitKNN(rows, k) {
+  const { names, X } = inputMatrix(ACPL, REG_INPUTS, rows);
+  const std = fitStandardizer(X, names), Z = std.apply(X), y = outputOf(rows);
+  const kk = Math.min(k, rows.length);
+  const predict = rs => Float64Array.from(std.apply(inputMatrix(ACPL, REG_INPUTS, rs).X), q => nearestAverage(q, Z, y, rows, kk));
+  return { kind: "knn", k: kk, names, std, params: null, effective: rows.length / kk, predict };
+}
+
+// All seven candidates on the given rows.
+function fitRegressionModels(rows, settings = REG_DEFAULTS) {
+  return {
+    polynomials: REG_DEGREES.map(d => fitPolynomial(rows, d)),
+    spline: fitSpline(rows, settings.knots),
+    linear: fitLinear(rows),
+    knn: fitKNN(rows, settings.k),
+  };
+}
+
+/* ---------- Part 2: the candidate models ----------
+   Estimated on Part 3's training partition (design decision 7), again whenever it changes. */
+
+(function () {
+  const sub = (name, j) => `<var>${name}</var><sub>${j}</sub>`;
+  const b = j => sub("β", j), z = "<var>z</var>", N = j => `${sub("N", j)}(${z})`;
+  const k_ = "<var>k</var>", K_ = "<var>K</var>";                         // italic letters inside subscripts
+  const r = (a, c) => P1.corr[ACPL_NUMERIC.indexOf(a)][ACPL_NUMERIC.indexOf(c)];
+  const rKey = r(REG_OUTPUT, REG_KEY), rBlack = r(REG_OUTPUT, "black_rating"), rMoves = r(REG_OUTPUT, "n_moves");
+  const rRatings = r("white_rating", "black_rating");
+  const keyBands = bandAverages(P1.cols[REG_KEY], P1.cols[REG_OUTPUT], P1_BANDS);
+  const topTwo = keyBands[P1_BANDS - 2].n + keyBands[P1_BANDS - 1].n;
+
+  function polyEquation(d) {
+    let s = `white_acpl = ${b(0)}`;
+    for (let j = 1; j <= d; j++) s += ` + ${b(j)}${z}${j > 1 ? `<sup>${j}</sup>` : ""}`;
+    return s;
+  }
+  function splineEquation(K) {
+    let s = `white_acpl = ${b(1)} + ${b(2)}${z}`;
+    for (let j = 3; j <= K; j++) s += ` + ${b(j)}${N(j)}`;
+    return s;
+  }
+  const POLY_WHY = [
+    `${REG_KEY} has the largest correlation with white_acpl of any numeric input (r = ${fmtNum(rKey, 2)}, Figure 1.2), and its band averages fall across the whole range of ratings (Figure 1.3), so a straight line is the baseline.`,
+    "In Figure 1.3 the band averages drop fastest at low ratings and level off at higher ones, a single bend that a quadratic can follow.",
+    `The curvature in Figure 1.3 changes along the range: the fall slows through the middle ratings, steepens again in the eighth band and reverses in the top two (only ${fmtInt(topTwo)} games), which a cubic can follow and a quadratic, with its constant curvature, cannot.`,
+    `The ${REG_KEY} histogram (Figure 1.1) has few games at either end, where a high-degree polynomial is free to swing; degree 4 tests whether more flexibility still pays, with as many parameters as the spline.`,
+  ];
+  const SPLINE_WHY = "The band averages in Figure 1.3 change slope along the range rather than follow one curve, and a spline bends locally between its knots while staying straight beyond the thinly populated ends of the histogram.";
+  const LINEAR_WHY = `The correlation matrix (Figure 1.2) shows black_rating (r = ${fmtNum(rBlack, 2)}) and n_moves (r = ${fmtNum(rMoves, 2)}) also moving with white_acpl, so the other inputs may add to ${REG_KEY}, though the two ratings correlate at ${fmtNum(rRatings, 2)} and share most of their information.`;
+  const KNN_WHY = "The band averages in Figure 1.3 bend for white_rating and are uneven for n_moves, and k-nearest neighbors assumes no equation, so it can follow bends and interactions among the inputs that the linear model cannot.";
+
+  const row = (model, eq, params, why) => `<tr role="row"><th scope="row" role="rowheader">${model}</th>` +
+    `<td role="cell" class="eq" data-label="Equation or rule">${eq}</td><td role="cell" data-label="Parameters">${params}</td>` +
+    `<td role="cell" class="why" data-label="Why"><span class="draft-label">DRAFT placeholder</span>${why}</td></tr>`;   // rule 9: the author supplies the justifications
+  const segment = (n, title, question, rows) => `<tbody role="rowgroup"><tr role="row" class="seg-row"><th colspan="4" scope="rowgroup" role="rowheader">` +
+    `Segment ${n} · ${title} <span class="seg-question">${question}</span></th></tr>${rows}</tbody>`;
+
+  function render(part, fits) {
+    const { polynomials, spline, linear, knn } = fits, K = spline.params, n = part.train.length;
+    const std = spline.std;
+    document.getElementById("p2-sub").textContent =
+      `Estimated on the training partition set in Part 3: seed ${part.seed}, ${fmtInt(n)} games (${part.sharePct}%). The output, white_acpl, is in centipawns.`;
+    const linearEq = `white_acpl = ${b(0)} + ` + linear.names.map((nm, j) => `${b(j + 1)} ${esc(nm)}`).join(" + ");
+    document.getElementById("p2-table").innerHTML =
+      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th><th scope="col" role="columnheader">Equation or decision rule</th>' +
+      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate (from Part 1)</th></tr></thead>' +
+      segment(1, `Polynomials in ${REG_KEY}`, "How much curvature does the relationship need?",
+        polynomials.map((f, i) => row(`Degree ${f.degree}`, polyEquation(f.degree), `${f.params}`, esc(POLY_WHY[i]))).join("")) +
+      segment(2, `Natural cubic spline in ${REG_KEY}`, "Does a spline predict better than the optimal polynomial?",
+        row(`Natural cubic spline, ${K - 2} interior knot${K - 2 === 1 ? "" : "s"}`, splineEquation(K),
+          `${K}: one per knot, ${K - 2} interior and 2 boundary`, esc(SPLINE_WHY))) +
+      segment(3, "Linear regression on all inputs", "How much do the other inputs add?",
+        row("Linear regression", `${linearEq}, every input standardized`, `${linear.params}: the intercept and ${linear.params - 1} slopes`, esc(LINEAR_WHY))) +
+      segment(4, "k-nearest neighbors on all inputs", "Does a more flexible technique beat linear regression?",
+        row("k-nearest neighbors",
+          "The prediction is the average white_acpl of the <var>k</var> closest training games. Closest means the smallest Euclidean distance on the seven standardized inputs of segment 3; a tie goes to the game that comes first in the data.",
+          `Tuning setting <var>k</var> = ${knn.k}. No estimated coefficients; its effective number of parameters is <var>N</var>/<var>k</var> = ${fmtInt(n)}/${knn.k} ≈ ${fmtInt(knn.effective)}.`,
+          esc(KNN_WHY)));
+
+    const note = document.getElementById("p2-knot-note");
+    note.hidden = spline.dropped === 0;
+    // Name the requested knots that coincide: "the 25%, 50% and 75% quantiles … are all 1606".
+    const last = spline.requested.length - 1, pct = p => `${fmtNum(100 * p, Number.isInteger(100 * p) ? 0 : 1)}%`;
+    const knotName = i => (i === 0 ? "minimum" : i === last ? "maximum" : `${pct(spline.probs[i - 1])} quantile`);
+    const andList = items => (items.length < 3 ? items.join(" and ") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+    const ties = spline.tied.map(v => {
+      const idx = spline.requested.flatMap((r, i) => (r === v ? [i] : []));
+      const names = idx.map(knotName), quantiles = names.filter(nm => nm.endsWith("quantile")).map(nm => nm.replace(" quantile", ""));
+      const ends = names.filter(nm => !nm.endsWith("quantile")).map(nm => `the ${nm}`);
+      const parts = [...ends, ...(quantiles.length ? [`the ${andList(quantiles)} quantile${quantiles.length > 1 ? "s" : ""}`] : [])];
+      return `${andList(parts)} of ${REG_KEY} ${idx.length > 2 ? "are all" : "are both"} ${fmtValue(v)}`;
+    });
+    note.textContent = spline.dropped === 0 ? "" :
+      `Tied knots at this partition: ${andList(ties)}. The ${spline.dropped === 1 ? "duplicate is" : `${spline.dropped} duplicates are`} dropped, ` +
+      `so the spline has ${K} knots and ${K} parameters instead of ${spline.requested.length}.`;
+
+    const zMax = Math.max(Math.abs(std.z(spline.knots[0])), Math.abs(std.z(spline.knots[K - 1])));
+    const rawPow = Math.round(Math.log10(Math.max(Math.abs(spline.knots[0]), Math.abs(spline.knots[K - 1])) ** 4));
+    const interiorText = spline.knots.slice(1, -1).map(fmtValue);
+    const probsText = spline.probs.map(p => `${fmtNum(100 * p, Number.isInteger(100 * p) ? 0 : 1)}%`);
+    document.getElementById("p2-defs").innerHTML = `
+      <p>${z} is ${REG_KEY} standardized with the training partition's mean, ${fmtNum(std.mean, 2)}, and standard deviation (<var>n</var> − 1), ${fmtNum(std.sd, 2)}:
+        ${z} = (${REG_KEY} − ${fmtNum(std.mean, 2)}) / ${fmtNum(std.sd, 2)}. The polynomials use ${z} to avoid an ill-conditioned least-squares problem:
+        a rating raised to the fourth power reaches about 10<sup>${rawPow}</sup>, while ${z}<sup>4</sup> stays below ${fmtInt(Math.ceil(zMax ** 4))}.</p>
+      <p>The spline's features are the natural cubic spline basis of <cite>The Elements of Statistical Learning</cite> (eq. 5.4–5.5), built on ${z} with knots ${sub("ξ", 1)} &lt; … &lt; ${sub("ξ", K_)}:</p>
+      <p class="equation">${sub("N", 1)}(${z}) = 1, &nbsp; ${sub("N", 2)}(${z}) = ${z}, &nbsp; ${sub("N", `${k_}+2`)}(${z}) = ${sub("d", k_)}(${z}) − ${sub("d", `${K_}−1`)}(${z}) &nbsp; for <var>k</var> = 1, …, <var>K</var> − 2,</p>
+      <p class="equation">${sub("d", k_)}(${z}) = [ (${z} − ${sub("ξ", k_)})<sup>3</sup><sub>+</sub> − (${z} − ${sub("ξ", K_)})<sup>3</sup><sub>+</sub> ] / (${sub("ξ", K_)} − ${sub("ξ", k_)}), &nbsp; where (<var>u</var>)<sub>+</sub> = max(<var>u</var>, 0).</p>
+      <p>At this partition <var>K</var> = ${K}. The boundary knots are the training minimum and maximum of ${REG_KEY}, ${fmtValue(spline.knots[0])} and ${fmtValue(spline.knots[K - 1])};
+        the interior knots are its ${probsText.join(", ")} quantiles, ${interiorText.join(", ")}. On the ${z} scale the knots are ${spline.knotsZ.map(v => fmtNum(v, 3)).join(", ")}.</p>
+      <p>Segments 3 and 4 use the same seven inputs: the five numeric inputs, and two 0/1 indicators of time_class, bullet and rapid_classical, with blitz as the baseline.
+        Each is standardized with the training mean and standard deviation, indicators included. In segment 3 each slope is then the change in white_acpl for one standard deviation of its input;
+        in segment 4 no input outweighs the others in the distance because of its units.</p>`;
+  }
+
+  function report(part, fits) {
+    const { polynomials, spline, linear, knn } = fits;
+    reportResults("part2.models", {
+      estimated_on: { task: "regression", seed: part.seed, train_share: part.sharePct / 100, n_train: part.train.length },
+      key_input: { name: REG_KEY, mean: spline.std.mean, sd: spline.std.sd },
+      polynomials: polynomials.map(f => ({ degree: f.degree, parameters: f.params, beta: f.beta })),
+      spline: {
+        interior_knots_requested: spline.interior, quantile_probs: spline.probs, knots: spline.knots, knots_z: spline.knotsZ,
+        knots_dropped: spline.dropped, parameters: spline.params, beta: spline.beta,
+      },
+      linear: {
+        terms: ["(intercept)", ...linear.names], parameters: linear.params, beta_standardized: linear.beta,
+        beta_original_units: linear.original, input_mean: linear.std.mean, input_sd: linear.std.sd,
+      },
+      knn: { k: knn.k, inputs: knn.names, effective_parameters: knn.effective, input_mean: knn.std.mean, input_sd: knn.std.sd },
+    });
+  }
+
+  // Verify: every coefficient, the knot positions and each model's parameter count.
+  function log(part, fits) {
+    const { polynomials, spline, linear, knn } = fits, g = v => v.toPrecision(8);
+    const list = (names, values) => Array.from(names, (nm, j) => `${nm} = ${g(values[j])}`).join(", ");
+    const labels = (beta, first) => Array.from(beta, (_, j) => `β${j + first}`);   // typed arrays map to numbers, so use Array.from
+    console.log(`Part 2 models, estimated on the regression training partition (seed ${part.seed}, ${part.sharePct}%, ${part.train.length} rows):`);
+    console.log(`  z = (${REG_KEY} − ${g(spline.std.mean)}) / ${g(spline.std.sd)}   [training mean and SD, n − 1]`);
+    for (const f of polynomials) console.log(`  Degree ${f.degree}, ${f.params} parameters: ${list(labels(f.beta, 0), f.beta)}`);
+    console.log(`  Spline knots, ${REG_KEY}: ${spline.knots.map(v => g(v)).join(", ")}   (boundary, quantiles ${spline.probs.map(p => p.toFixed(3)).join(", ")}, boundary` +
+      `${spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? "" : "s"} dropped` : ""})`);
+    console.log(`  Spline knots, z: ${spline.knotsZ.map(v => g(v)).join(", ")}`);
+    console.log(`  Natural cubic spline, ${spline.params - 2} interior knots, ${spline.params} parameters: ${list(labels(spline.beta, 1), spline.beta)}`);
+    console.log(`  Linear regression, ${linear.params} parameters, standardized inputs: ${list(["β0", ...linear.names], linear.beta)}`);
+    console.log(`    the same fit in original units: ${list(["intercept", ...linear.names], linear.original)}`);
+    console.log(`  k-nearest neighbors: k = ${knn.k}, no coefficients, effective number of parameters N/k = ${g(knn.effective)}`);
+  }
+  const logSoon = debounce(log, 400);
+
+  function update(part, { now = false } = {}) {
+    const fits = fitRegressionModels(part.train, REG_DEFAULTS);
+    render(part, fits);
+    report(part, fits);
+    if (now) log(part, fits); else logSoon(part, fits);
+  }
+  onPartitionChange("regression", part => update(part));
+  update(PARTITIONS.regression, { now: true });
+})();
 
 /* ---------- Downloads for the replication scripts ---------- */
 
