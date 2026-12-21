@@ -49,7 +49,10 @@ LOG_OUT = CHECK / "games_prep_log.json"
 
 USERNAMES = ["White", "Black"]
 TERMINATIONS = ["Normal", "Time forfeit"]
-CLASSES = ("bullet", "blitz", "rapid", "classical")
+CLASSES = ("bullet", "blitz", "rapid", "classical")   # Lichess speeds kept by the filter
+# Decision of 2026-12-21: classical has too few games, so merge it with rapid.
+RECODE = {"rapid": "rapid_classical", "classical": "rapid_classical"}
+CLEAN_CLASSES = ("bullet", "blitz", "rapid_classical")
 RESULTS = {"1-0": 1, "0-1": 0, "1/2-1/2": 0}          # draws count as 0
 NUMERIC_INPUTS = ["rating_diff", "avg_rating", "base_seconds", "increment_seconds"]
 CLEAN_COLUMNS = ["white_win"] + NUMERIC_INPUTS + ["time_class"]
@@ -65,6 +68,11 @@ def rel(path):
 def event_class(event):
     m = EVENT.match(event or "")
     return m.group(1).lower() if m else ""
+
+
+def recode(speed):
+    """Lichess speed -> time_class in the clean file."""
+    return RECODE.get(speed, speed)
 
 
 def class_from_clock(base, inc):
@@ -140,7 +148,7 @@ def clean_row(g):
     w, b = int(g["WhiteElo"]), int(g["BlackElo"])
     base, inc = (int(v) for v in g["TimeControl"].split("+"))
     return {"white_win": RESULTS[g["Result"]], "rating_diff": w - b, "avg_rating": (w + b) / 2,
-            "base_seconds": base, "increment_seconds": inc, "time_class": event_class(g["Event"])}
+            "base_seconds": base, "increment_seconds": inc, "time_class": recode(event_class(g["Event"]))}
 
 
 def main():
@@ -193,7 +201,7 @@ def main():
     print(f"Rows dropped while building: {len(dropped)}")
     for d in dropped:
         print(f"  {d['Site']}: {d['reason']}")
-    tc_ok = int(sum(class_from_clock(b, i) == t for b, i, t in
+    tc_ok = int(sum(recode(class_from_clock(b, i)) == t for b, i, t in
                     zip(clean.base_seconds, clean.increment_seconds, clean.time_class)))
     print(f"time_class agrees with Lichess's clock rule (base + 40 x increment) in {tc_ok:,} of {len(clean):,}")
 
@@ -211,9 +219,13 @@ def main():
     desc["std"] = num.std(ddof=1)
     print("\nSummary statistics (std uses n - 1):")
     print(desc.to_string(float_format=lambda v: f"{v:,.2f}"))
-    vc = clean.time_class.value_counts().reindex(CLASSES, fill_value=0)
+    vc = clean.time_class.value_counts().reindex(CLEAN_CLASSES, fill_value=0)
+    speeds = raw["Event"].map(event_class).value_counts()
+    recoded = {k: int(speeds.get(k, 0)) for k in RECODE}
+    print("  recode: " + " + ".join(f"{k} {v:,}" for k, v in recoded.items()) +
+          f" -> rapid_classical {sum(recoded.values()):,}")
     print("  time_class: " + ", ".join(f"{k} {v:,} ({v / len(clean):.1%})" for k, v in vc.items()))
-    win_by_class = clean.groupby("time_class")["white_win"].mean().reindex(CLASSES)
+    win_by_class = clean.groupby("time_class")["white_win"].mean().reindex(CLEAN_CLASSES)
     print("  white_win share by time_class: " +
           ", ".join(f"{k} {v:.1%}" for k, v in win_by_class.items() if not np.isnan(v)))
 
@@ -228,7 +240,7 @@ def main():
            "sample_results": res.to_dict(), "dropped": dropped, "clean_rows": len(clean),
            "class_counts": {str(k): int(v) for k, v in counts.items()},
            "smaller_class_share": smaller, "majority_class_accuracy": float(share.max()),
-           "summary": desc.round(4).to_dict(orient="index"), "time_class": vc.to_dict(),
+           "summary": desc.round(4).to_dict(orient="index"), "time_class": vc.to_dict(), "recoded_speeds": recoded,
            "white_win_by_time_class": win_by_class.round(4).to_dict(),
            "correlation": corr, "distinct": distinct, "time_class_agrees_with_clock_rule": tc_ok,
            "built_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds")}

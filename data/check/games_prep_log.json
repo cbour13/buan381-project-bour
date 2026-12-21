@@ -89,14 +89,16 @@
   "time_class": {
     "bullet": 742,
     "blitz": 907,
+    "rapid_classical": 351
+  },
+  "recoded_speeds": {
     "rapid": 334,
     "classical": 17
   },
   "white_win_by_time_class": {
     "bullet": 0.4394,
     "blitz": 0.5072,
-    "rapid": 0.524,
-    "classical": 0.5882
+    "rapid_classical": 0.5271
   },
   "correlation": {
     "rating_diff": 0.1764175114913844,
@@ -111,5 +113,5 @@
     "increment_seconds": 13
   },
   "time_class_agrees_with_clock_rule": 2000,
-  "built_at_utc": "2026-12-21T10:20:19+00:00"
+  "built_at_utc": "2026-12-21T10:54:41+00:00"
 }

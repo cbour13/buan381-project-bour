@@ -71,7 +71,10 @@ PLOT_OUT = CHECK / "acpl_vs_white_rating.png"
 
 USERNAMES = ["White", "Black"]
 CAP = 1000
-CLASSES = ("bullet", "blitz", "rapid", "classical")
+CLASSES = ("bullet", "blitz", "rapid", "classical")   # Lichess speeds kept by the filter
+# Decision of 2026-12-21: classical has too few games, so merge it with rapid.
+RECODE = {"rapid": "rapid_classical", "classical": "rapid_classical"}
+CLEAN_CLASSES = ("bullet", "blitz", "rapid_classical")
 NUMERIC_INPUTS = ["white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds"]
 CLEAN_COLUMNS = ["white_acpl"] + NUMERIC_INPUTS + ["time_class"]
 MOVE_NO = re.compile(r"(?:^|\s)(\d+)\.(?:\.\.)?\s")      # "12. " or "12... ", not "0.18]"
@@ -146,6 +149,11 @@ def event_class(event):
     return m.group(1).lower() if m else ""
 
 
+def recode(speed):
+    """Lichess speed -> time_class in the clean file."""
+    return RECODE.get(speed, speed)
+
+
 def class_from_clock(base, inc):
     """Lichess's rule on the estimated duration base + 40 x increment."""
     t = base + 40 * inc
@@ -197,7 +205,7 @@ def clean_row(g):
     base, inc = (int(v) for v in g["TimeControl"].split("+"))
     return {"white_acpl": acpl, "white_rating": int(g["WhiteElo"]), "black_rating": int(g["BlackElo"]),
             "n_moves": math.ceil(plies / 2), "base_seconds": base, "increment_seconds": inc,
-            "time_class": event_class(g["Event"])}, rows
+            "time_class": recode(event_class(g["Event"]))}, rows
 
 
 # --------------------------------------------------------------------------- sampling
@@ -380,7 +388,7 @@ def main():
         print(f"  {d['Site']}: {d['reason']}")
     print(f"White moves scored = n_moves - 1 in {n_scored_ok:,} of {len(clean):,} games; "
           f"games ending in White's checkmate (scored 0): {n_mates:,}")
-    tc_ok = int(sum(class_from_clock(b, i) == t for b, i, t in
+    tc_ok = int(sum(recode(class_from_clock(b, i)) == t for b, i, t in
                     zip(clean.base_seconds, clean.increment_seconds, clean.time_class)))
     print(f"time_class agrees with Lichess's clock rule (base + 40 x increment) in {tc_ok:,} of {len(clean):,} games")
     print(f"\nRows in {rel(CLEAN_OUT)}: {len(clean):,}\n")
@@ -391,7 +399,11 @@ def main():
     print("Summary statistics (std uses n - 1):")
     print(desc.to_string(float_format=lambda v: f"{v:,.2f}"))
     print(f"  white_acpl skew: {clean.white_acpl.skew():.2f}")
-    vc = clean.time_class.value_counts().reindex(CLASSES, fill_value=0)
+    vc = clean.time_class.value_counts().reindex(CLEAN_CLASSES, fill_value=0)
+    speeds = raw["Event"].map(event_class).value_counts()
+    recoded = {k: int(speeds.get(k, 0)) for k in RECODE}
+    print("  recode: " + " + ".join(f"{k} {v:,}" for k, v in recoded.items()) +
+          f" -> rapid_classical {sum(recoded.values()):,}")
     print("  time_class: " + ", ".join(f"{k} {v:,} ({v / len(clean):.1%})" for k, v in vc.items()))
 
     corr = {x: float(clean.white_acpl.corr(clean[x])) for x in NUMERIC_INPUTS}
@@ -430,7 +442,7 @@ def main():
     log = {"source": meta, "seed": a.seed, "n": a.n, "min_moves": a.min_moves, "filters": c,
            "eval_share_of_rated": c["eval"] / c["rated"], "covers_utc": span,
            "raw_sample_identical": identical, "dropped": dropped, "clean_rows": len(clean),
-           "summary": desc.round(4).to_dict(orient="index"), "time_class": vc.to_dict(),
+           "summary": desc.round(4).to_dict(orient="index"), "time_class": vc.to_dict(), "recoded_speeds": recoded,
            "correlation": corr, "distinct": distinct, "quartiles": quart,
            "corr_white_black_rating": r_wb, "key_input": key,
            "knots": {k: v.tolist() for k, v in knots.items()}, "spline_ranks": ranks, "ties": ties,

@@ -38,7 +38,7 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
    | `[%eval` in movetext | 132,282 | 1,270,629 | No engine evaluations |
    | A clock (TimeControl is not "-") | 132,095 | 187 | No clock (correspondence) |
    | At least 20 full moves | 115,572 | 16,523 | Fewer than 20 full moves |
-   | Time class bullet, blitz, rapid or classical | 114,667 | 905 | Ultrabullet, which is not one of the four classes |
+   | Time class bullet, blitz, rapid or classical | 114,667 | 905 | Ultrabullet: excluded (confirmed 2026-12-21) |
 
 2. **Sample**.
    - **Seed: 381.**
@@ -58,6 +58,7 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
    | Event, TimeControl, movetext | Used to compute time_class, the clock, white_acpl and n_moves, then not kept |
    | Black's accuracy | Not computed |
 
+   - **Recode of time_class (2026-12-21):** classical has few games, so it is merged with rapid into one class, rapid_classical. Counts: rapid 616 + classical 58 = rapid_classical 674. The filter still keeps Lichess's four speeds, so the raw sample is unchanged.
    - Row *i* of `data/clean/acpl.csv` is row *i* of `data/raw/acpl_raw_sample.csv`.
 4. **Checks**:
    - In all 2,000 games, White's scored moves number exactly n_moves − 1.
@@ -84,12 +85,12 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
 | n_moves | numeric input | integer | full moves | Full moves played: ceil(plies / 2), which is also the number of White moves. |
 | base_seconds | numeric input | integer | seconds | Starting time on each clock: the number before "+" in `TimeControl`. It can be 0 (e.g. 0+1). |
 | increment_seconds | numeric input | integer | seconds per move | Time added after each move: the number after "+" in `TimeControl`. |
-| time_class | categorical input | bullet, blitz, rapid, classical | none | Lichess's speed category, read from Event: "Rated Blitz game", "Rated Blitz tournament" and "Blitz swiss" all give blitz. Lichess assigns it from base + 40 × increment: bullet under 180 s, blitz under 480 s, rapid under 1,500 s, classical otherwise. |
+| time_class | categorical input | bullet, blitz, rapid_classical | none | Lichess's speed category, read from Event: "Rated Blitz game", "Rated Blitz tournament" and "Blitz swiss" all give blitz. Lichess assigns it from base + 40 × increment: bullet under 180 s, blitz under 480 s, rapid under 1,500 s, classical otherwise. **Rapid and classical are merged into one class, rapid_classical** (see the recode in Steps). **time_class is determined by the two clock numbers, base_seconds and increment_seconds;** it is kept alongside them by decision. |
 
 ### Scope
 
 - **Only about 9% of rated games have evaluations (9.43%: 132,282 of 1,402,911), so the model describes analysed games.**
-- **white_rating and black_rating correlate at about 0.93 (+0.931 in the sample).**
+- **white_rating and black_rating correlate at about 0.93 (+0.931 in the sample).** Both are kept as inputs (decision of 2026-12-21).
 - The file covers about 13.5 hours of 1 June 2025, not the whole month.
 
 ### Sample summary
@@ -109,11 +110,11 @@ white_acpl is skewed to the right (skew 1.34).
 
 | Variable | Counts |
 |---|---|
-| time_class | bullet 433 (21.6%), blitz 893 (44.6%), rapid 616 (30.8%), classical 58 (2.9%) |
+| time_class | bullet 433 (21.6%), blitz 893 (44.6%), rapid_classical 674 (33.7%) |
 
 ### Key input
 
-The key input is **white_rating**: it has the highest absolute correlation with white_acpl, r = −0.328, and 1,153 distinct values.
+The key input is **white_rating**: it has the highest absolute correlation with white_acpl, r = −0.328, and 1,153 distinct values. Step 1's "visibly related" check, in `scripts/prep/check_requirements.py`, requires |r| ≥ 0.3 (decision of 2026-12-21). white_rating passes with |r| = 0.328.
 
 Interior knots at evenly spaced quantiles j/(K + 1), computed on all 2,000 rows:
 
@@ -283,7 +284,7 @@ The source is the same file as the regression task (see its Source table above).
    | Rated | 1,402,911 | 0 | None: every game in the file is rated (see below) |
    | A clock (TimeControl is not "-") | 1,401,681 | 1,230 | No clock (correspondence) |
    | Ended normally or on time (Termination is "Normal" or "Time forfeit") | 1,397,985 | 3,696 | Abandoned, unterminated or rules infraction |
-   | Time class bullet, blitz, rapid or classical | 1,382,596 | 15,389 | Ultrabullet, which is not one of the four classes |
+   | Time class bullet, blitz, rapid or classical | 1,382,596 | 15,389 | Ultrabullet: excluded (confirmed 2026-12-21) |
 
    **What "rated" means here.** The dataset mirrors Lichess's database of rated games.
    - Arena and one-off games say "Rated …" in Event. An unrated game would say "Casual …"; none does.
@@ -312,6 +313,7 @@ The source is the same file as the regression task (see its Source table above).
    | Event, TimeControl | Used to compute time_class, base_seconds and increment_seconds, then not kept |
    | WhiteTitle, BlackTitle, UTCDate, UTCTime, Site | Not used |
 
+   - **Recode of time_class (2026-12-21):** classical has few games, so it is merged with rapid into one class, rapid_classical. Counts: rapid 334 + classical 17 = rapid_classical 351. The filter still keeps Lichess's four speeds, so the raw sample is unchanged.
    - Row *i* of `data/clean/games.csv` is row *i* of `data/raw/games_raw_sample.csv`.
 4. **Checks**:
    - time_class (read from Event) agrees with Lichess's clock rule in all 2,000 games.
@@ -326,7 +328,7 @@ The source is the same file as the regression task (see its Source table above).
 | avg_rating | numeric input | real (a multiple of 0.5) | Lichess rating points (Glicko-2) | The mean of the two ratings, (WhiteElo + BlackElo) / 2. |
 | base_seconds | numeric input | integer | seconds | Starting time on each clock: the number before "+" in `TimeControl`. It can be 0 (e.g. 0+1). |
 | increment_seconds | numeric input | integer | seconds per move | Time added after each move: the number after "+" in `TimeControl`. |
-| time_class | categorical input | bullet, blitz, rapid, classical | none | Lichess's speed category, read from Event: "Rated Blitz game", "Rated Blitz tournament" and "Blitz swiss" all give blitz. Lichess assigns it from base + 40 × increment: bullet under 180 s, blitz under 480 s, rapid under 1,500 s, classical otherwise. |
+| time_class | categorical input | bullet, blitz, rapid_classical | none | Lichess's speed category, read from Event: "Rated Blitz game", "Rated Blitz tournament" and "Blitz swiss" all give blitz. Lichess assigns it from base + 40 × increment: bullet under 180 s, blitz under 480 s, rapid under 1,500 s, classical otherwise. **Rapid and classical are merged into one class, rapid_classical** (see the recode in Steps). **time_class is determined by the two clock numbers, base_seconds and increment_seconds;** it is kept alongside them by decision. |
 
 ### Class balance
 
@@ -356,7 +358,6 @@ SD uses n − 1. r is the correlation with white_win (point-biserial). Quartiles
 |---|---|---|---|
 | bullet | 742 | 37.1% | 43.9% |
 | blitz | 907 | 45.4% | 50.7% |
-| rapid | 334 | 16.7% | 52.4% |
-| classical | 17 | 0.9% | 58.8% |
+| rapid_classical | 351 | 17.5% | 52.7% |
 
-Classical has only 17 games, so its white_win share rests on very few results.
+rapid_classical combines 334 rapid and 17 classical games.

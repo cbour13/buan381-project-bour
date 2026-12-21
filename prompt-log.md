@@ -116,3 +116,35 @@ Yes. Fix the rated test in prep_acpl.py to match prep_games.py, rebuild data/raw
 
 Then print the new filter counts, summary statistics, each numeric input's correlation with white_acpl, and the knot positions for 1 to 5 knots with ties flagged. Update the r and eval-share figures wherever README.md, CLAUDE.md or the codebook quote them. Commit both datasets with a message that explains the fix.
 ````
+
+## 2026-12-21
+
+````text
+yes, merge into main and commit archive separately
+````
+
+## 2026-12-21
+
+````text
+Context: data/clean/acpl.csv and data/clean/games.csv exist.
+
+Ask: Write scripts/prep/check_requirements.py, which checks each Step 1 requirement for both files and prints pass or fail: at least 300 rows; at least 3 inputs, 2 of them numeric; a regression input visibly related to the output (report the highest absolute correlation); a smaller class of at least 20%; no leakage variables; no missing values; the binary output is not a cut of the regression output.
+
+Constraints: Check only: don't change the data files, and don't start the page.
+
+Verify: Show the pass/fail table and list any decision I still need to make.
+````
+
+## 2026-12-21
+
+````text
+Decisions:
+1. Keep |r| ≥ 0.3 as the check for "visibly related".
+2. Keep both white_rating and black_rating in the ACPL inputs.
+3. Keep time_class together with base_seconds and increment_seconds. Note in the codebook that time_class is determined by the two clock numbers.
+4. Merge classical into rapid in both clean files, as one class named "rapid_classical", and record the recode and the counts in the codebook.
+5. Ultrabullet stays excluded from both datasets. Confirmed.
+6. "About 0.93" is confirmed.
+
+Rebuild both clean files, rerun check_requirements.py, and show me the new time_class counts. Then commit everything, including prompt-log.md, and delete the two merged branches.
+````
