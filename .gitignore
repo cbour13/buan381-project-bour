@@ -1,0 +1,19 @@
+# Full Lichess downloads: too large for GitHub (100 MB per-file limit).
+# Re-download them from https://database.lichess.org/ (see README.md).
+lichess_db_*
+*.zst
+*.pgn
+
+# OS and editor
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
