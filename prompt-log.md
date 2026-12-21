@@ -194,3 +194,19 @@ One change: the instructions require the classification scatter's points to be c
 
 Record all of this in CLAUDE.md, then commit.
 ````
+
+## 2026-12-21
+
+````text
+Context: The skeleton works.
+
+Ask: Add the shared JavaScript every panel uses: a seeded random number generator [mulberry32]; a partition function (seed, training share) that returns training and holdout rows; a function that deals training rows into K folds; standardization using training means and sample standard deviations; least squares by a numerically stable method [QR]; and SVG chart helpers for scatter plots, histograms, bar charts, line plots and heatmaps. Add two download buttons: one exports the training row indices and fold assignments as CSV, and one exports every coefficient and error the page shows at the current settings as results.json.
+
+Constraints: Every panel that uses randomness has a seed field, a lock-seed checkbox that starts unchecked, and a "Restore defaults" link. Row indices are 1-based in the export and follow the row order of the files in data/clean/.
+
+Verify: At seed [381], print the first 20 training row indices and the fold sizes to the console, and confirm that reloading gives the same partition.
+````
+
+````text
+Both decisions confirmed: Re-partition moves to the next seed and Lock seed works as built, and the two tasks keep sharing one random sequence. Commit index.html, CLAUDE.md and prompt-log.md.
+````

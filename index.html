@@ -34,6 +34,8 @@
   --region-win: #e0f1e3;
   --region-nowin: #fceac2;
   /* Correlation grid: negative violet, zero gray, positive orange */
+  /* All rows, before any partition: neutral gray */
+  --all: #757575;
   --div-neg: #6a4ce2;
   --div-mid: #efefef;
   --div-pos: #f47230;
@@ -664,7 +666,9 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 }
 .key-train::before   { border-radius: 50%; background: var(--train); }
 .key-holdout::before { background: var(--holdout); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.key-line::before    { width: 1.25rem; height: 0; border-top: 2px solid var(--ink); }
+.key-line::before    { width: 1.25rem; height: 0; border-top: 2px solid var(--key-color, var(--ink)); }
+.key-bar::before     { border-radius: 2px; background: var(--key-color, var(--all)); }
+.key-all::before     { border-radius: 50%; background: var(--all); }
 .key-dash::before    { border-top-style: dashed; }
 .key-m1::before { border-top-color: var(--model-1); }
 .key-m2::before { border-top-color: var(--model-2); }
@@ -675,6 +679,8 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .key-nowin::before   { border-radius: 50%; background: var(--class-nowin); box-shadow: inset 0 0 0 1px var(--class-nowin-edge); }
 .key-region-win::before   { border-radius: 2px; background: var(--region-win); box-shadow: inset 0 0 0 1px var(--hairline); }
 .key-region-nowin::before { border-radius: 2px; background: var(--region-nowin); box-shadow: inset 0 0 0 1px var(--hairline); }
+
+.chart-box { position: relative; min-width: 0; }
 
 .chart {
   display: block;
@@ -695,7 +701,7 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 /* Rows: training blue dots, holdout red triangles, ringed in white so overlaps stay visible */
 .chart .pt-train   { fill: var(--train); stroke: var(--surface); stroke-width: 1; }
 .chart .pt-holdout { fill: var(--holdout); stroke: var(--surface); stroke-width: 1; }
-.chart .pt-all     { fill: var(--ink-2); fill-opacity: 0.55; stroke: var(--surface); stroke-width: 0.75; }
+.chart .pt-all     { fill: var(--all); fill-opacity: 0.6; stroke: var(--surface); stroke-width: 0.75; }
 /* Class scatter (Part 5): colored by class, hollow or filled */
 .chart .pt-win     { fill: var(--surface); stroke: var(--class-win); stroke-width: 1.75; }
 .chart .pt-nowin   { fill: var(--class-nowin); stroke: var(--class-nowin-edge); stroke-width: 0.75; }
@@ -707,7 +713,7 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 /* Regions of predicted class, behind the points */
 .chart .region-win   { fill: var(--region-win); }
 .chart .region-nowin { fill: var(--region-nowin); }
-.chart .bar-win      { fill: var(--class-win); }
+.chart .bar-win      { fill: var(--region-win); stroke: var(--class-win); stroke-width: 1.5; }   /* outlined, like the hollow marker */
 .chart .bar-nowin    { fill: var(--class-nowin); }
 
 /* Error lines and bars */
@@ -728,6 +734,10 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .chart .path-step { fill: none; stroke: var(--ink); stroke-width: 1.5; }
 .chart .contour { fill: none; stroke: var(--axis); stroke-width: 1; }
 .chart .hit { fill: transparent; stroke: none; }   /* larger hover targets than the marks */
+.chart .line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .marker { stroke: var(--surface); stroke-width: 1.5; }
+.chart .bar-all { fill: var(--all); }
+.chart .cell-outline { fill: none; stroke: var(--ink); stroke-width: 2.5; pointer-events: none; }
 
 .tooltip {
   position: absolute;
@@ -740,8 +750,20 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
   font-size: 0.8125rem;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
+  white-space: pre-line;
   pointer-events: none;
 }
+
+/* ---------- Partition summary and downloads ---------- */
+
+.partition-summary {
+  margin: 0.75rem 0 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.panel > .hint { margin: 0.75rem 0 0; max-width: var(--measure); }
+.downloads { margin-bottom: 1.5rem; }
+.downloads .prose { margin-bottom: 0.75rem; }
 
 /* ---------- Replication scripts (collapsed) ---------- */
 
@@ -865,6 +887,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-3" aria-labelledby="part-3-title">
   <div class="wrap">
     <h2 id="part-3-title"><span class="part-kicker">Part 3 · Regression</span>Partitioning, cross-validation and the benchmark table</h2>
+    <div data-partition-panel="regression"></div>
     <!-- Part 3 content -->
   </div>
 </section>
@@ -893,6 +916,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-7" aria-labelledby="part-7-title">
   <div class="wrap">
     <h2 id="part-7-title"><span class="part-kicker">Part 7 · Classification</span>Partitioning, cross-validation and the benchmark table</h2>
+    <div data-partition-panel="classification"></div>
     <!-- Part 7 content -->
   </div>
 </section>
@@ -914,6 +938,13 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="scripts" aria-labelledby="scripts-title">
   <div class="wrap">
     <h2 id="scripts-title"><span class="part-kicker">After Part 9</span>Replication scripts</h2>
+    <div class="downloads">
+      <p class="prose">Both files reflect the page's current settings. Rows are numbered from 1, in the row order of the files in <code>data/clean/</code>.</p>
+      <div class="button-row">
+        <button type="button" class="btn" id="download-partition">Download training rows and folds (CSV)</button>
+        <button type="button" class="btn btn-quiet" id="download-results">Download results.json</button>
+      </div>
+    </div>
     <details class="script">
       <summary>R replication script</summary>
       <pre><code id="script-r"></code></pre>
@@ -4950,17 +4981,932 @@ const GAMES = {
 /* END EMBEDDED DATA */
 </script>
 
-<script>
+<script id="shared-tools">
+"use strict";
+/* ==========================================================================
+   Shared tools used by every panel.
+   1. Numbers and text                    5. Least squares (Householder QR)
+   2. Random numbers (mulberry32)         6. Busy messages, results, downloads
+   3. Partition and folds                 7. SVG charts
+   4. Statistics, inputs, standardization
+   Rows are numbered from 0 inside the page and from 1 in every export:
+   row i here is row i + 1 of its file in data/clean/.
+   ========================================================================== */
+
+/* ---------- 1. Numbers and text ---------- */
+
+const MINUS = "\u2212";
+
+// A number for display: fixed decimals, a true minus sign, thousands separators from 10,000.
+function fmtNum(v, digits = 2) {
+  if (v === null || v === undefined || Number.isNaN(v)) return "–";
+  if (!Number.isFinite(v)) return (v < 0 ? MINUS : "") + "∞";
+  const text = Math.abs(v).toLocaleString("en-US", {
+    minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: Math.abs(v) >= 10000,
+  });
+  return (v < 0 && /[1-9]/.test(text) ? MINUS : "") + text;
+}
+// A count for display: 1,400.
+function fmtInt(v) { return (v < 0 ? MINUS : "") + Math.abs(Math.round(v)).toLocaleString("en-US"); }
+// Whole numbers without decimals, anything else with two.
+function fmtAuto(v) { return Number.isInteger(v) ? fmtInt(v) : fmtNum(v, 2); }
+
+// Escape text before it goes into HTML or SVG markup.
+function esc(text) {
+  return String(text).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---------- 2. Random numbers ---------- */
+
+// mulberry32: a small 32-bit generator. The same seed always gives the same stream of
+// numbers in [0, 1).
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Fisher–Yates shuffle, in place: every order is equally likely.
+function shuffleInPlace(items, rng) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = items[i]; items[i] = items[j]; items[j] = tmp;
+  }
+  return items;
+}
+
+/* ---------- 3. Partition and folds ---------- */
+
+// Shuffle rows 0 … n − 1 with the seed and keep the first round(n × share) as training rows.
+// Both lists come back in row order, with the random stream, which the folds continue.
+function partitionRows(n, seed, sharePct) {
+  const rng = mulberry32(seed);
+  const order = shuffleInPlace(Array.from({ length: n }, (_, i) => i), rng);
+  const nTrain = Math.round((n * sharePct) / 100);
+  const byRow = (a, b) => a - b;
+  return { train: order.slice(0, nTrain).sort(byRow), holdout: order.slice(nTrain).sort(byRow), rng };
+}
+
+// Deal the training rows into K folds like cards: shuffle them, then give the i-th row
+// fold i mod K, so fold sizes differ by at most one. With K = n each row is its own fold,
+// in row order. Each fold lists its rows in row order.
+function dealFolds(trainRows, K, rng) {
+  const order = K >= trainRows.length ? trainRows.slice() : shuffleInPlace(trainRows.slice(), rng);
+  const folds = Array.from({ length: K }, () => []);
+  order.forEach((row, i) => folds[i % K].push(row));
+  folds.forEach(f => f.sort((a, b) => a - b));
+  return folds;
+}
+
+// Everything a task's panels need from one setting of seed, training share and K
+// (k is a number from 3 to 10, or "n" for leave-one-out).
+function makePartition(n, { seed, sharePct, k }) {
+  const { train, holdout, rng } = partitionRows(n, seed, sharePct);
+  const K = k === "n" ? train.length : k;
+  const folds = dealFolds(train, K, rng);
+  const foldOf = new Int32Array(n).fill(-1);          // −1 marks a holdout row
+  folds.forEach((rows, f) => rows.forEach(r => { foldOf[r] = f; }));
+  return { n, seed, sharePct, k, K, train, holdout, folds, foldOf, foldSizes: folds.map(f => f.length) };
+}
+
+// For fold f: the estimation rows (all other training folds) and the left-out rows.
+function foldSplit(part, f) {
+  return { estimation: part.train.filter(r => part.foldOf[r] !== f), left: part.folds[f] };
+}
+
+/* ---------- 4. Statistics, inputs and standardization ---------- */
+
+function mean(values) {
+  let s = 0;
+  for (const v of values) s += v;
+  return s / values.length;
+}
+// Sample standard deviation, divisor n − 1.
+function sampleSD(values) {
+  const m = mean(values);
+  let ss = 0;
+  for (const v of values) ss += (v - m) ** 2;
+  return Math.sqrt(ss / (values.length - 1));
+}
+// Quantile by linear interpolation between order statistics (R type 7, numpy's default).
+function quantile(sortedValues, p) {
+  const h = (sortedValues.length - 1) * p, lo = Math.floor(h), hi = Math.ceil(h);
+  return sortedValues[lo] + (h - lo) * (sortedValues[hi] - sortedValues[lo]);
+}
+function summarize(values) {
+  const sorted = Float64Array.from(values).sort();
+  return {
+    n: sorted.length, mean: mean(values), median: quantile(sorted, 0.5), sd: sampleSD(values),
+    min: sorted[0], max: sorted[sorted.length - 1],
+  };
+}
+// Pearson correlation.
+function correlation(x, y) {
+  const mx = mean(x), my = mean(y);
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < x.length; i++) {
+    const dx = x[i] - mx, dy = y[i] - my;
+    sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
+  }
+  return sxy / Math.sqrt(sxx * syy);
+}
+
+function columnIndex(ds, name) {
+  const j = ds.columns.indexOf(name);
+  if (j < 0) throw new Error(`${ds.file} has no column ${name}`);
+  return j;
+}
+// One column of a dataset for the given rows (all rows by default).
+function column(ds, name, rows) {
+  const j = columnIndex(ds, name);
+  return rows ? rows.map(i => ds.rows[i][j]) : ds.rows.map(r => r[j]);
+}
+
+// time_class enters as indicator variables with blitz as the baseline (design decision 3).
+const TIME_CLASSES = ["bullet", "blitz", "rapid_classical"];
+const TIME_CLASS_BASELINE = "blitz";
+
+// The input matrix for the given rows, one array per row: numeric inputs as they are,
+// time_class as two indicators (bullet, rapid_classical). No intercept column.
+function inputMatrix(ds, inputs, rows) {
+  const names = [], getters = [];
+  for (const name of inputs) {
+    const j = columnIndex(ds, name);
+    if (name === "time_class") {
+      for (const level of TIME_CLASSES) {
+        if (level === TIME_CLASS_BASELINE) continue;
+        names.push(level);
+        getters.push(r => (r[j] === level ? 1 : 0));
+      }
+    } else {
+      names.push(name);
+      getters.push(r => r[j]);
+    }
+  }
+  return { names, X: rows.map(i => Float64Array.from(getters, g => g(ds.rows[i]))) };
+}
+// The output for the given rows.
+function outputVector(ds, name, rows) {
+  const j = columnIndex(ds, name);
+  return Float64Array.from(rows, i => ds.rows[i][j]);
+}
+function addIntercept(X) {
+  return X.map(r => { const out = new Float64Array(r.length + 1); out[0] = 1; out.set(r, 1); return out; });
+}
+
+// Standardization (rule 6): the means and sample standard deviations (n − 1) of the rows a
+// model is estimated on. apply() uses those same values for any rows: the left-out fold,
+// the holdout rows, a grid of points to draw.
+function fitStandardizer(X, names) {
+  const n = X.length, p = X[0].length;
+  const center = new Float64Array(p), scale = new Float64Array(p);
+  for (let j = 0; j < p; j++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += X[i][j];
+    const m = s / n;
+    let ss = 0;
+    for (let i = 0; i < n; i++) ss += (X[i][j] - m) ** 2;
+    center[j] = m;
+    scale[j] = Math.sqrt(ss / (n - 1));
+    if (!(scale[j] > 0)) {
+      throw new Error(`${names ? names[j] : "Input " + (j + 1)} is constant in these rows, so it cannot be standardized.`);
+    }
+  }
+  return { mean: center, sd: scale, apply: rows => rows.map(r => r.map((v, j) => (v - center[j]) / scale[j])) };
+}
+
+/* ---------- 5. Least squares by Householder QR ----------
+   Minimizes the sum of squared residuals without forming XᵀX, so it stays accurate when
+   columns are nearly collinear. Optional weights w give weighted least squares. Throws if
+   a column is a linear combination of earlier ones. */
+
+function leastSquares(X, y, w) {
+  const n = X.length, p = X[0].length;
+  if (n < p) throw new Error(`Least squares needs at least ${p} rows; it has ${n}.`);
+  const A = new Float64Array(n * p);        // column-major copy: A[j * n + i] = X[i][j]
+  const b = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const s = w ? Math.sqrt(w[i]) : 1;
+    for (let j = 0; j < p; j++) A[j * n + i] = X[i][j] * s;
+    b[i] = y[i] * s;
+  }
+  const colNorm = new Float64Array(p);             // each column's length, for the rank check
+  for (let j = 0; j < p; j++) {
+    let ss = 0;
+    for (let i = 0; i < n; i++) ss += A[j * n + i] * A[j * n + i];
+    colNorm[j] = Math.sqrt(ss);
+  }
+  const diag = new Float64Array(p);
+  for (let k = 0; k < p; k++) {
+    const ck = k * n;
+    let norm = 0;
+    for (let i = k; i < n; i++) norm += A[ck + i] * A[ck + i];
+    norm = Math.sqrt(norm);
+    if (norm === 0) { diag[k] = 0; continue; }
+    const alpha = A[ck + k] > 0 ? -norm : norm;   // the sign that avoids cancellation
+    A[ck + k] -= alpha;                           // A[k…n−1, k] now holds the Householder vector v
+    let vv = 0;
+    for (let i = k; i < n; i++) vv += A[ck + i] * A[ck + i];
+    for (let j = k + 1; j < p; j++) {             // reflect the remaining columns: x − 2v(vᵀx)/(vᵀv)
+      const cj = j * n;
+      let dot = 0;
+      for (let i = k; i < n; i++) dot += A[ck + i] * A[cj + i];
+      const f = (2 * dot) / vv;
+      for (let i = k; i < n; i++) A[cj + i] -= f * A[ck + i];
+    }
+    let dot = 0;
+    for (let i = k; i < n; i++) dot += A[ck + i] * b[i];
+    const f = (2 * dot) / vv;
+    for (let i = k; i < n; i++) b[i] -= f * A[ck + i];
+    diag[k] = alpha;                              // R[k][k]
+  }
+  // |R[k][k]| is the length of the part of column k that earlier columns cannot explain.
+  // Compared with the column's own length, the test does not depend on the column's units.
+  for (let k = 0; k < p; k++) {
+    if (Math.abs(diag[k]) <= colNorm[k] * 1e-9) {
+      throw new Error(`Column ${k + 1} of the design matrix is a linear combination of earlier columns, so its coefficient is not identified.`);
+    }
+  }
+  const beta = new Float64Array(p);               // back-substitution: R β = Qᵀy
+  for (let k = p - 1; k >= 0; k--) {
+    let s = b[k];
+    for (let j = k + 1; j < p; j++) s -= A[j * n + k] * beta[j];
+    beta[k] = s / diag[k];
+  }
+  const fitted = predictLinear(beta, X);
+  const residuals = Float64Array.from(fitted, (f, i) => y[i] - f);
+  let rss = 0;
+  for (const r of residuals) rss += r * r;
+  return { beta, fitted, residuals, rss };
+}
+
+function predictLinear(beta, X) {
+  return Float64Array.from(X, r => {
+    let s = 0;
+    for (let j = 0; j < r.length; j++) s += r[j] * beta[j];
+    return s;
+  });
+}
+
+/* ---------- 6. Busy messages, results and downloads ---------- */
+
+function setStatus(panel, text, kind) {
+  const status = panel && panel.querySelector(".status");
+  if (!status) return;
+  status.className = "status" + (kind ? " is-" + kind : "");
+  status.textContent = text;
+}
+
+// Slow work (design decision 6): mark the panel busy, let the message paint, then work.
+// An error is shown in the panel's status line instead of failing silently.
+function runBusy(panel, message, work) {
+  panel.setAttribute("aria-busy", "true");
+  setStatus(panel, message, "busy");
+  return new Promise(resolve => {
+    requestAnimationFrame(() => setTimeout(() => {
+      try { const out = work(); setStatus(panel, ""); resolve(out); }
+      catch (err) { setStatus(panel, err.message, "error"); console.error(err); resolve(undefined); }
+      finally { panel.removeAttribute("aria-busy"); }
+    }, 0));
+  });
+}
+
+// Run fn once input has paused for ms milliseconds.
+function debounce(fn, ms) {
+  let timer;
+  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+}
+
+// Every coefficient and error a panel shows is reported here under a key such as
+// "part3.benchmark", so results.json holds what the page shows at the current settings.
+const RESULTS = {};
+function reportResults(key, value) { RESULTS[key] = value; }
+
+// JSON with typed arrays written as plain arrays.
+function toJSON(value) {
+  return JSON.stringify(value, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v), 2) + "\n";
+}
+
+function downloadText(filename, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// A short fingerprint of a text (32-bit FNV-1a), to compare partitions at a glance.
+function fingerprint(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+/* ---------- 7. SVG charts ----------
+   Each helper draws into a container element at its pixel width, so chart text stays
+   12 px on a phone, and draws again when the width changes. Marks take their colors from
+   CSS classes (pt-train, pt-holdout, fit m1, bar-all, region-win, …) or from a CSS color
+   such as "var(--train)". Hovering or tapping a mark shows its tooltip.
+
+   scatterPlot(el, { x, y, points, lines, vlines, hlines, regions, aria })
+   histogram(el, { values | series, edges | bins, x, y, aria })     returns { edges, counts }
+   barChart(el, { categories, series, y, aria, highlight })
+   linePlot(el, { x, y, series, vlines, aria })
+   heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
+   x and y are axis specs: { label, domain, ticks, format, zero, nice }. aria describes the
+   chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
+
+const CHART = { charW: 6.8, minWidth: 260 };
+let chartCount = 0;
+const chartObserver = new ResizeObserver(entries => {
+  for (const e of entries) {
+    const el = e.target;
+    if (el._chart && Math.round(e.contentRect.width) !== el._chart.width) drawChart(el);
+  }
+});
+
+function mountChart(el, kind, spec) {
+  if (!spec.aria) throw new Error("Every chart needs an aria description.");
+  el.classList.add("chart-box");
+  el._chart = { kind, spec, width: -1, W: 0, id: el._chart ? el._chart.id : ++chartCount, hover: [] };
+  chartObserver.observe(el);
+  if (!el._chartEvents) { attachTooltip(el); el._chartEvents = true; }
+  drawChart(el);
+}
+
+function drawChart(el) {
+  const width = Math.round(el.clientWidth);
+  if (width === 0) return;                 // hidden: the observer draws it when it appears
+  const c = el._chart;
+  c.width = width;
+  c.W = Math.max(CHART.minWidth, width);
+  const out = RENDERERS[c.kind](c.spec, c.W, c.id);
+  c.hover = out.hover;
+  el.innerHTML = out.svg + '<div class="tooltip" hidden></div>';
+}
+
+function attachTooltip(el) {
+  const hide = () => { const tip = el.querySelector(".tooltip"); if (tip) tip.hidden = true; };
+  const show = ev => {
+    const tip = el.querySelector(".tooltip"), svg = el.querySelector("svg");
+    if (!tip || !svg) return;
+    const box = svg.getBoundingClientRect(), scale = box.width / el._chart.W;
+    let text = ev.target.closest && ev.target.closest("[data-tip]")?.getAttribute("data-tip");
+    if (!text) {                           // nearest point within 16 px
+      const px = (ev.clientX - box.left) / scale, py = (ev.clientY - box.top) / scale;
+      let best = 16 * 16;
+      for (const h of el._chart.hover) {
+        const d = (h.x - px) ** 2 + (h.y - py) ** 2;
+        if (d < best) { best = d; text = h.tip; }
+      }
+    }
+    if (!text) { hide(); return; }
+    tip.textContent = text;
+    tip.hidden = false;
+    const host = el.getBoundingClientRect();
+    let left = ev.clientX - host.left + 12, top = ev.clientY - host.top - tip.offsetHeight - 10;
+    if (left + tip.offsetWidth > el.clientWidth) left = ev.clientX - host.left - tip.offsetWidth - 12;
+    if (top < 0) top = ev.clientY - host.top + 16;
+    tip.style.left = Math.max(0, left) + "px";
+    tip.style.top = top + "px";
+  };
+  el.addEventListener("pointermove", show);
+  el.addEventListener("pointerdown", show);
+  el.addEventListener("pointerleave", hide);
+}
+
+// --- Scales and ticks ---
+
+function niceStep(span, count) {
+  const raw = span / Math.max(1, count);
+  const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
+  return (m >= 7.5 ? 10 : m >= 3.5 ? 5 : m >= 1.5 ? 2 : 1) * p;
+}
+function niceDomain(lo, hi, count) {
+  if (!(hi > lo)) { const pad = Math.abs(lo) * 0.1 || 1; lo -= pad; hi += pad; }
+  const step = niceStep(hi - lo, count);
+  return [Math.floor(lo / step + 1e-9) * step, Math.ceil(hi / step - 1e-9) * step];
+}
+function tickValues(lo, hi, count) {
+  const step = niceStep(hi - lo, count);
+  const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+  const values = [];
+  for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) values.push(Number((i * step).toFixed(digits)));
+  return { values, digits };
+}
+function decimalsOf(v) { return Math.min(4, (String(v).split(".")[1] || "").length); }
+function scaleLinear([d0, d1], [r0, r1]) {
+  const k = d1 === d0 ? 0 : (r1 - r0) / (d1 - d0);
+  return v => r0 + (v - d0) * k;
+}
+function extentOf(values) {
+  let lo = Infinity, hi = -Infinity;
+  for (const v of values) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  return lo <= hi ? [lo, hi] : [0, 1];
+}
+function axisTicks(axis, domain, count) {
+  if (axis.ticks) {
+    const values = axis.ticks.filter(v => v >= domain[0] - 1e-12 && v <= domain[1] + 1e-12);
+    return { values, format: axis.format || (v => fmtNum(v, decimalsOf(v))) };
+  }
+  const t = tickValues(domain[0], domain[1], count);
+  return { values: t.values, format: axis.format || (v => fmtNum(v, t.digits)) };
+}
+function chartHeight(spec, W) {
+  if (typeof spec.height === "function") return spec.height(W);
+  if (spec.height) return spec.height;
+  return Math.round(Math.min(400, Math.max(220, W * 0.6)));
+}
+const r1 = v => Math.round(v * 10) / 10;
+const styleAttr = (prop, color) => (color ? ` style="${prop}:${esc(color)}"` : "");
+const tipAttr = tip => (tip ? ` data-tip="${esc(tip)}"` : "");
+function triangle(px, py, r) {                   // equilateral, same area as a circle of radius r
+  const R = 1.5 * r;
+  return `M${r1(px)},${r1(py - R)}L${r1(px + 0.866 * R)},${r1(py + 0.5 * R)}L${r1(px - 0.866 * R)},${r1(py + 0.5 * R)}Z`;
+}
+function svgOpen(W, H, aria) {
+  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
+}
+
+// --- Renderer: x and y both numeric (scatter plots, histograms, line plots) ---
+
+function renderXY(spec, W, id) {
+  const H = chartHeight(spec, W), layers = spec.layers;
+  const xs = [], ys = [];
+  for (const L of layers) {
+    if (L.extent === false) continue;
+    if (L.type === "points") for (const p of L.items) { xs.push(p.x); ys.push(p.y); }
+    else if (L.type === "line") for (const [x, y] of L.points) { xs.push(x); ys.push(y); }
+    else if (L.type === "rects") for (const r of L.items) { xs.push(r.x0, r.x1); ys.push(r.y0, r.y1); }
+    else if (L.type === "vline") xs.push(L.x);
+    else if (L.type === "hline") ys.push(L.y);
+  }
+  const nx = Math.max(2, Math.round((W - 100) / 90)), ny = Math.max(2, Math.round((H - 70) / 50));
+  let xd = spec.x.domain || extentOf(xs), yd = spec.y.domain || extentOf(ys);
+  if (spec.y.zero && !spec.y.domain) yd = [Math.min(0, yd[0]), Math.max(0, yd[1])];
+  if (!spec.x.domain && spec.x.nice !== false) xd = niceDomain(xd[0], xd[1], nx);
+  if (!spec.y.domain && spec.y.nice !== false) yd = niceDomain(yd[0], yd[1], ny);
+  const xt = axisTicks(spec.x, xd, nx), yt = axisTicks(spec.y, yd, ny);
+  const yLabels = yt.values.map(yt.format);
+  // Line-end labels only where there is room; on a narrow chart the legend names the lines.
+  const endLabels = W >= 520 ? layers.filter(L => L.type === "line" && L.label) : [];
+  const m = {
+    top: 12 + (spec.y.label ? 22 : 0),
+    right: endLabels.length ? 16 + Math.max(...endLabels.map(L => L.label.length)) * CHART.charW : 16,
+    bottom: 28 + (spec.x.label ? 22 : 0),
+    left: 12 + Math.max(2, ...yLabels.map(s => s.length)) * CHART.charW,
+  };
+  const x = scaleLinear(xd, [m.left, W - m.right]), y = scaleLinear(yd, [H - m.bottom, m.top]);
+  const clip = `chart-clip-${id}`;
+  let s = svgOpen(W, H, spec.aria);
+  s += `<defs><clipPath id="${clip}"><rect x="${m.left}" y="${m.top}" width="${W - m.left - m.right}" height="${H - m.top - m.bottom}"/></clipPath></defs>`;
+  yt.values.forEach((v, i) => {
+    const py = r1(y(v));
+    s += `<line class="gridline" x1="${m.left}" x2="${W - m.right}" y1="${py}" y2="${py}"/>`;
+    s += `<text x="${m.left - 8}" y="${py + 4}" text-anchor="end">${esc(yLabels[i])}</text>`;
+  });
+  if (spec.x.grid) for (const v of xt.values) s += `<line class="gridline" x1="${r1(x(v))}" x2="${r1(x(v))}" y1="${m.top}" y2="${H - m.bottom}"/>`;
+  s += `<line class="axis-line" x1="${m.left}" x2="${W - m.right}" y1="${H - m.bottom}" y2="${H - m.bottom}"/>`;
+  for (const v of xt.values) {
+    const px = r1(x(v));
+    s += `<line class="tick-mark" x1="${px}" x2="${px}" y1="${H - m.bottom}" y2="${H - m.bottom + 5}"/>`;
+    s += `<text x="${px}" y="${H - m.bottom + 19}" text-anchor="middle">${esc(xt.format(v))}</text>`;
+  }
+  if (spec.x.label) s += `<text class="axis-title" x="${r1((m.left + W - m.right) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
+  if (spec.y.label) s += `<text class="axis-title" x="2" y="14">${esc(spec.y.label)}</text>`;
+
+  const hover = [], labels = [];
+  const defaultTip = p => `${spec.x.label || "x"}: ${fmtAuto(p.x)}\n${spec.y.label || "y"}: ${fmtAuto(p.y)}`;
+  for (const L of layers) {
+    if (L.type === "rects") {
+      const gap = L.gap || 0;
+      s += `<g clip-path="url(#${clip})">`;
+      for (const r of L.items) {
+        const x0 = x(Math.min(r.x0, r.x1)), x1 = x(Math.max(r.x0, r.x1)), y0 = y(r.y0), y1 = y(r.y1);
+        s += `<rect class="${esc(r.cls || L.cls || "")}" x="${r1(x0 + gap / 2)}" y="${r1(Math.min(y0, y1))}" width="${r1(Math.max(0, x1 - x0 - gap))}" height="${r1(Math.abs(y1 - y0))}"${styleAttr("fill", r.color || L.color)}${tipAttr(r.tip)}/>`;
+      }
+      s += "</g>";
+    } else if (L.type === "vline" || L.type === "hline") {
+      const vertical = L.type === "vline";
+      const c = vertical ? r1(x(L.x)) : r1(y(L.y));
+      s += vertical
+        ? `<line class="${esc(L.cls || "ref-line")}" x1="${c}" x2="${c}" y1="${m.top}" y2="${H - m.bottom}"${tipAttr(L.tip)}/>`
+        : `<line class="${esc(L.cls || "ref-line")}" x1="${m.left}" x2="${W - m.right}" y1="${c}" y2="${c}"${tipAttr(L.tip)}/>`;
+      if (L.label) s += vertical
+        ? `<text x="${c + 4}" y="${m.top + 12}">${esc(L.label)}</text>`
+        : `<text x="${W - m.right - 4}" y="${c - 5}" text-anchor="end">${esc(L.label)}</text>`;
+    } else if (L.type === "line") {
+      let d = "", pen = false;
+      for (const [vx, vy] of L.points) {
+        if (!Number.isFinite(vx) || !Number.isFinite(vy)) { pen = false; continue; }
+        d += (pen ? "L" : "M") + r1(x(vx)) + "," + r1(y(vy));
+        pen = true;
+      }
+      s += `<path class="${esc(L.cls || "fit")}" d="${d}" clip-path="url(#${clip})"${styleAttr("stroke", L.color)}${L.dash ? ' stroke-dasharray="6 4"' : ""}/>`;
+      if (L.markers) for (const [vx, vy] of L.points) {
+        if (!Number.isFinite(vy)) continue;
+        const px = x(vx), py = y(vy);
+        s += `<circle class="marker" cx="${r1(px)}" cy="${r1(py)}" r="4"${styleAttr("fill", L.color || "var(--ink)")}/>`;
+        hover.push({ x: px, y: py, tip: L.tip ? L.tip(vx, vy) : `${L.name || ""}\n${spec.x.label || "x"}: ${fmtAuto(vx)}\n${spec.y.label || "y"}: ${fmtAuto(vy)}`.trim() });
+      }
+      if (L.label && endLabels.length) {
+        const last = L.points.filter(([vx, vy]) => Number.isFinite(vx) && Number.isFinite(vy) && vy >= yd[0] && vy <= yd[1]).at(-1);
+        if (last) labels.push({ y: y(last[1]), text: L.label, color: L.color });
+      }
+    } else if (L.type === "points") {
+      const r = L.r || 4;
+      for (const p of L.items) {
+        const px = x(p.x), py = y(p.y), cls = esc(p.cls || L.cls || "pt-all");
+        s += (p.shape || L.shape) === "triangle"
+          ? `<path class="${cls}" d="${triangle(px, py, r)}"/>`
+          : `<circle class="${cls}" cx="${r1(px)}" cy="${r1(py)}" r="${r}"/>`;
+        hover.push({ x: px, y: py, tip: p.tip || (L.tip ? L.tip(p) : defaultTip(p)) });
+      }
+    } else if (L.type === "text") {
+      for (const t of L.items) s += `<text class="${esc(t.cls || "")}" x="${r1(x(t.x))}" y="${r1(y(t.y))}" text-anchor="${t.anchor || "start"}">${esc(t.text)}</text>`;
+    }
+  }
+  labels.sort((a, b) => a.y - b.y);              // direct labels at line ends, nudged 14 px apart
+  for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
+  for (const l of labels) s += `<text class="direct-label" x="${W - m.right + 6}" y="${r1(l.y + 4)}">${esc(l.text)}</text>`;
+  return { svg: s + "</svg>", hover };
+}
+
+// --- Renderer: grouped bars over categories ---
+
+function wrapText(text, maxPx, maxLines = 4) {
+  const words = String(text).split(/\s+/), lines = [];
+  let line = "";
+  for (const w of words) {
+    const next = line ? line + " " + w : w;
+    if (line && next.length * CHART.charW > maxPx) { lines.push(line); line = w; } else line = next;
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += "…"; }
+  return lines;
+}
+function barPath(x0, w, yBase, yEnd) {          // 4 px rounded corners at the data end only
+  const h = Math.abs(yEnd - yBase), r = Math.min(4, w / 2, h);
+  if (yEnd <= yBase) {
+    return `M${r1(x0)},${r1(yBase)}V${r1(yEnd + r)}Q${r1(x0)},${r1(yEnd)} ${r1(x0 + r)},${r1(yEnd)}H${r1(x0 + w - r)}Q${r1(x0 + w)},${r1(yEnd)} ${r1(x0 + w)},${r1(yEnd + r)}V${r1(yBase)}Z`;
+  }
+  return `M${r1(x0)},${r1(yBase)}V${r1(yEnd - r)}Q${r1(x0)},${r1(yEnd)} ${r1(x0 + r)},${r1(yEnd)}H${r1(x0 + w - r)}Q${r1(x0 + w)},${r1(yEnd)} ${r1(x0 + w)},${r1(yEnd - r)}V${r1(yBase)}Z`;
+}
+
+function renderBars(spec, W) {
+  const cats = spec.categories, series = spec.series, H = chartHeight(spec, W);
+  const yAxis = spec.y || {};
+  let lo = 0, hi = 0;
+  for (const sr of series) for (const v of sr.values) if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const ny = Math.max(2, Math.round((H - 90) / 50));
+  const yd = yAxis.domain || niceDomain(lo, hi, ny);
+  const yt = axisTicks(yAxis, yd, ny), yLabels = yt.values.map(yt.format);
+  const left = 12 + Math.max(2, ...yLabels.map(t => t.length)) * CHART.charW, right = 12;
+  const band = (W - left - right) / cats.length;
+  const catLines = cats.map(c => wrapText(c, band - 8));
+  const m = { top: 12 + (yAxis.label ? 22 : 0), right, left, bottom: 12 + 14 * Math.max(...catLines.map(l => l.length)) + 8 };
+  const y = scaleLinear(yd, [H - m.bottom, m.top]);
+  const gap = 2, ns = series.length;
+  const barW = Math.max(4, Math.min(44, (band * 0.76 - gap * (ns - 1)) / ns));
+  const groupW = barW * ns + gap * (ns - 1);
+  const fv = spec.format || (v => fmtNum(v, 2));
+  let s = svgOpen(W, H, spec.aria);
+  yt.values.forEach((v, i) => {
+    const py = r1(y(v));
+    s += `<line class="gridline" x1="${left}" x2="${W - right}" y1="${py}" y2="${py}"/><text x="${left - 8}" y="${py + 4}" text-anchor="end">${esc(yLabels[i])}</text>`;
+  });
+  if (yAxis.label) s += `<text class="axis-title" x="2" y="14">${esc(yAxis.label)}</text>`;
+  cats.forEach((cat, c) => {
+    const x0 = left + band * c + (band - groupW) / 2;
+    series.forEach((sr, k) => {
+      const v = sr.values[c];
+      if (!Number.isFinite(v)) return;
+      s += `<path class="${esc(sr.cls || "")}" d="${barPath(x0 + k * (barW + gap), barW, y(0), y(v))}"${styleAttr("fill", sr.color)}${tipAttr(`${cat}\n${sr.name}: ${fv(v)}`)}/>`;
+    });
+    const cx = r1(left + band * (c + 0.5)), strong = spec.highlight === c;
+    s += `<text class="${strong ? "direct-label" : ""}" x="${cx}" y="${H - m.bottom + 18}" text-anchor="middle">` +
+      catLines[c].map((line, i) => `<tspan x="${cx}" dy="${i ? 14 : 0}">${esc(line)}</tspan>`).join("") + "</text>";
+  });
+  s += `<line class="axis-line" x1="${left}" x2="${W - right}" y1="${r1(y(0))}" y2="${r1(y(0))}"/>`;
+  return { svg: s + "</svg>", hover: [] };
+}
+
+// --- Renderer: heatmap with the value printed in every cell ---
+
+function hexToRgb(hex) { const h = hex.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function rgbToHex(rgb) { return "#" + rgb.map(v => Math.round(v).toString(16).padStart(2, "0")).join(""); }
+function luminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map(c => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+// Ink or white, whichever contrasts more with the fill.
+function textOn(hex) {
+  const L = luminance(hex), inkL = luminance("#191919");
+  return (L + 0.05) / (inkL + 0.05) >= 1.05 / (L + 0.05) ? "#191919" : "#ffffff";
+}
+let divergingStops = null;
+// Correlation colors: violet for −1, gray for 0, orange for +1 (CSS --div-neg, --div-mid, --div-pos).
+function divergingColor(v) {
+  if (!divergingStops) {
+    const cs = getComputedStyle(document.documentElement);
+    divergingStops = ["--div-neg", "--div-mid", "--div-pos"].map(n => hexToRgb(cs.getPropertyValue(n).trim()));
+  }
+  const t = Math.max(-1, Math.min(1, v)), end = t < 0 ? divergingStops[0] : divergingStops[2], mid = divergingStops[1];
+  return rgbToHex(mid.map((c, k) => c + (end[k] - c) * Math.abs(t)));
+}
+
+function renderHeatmap(spec, W) {
+  const { rows, cols, values } = spec;
+  const fv = spec.format || (v => fmtNum(v, 2));
+  const color = spec.color || divergingColor;
+  const left = 12 + Math.max(...rows.map(r => r.length)) * CHART.charW, right = 8, top = 8;
+  const cellW = (W - left - right) / cols.length;
+  const cellH = Math.max(30, Math.min(48, cellW * 0.75));
+  const longest = Math.max(...cols.map(c => c.length)) * CHART.charW;
+  const rotate = longest > cellW - 6;
+  const bottom = rotate ? 18 + longest * 0.643 : 28;      // sin 40° = 0.643
+  const H = Math.round(top + rows.length * cellH + bottom);
+  const font = Math.max(9, Math.min(12, cellW / 4.6));
+  const strongRows = new Set(spec.strongRows || []), strongCols = new Set(spec.strongCols || []);
+  let s = svgOpen(W, H, spec.aria);
+  rows.forEach((label, i) => {
+    const cy = top + i * cellH;
+    s += `<text class="${strongRows.has(i) ? "direct-label" : ""}" x="${left - 8}" y="${r1(cy + cellH / 2 + 4)}" text-anchor="end">${esc(label)}</text>`;
+    cols.forEach((colLabel, j) => {
+      const v = values[i][j], fill = Number.isFinite(v) ? color(v, i, j) : "#ffffff";
+      const cx = left + j * cellW;
+      s += `<rect x="${r1(cx + 1)}" y="${r1(cy + 1)}" width="${r1(cellW - 2)}" height="${r1(cellH - 2)}" rx="2"${styleAttr("fill", fill)}${tipAttr(`${label} × ${colLabel}: ${fv(v)}`)}/>`;
+      s += `<text x="${r1(cx + cellW / 2)}" y="${r1(cy + cellH / 2 + font * 0.35)}" text-anchor="middle" pointer-events="none" style="fill:${textOn(fill)};font-size:${r1(font)}px">${esc(fv(v))}</text>`;
+    });
+  });
+  for (const [i, j] of spec.outline || []) {
+    s += `<rect class="cell-outline" x="${r1(left + j * cellW + 1)}" y="${r1(top + i * cellH + 1)}" width="${r1(cellW - 2)}" height="${r1(cellH - 2)}" rx="2"/>`;
+  }
+  const yBase = top + rows.length * cellH;
+  cols.forEach((label, j) => {
+    const cx = r1(left + (j + 0.5) * cellW), cls = strongCols.has(j) ? "direct-label" : "";
+    s += rotate
+      ? `<text class="${cls}" transform="translate(${cx},${r1(yBase + 14)}) rotate(-40)" text-anchor="end">${esc(label)}</text>`
+      : `<text class="${cls}" x="${cx}" y="${r1(yBase + 18)}" text-anchor="middle">${esc(label)}</text>`;
+  });
+  return { svg: s + "</svg>", hover: [] };
+}
+
+const RENDERERS = { xy: renderXY, bars: renderBars, heatmap: renderHeatmap };
+
+// --- The helpers panels call ---
+
+// points: [{ x, y, cls: "pt-train" | "pt-holdout" | …, shape: "circle" | "triangle", tip }]
+// lines: [{ points: [[x, y], …], cls: "fit m1", color, dash, label }]; fitted lines do not
+// stretch the axes unless extent: true. regions: [{ x0, x1, y0, y1, cls: "region-win" }].
+function scatterPlot(el, { x, y, points = [], lines = [], vlines = [], hlines = [], regions = [], aria, height, r }) {
+  const layers = [];
+  if (regions.length) layers.push({ type: "rects", items: regions, extent: false });
+  vlines.forEach(v => layers.push({ type: "vline", ...v }));
+  hlines.forEach(h => layers.push({ type: "hline", ...h }));
+  layers.push({ type: "points", items: points, r });
+  lines.forEach(l => layers.push({ type: "line", ...l, extent: l.extent === true }));   // curves on top of the points
+  mountChart(el, "xy", { x, y, aria, height, layers });
+}
+
+// One variable (values) or several side by side within each bin (series: [{ name, values, cls }]),
+// so no two colors overlap. Bins are [a, b) with the last one closed; edges default to
+// Sturges' count on a nice step.
+function histogram(el, { values, series, edges, bins, x = {}, y = { label: "Rows" }, aria, height }) {
+  const groups = series || [{ name: "", values, cls: "bar-all" }];
+  if (!edges) {
+    let lo = Infinity, hi = -Infinity, n = 0;
+    for (const g of groups) for (const v of g.values) { lo = Math.min(lo, v); hi = Math.max(hi, v); n++; }
+    if (hi === lo) hi = lo + 1;
+    const count = bins || Math.min(30, Math.max(8, Math.ceil(Math.log2(n) + 1)));
+    const step = niceStep(hi - lo, count), start = Math.floor(lo / step) * step;
+    edges = [start];
+    while (edges.at(-1) <= hi) edges.push(Number((edges.at(-1) + step).toPrecision(12)));
+  }
+  const nb = edges.length - 1;
+  const binOf = v => {
+    if (v < edges[0] || v > edges[nb]) return -1;
+    let lo = 0, hi = nb - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (edges[mid] <= v) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const counts = groups.map(g => {
+    const c = new Array(nb).fill(0);
+    for (const v of g.values) { const b = binOf(v); if (b >= 0) c[b]++; }
+    return c;
+  });
+  const items = [], ns = groups.length;
+  groups.forEach((g, k) => counts[k].forEach((c, b) => {
+    const w = (edges[b + 1] - edges[b]) / ns;
+    items.push({
+      x0: edges[b] + k * w, x1: edges[b] + (k + 1) * w, y0: 0, y1: c, cls: g.cls || "bar-all",
+      tip: `${g.name ? g.name + "\n" : ""}${fmtAuto(edges[b])} to ${fmtAuto(edges[b + 1])}: ${fmtInt(c)}`,
+    });
+  }));
+  mountChart(el, "xy", {
+    x: { ...x, domain: x.domain || [edges[0], edges[nb]], nice: false }, y: { ...y, zero: true }, aria, height,
+    layers: [{ type: "rects", gap: 2, items }],
+  });
+  return { edges, counts };
+}
+
+// categories: ["Degree 1", …]; series: [{ name, values: [one per category], cls or color }].
+function barChart(el, spec) { mountChart(el, "bars", spec); }
+
+// series: [{ name, points: [[x, y], …], color: "var(--train)", dash, markers (default true), label }]
+function linePlot(el, { x, y, series, vlines = [], aria, height }) {
+  const layers = vlines.map(v => ({ type: "vline", ...v }));
+  series.forEach(sr => layers.push({ type: "line", cls: sr.cls || "line", ...sr, markers: sr.markers !== false }));
+  mountChart(el, "xy", { x, y, aria, height, layers });
+}
+
+// values[i][j] for row i and column j; color(v) defaults to the correlation scale.
+function heatmap(el, spec) { mountChart(el, "heatmap", spec); }
+
+// items: [{ label, key: "train" | "holdout" | "win" | "nowin" | "region-win" | "region-nowin" | "line" | "bar", color, dash }]
+function legendHTML(items) {
+  return '<ul class="legend">' + items.map(it =>
+    `<li class="key key-${esc(it.key)}${it.dash ? " key-dash" : ""}"${it.color ? ` style="--key-color:${esc(it.color)}"` : ""}>${esc(it.label)}</li>`
+  ).join("") + "</ul>";
+}
+</script>
+
+<script id="page">
 "use strict";
 
-// Report the embedded datasets: row and column counts, and any row with the wrong number of values.
+/* ---------- The embedded data ---------- */
+
 for (const d of [ACPL, GAMES]) {
   const ragged = d.rows.filter(r => r.length !== d.columns.length).length;
   if (ragged > 0) console.error(`${d.file}: ${ragged} rows do not have ${d.columns.length} values`);
+  const tc = d.columns.indexOf("time_class");
+  const unknown = d.rows.filter(r => !TIME_CLASSES.includes(r[tc])).length;
+  if (unknown > 0) console.error(`${d.file}: ${unknown} rows have a time_class outside ${TIME_CLASSES.join(", ")}`);
   console.log(`${d.file}: ${d.rows.length} rows, ${d.columns.length} columns`);
 }
 
-// Mark the navigation link of the Part on screen, and keep it in view when the bar scrolls sideways.
+/* ---------- Partitions ----------
+   Parts 3–4 share the regression partition and Parts 7–8 the classification partition
+   (design decision 1). Each has a seed, a lock-seed checkbox that starts unchecked, a
+   training share, K, and Restore defaults. Other panels call onPartitionChange(task, fn). */
+
+const PARTITION_DEFAULTS = Object.freeze({ seed: 381, sharePct: 70, k: 5, locked: false });
+const SEED_MAX = 4294967295;
+const TASKS = {
+  regression: { label: "Regression", data: ACPL, prefix: "reg", parts: "Parts 3 and 4" },
+  classification: { label: "Classification", data: GAMES, prefix: "cls", parts: "Parts 7 and 8" },
+};
+const SETTINGS = { regression: { ...PARTITION_DEFAULTS }, classification: { ...PARTITION_DEFAULTS } };
+const PARTITIONS = {};
+const partitionListeners = { regression: [], classification: [] };
+function onPartitionChange(task, fn) { partitionListeners[task].push(fn); }
+
+function partitionPanelHTML(task) {
+  const t = TASKS[task], p = t.prefix;
+  const kOptions = [3, 4, 5, 6, 7, 8, 9, 10].map(k => `<option value="${k}">${k}</option>`).join("") +
+    '<option value="n">n (leave one out)</option>';
+  return `
+  <div class="panel" id="${p}-partition">
+    <div class="panel-head">
+      <h3>Partition and folds</h3>
+      <button type="button" class="link-button" id="${p}-restore">Restore defaults</button>
+      <p class="panel-sub">One seed, one partition and one set of folds for ${t.parts}.</p>
+    </div>
+    <div class="controls inline">
+      <div class="field">
+        <label for="${p}-seed">Seed</label>
+        <input type="number" id="${p}-seed" min="0" max="${SEED_MAX}" step="1" inputmode="numeric" aria-describedby="${p}-seed-hint">
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="${p}-lock" aria-describedby="${p}-seed-hint"> Lock seed</label>
+      </div>
+      <div class="field">
+        <label class="field-label" for="${p}-share"><span>Training share</span><output id="${p}-share-out" for="${p}-share"></output></label>
+        <input type="range" id="${p}-share" min="50" max="90" step="5">
+      </div>
+      <div class="field">
+        <label for="${p}-k">Folds K</label>
+        <select id="${p}-k">${kOptions}</select>
+      </div>
+      <div class="field">
+        <button type="button" class="btn" id="${p}-repartition">Re-partition data</button>
+      </div>
+    </div>
+    <p class="hint" id="${p}-seed-hint">Re-partition data moves to the next seed. Lock seed holds the current seed: the seed field and the button stay disabled until you uncheck it.</p>
+    <p class="partition-summary" id="${p}-summary" aria-live="polite"></p>
+    <p class="status" role="status"></p>
+  </div>`;
+}
+
+function foldSizeText(part) {
+  if (part.k === "n") return `K = n: ${fmtInt(part.K)} folds of one row (leave one out)`;
+  const lo = Math.min(...part.foldSizes), hi = Math.max(...part.foldSizes);
+  return `K = ${part.K} folds of ${lo === hi ? fmtInt(lo) : `${fmtInt(lo)}–${fmtInt(hi)}`} rows`;
+}
+
+// One line per training row: its 1-based row number and 1-based fold.
+function partitionRowLines(part) {
+  return part.train.map(r => `${r + 1},${part.foldOf[r] + 1}`);
+}
+
+function logPartition(task) {
+  const part = PARTITIONS[task];
+  console.log(`${TASKS[task].label} partition: seed ${part.seed}, training share ${part.sharePct}%, K = ${part.k === "n" ? "n" : part.K}: ` +
+    `${part.train.length} training rows, ${part.holdout.length} holdout rows, fingerprint ${part.fingerprint}`);
+  console.log(`  first 20 training rows (1-based): ${part.train.slice(0, 20).map(r => r + 1).join(", ")}`);
+  console.log(`  fold sizes: ${part.k === "n" ? `${part.K} folds of 1 row` : part.foldSizes.join(", ")}`);
+}
+const logPartitionSoon = { regression: debounce(() => logPartition("regression"), 400), classification: debounce(() => logPartition("classification"), 400) };
+
+function updatePartition(task, { log = "soon" } = {}) {
+  const part = makePartition(TASKS[task].data.rows.length, SETTINGS[task]);
+  part.fingerprint = fingerprint(partitionRowLines(part).join("\n"));
+  PARTITIONS[task] = part;
+  document.getElementById(`${TASKS[task].prefix}-summary`).textContent =
+    `Training: ${fmtInt(part.train.length)} rows (${part.sharePct}%) · Holdout: ${fmtInt(part.holdout.length)} rows · ${foldSizeText(part)}`;
+  partitionListeners[task].forEach(fn => fn(part));
+  if (log === "now") logPartition(task); else logPartitionSoon[task]();
+}
+
+function setupPartitionPanel(task) {
+  const p = TASKS[task].prefix, panel = document.getElementById(`${p}-partition`);
+  const $ = id => document.getElementById(`${p}-${id}`);
+  const seed = $("seed"), lock = $("lock"), share = $("share"), shareOut = $("share-out"), k = $("k"), again = $("repartition");
+  function show() {
+    const s = SETTINGS[task];
+    seed.value = s.seed;
+    lock.checked = s.locked;
+    share.value = s.sharePct;
+    shareOut.textContent = `${s.sharePct}%`;
+    share.setAttribute("aria-valuetext", `${s.sharePct}%`);
+    k.value = String(s.k);
+    seed.disabled = again.disabled = s.locked;
+  }
+  function apply(changes) {
+    Object.assign(SETTINGS[task], changes);
+    setStatus(panel, "");
+    show();
+    updatePartition(task);
+  }
+  seed.addEventListener("change", () => {
+    const v = Number(seed.value);
+    if (seed.value.trim() === "" || !Number.isInteger(v) || v < 0 || v > SEED_MAX) {
+      setStatus(panel, `The seed must be a whole number from 0 to ${fmtInt(SEED_MAX)}. It stays at ${SETTINGS[task].seed}.`, "error");
+      seed.value = SETTINGS[task].seed;
+      return;
+    }
+    if (v !== SETTINGS[task].seed) apply({ seed: v });
+  });
+  share.addEventListener("input", () => apply({ sharePct: Number(share.value) }));
+  k.addEventListener("change", () => apply({ k: k.value === "n" ? "n" : Number(k.value) }));
+  again.addEventListener("click", () => apply({ seed: SETTINGS[task].seed === SEED_MAX ? 0 : SETTINGS[task].seed + 1 }));
+  lock.addEventListener("change", () => { SETTINGS[task].locked = lock.checked; show(); });
+  $("restore").addEventListener("click", () => apply({ ...PARTITION_DEFAULTS }));
+  show();
+}
+
+for (const task of Object.keys(TASKS)) {
+  document.querySelector(`[data-partition-panel="${task}"]`).innerHTML = partitionPanelHTML(task);
+  setupPartitionPanel(task);
+  updatePartition(task, { log: "now" });
+}
+
+/* ---------- Downloads for the replication scripts ---------- */
+
+// Training rows of both tasks, 1-based in the row order of data/clean/, with their folds.
+function partitionCSV() {
+  const lines = ["task,seed,train_share,k,row,fold"];
+  for (const task of Object.keys(TASKS)) {
+    const part = PARTITIONS[task], share = (part.sharePct / 100).toFixed(2);
+    for (const line of partitionRowLines(part)) lines.push(`${task},${part.seed},${share},${part.K},${line}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+// The settings, the partitions and every result the panels have reported.
+function resultsJSON() {
+  const data = {}, settings = {}, partitions = {};
+  for (const [task, t] of Object.entries(TASKS)) {
+    const s = SETTINGS[task], part = PARTITIONS[task];
+    data[task] = { file: t.data.file, rows: t.data.rows.length, columns: t.data.columns };
+    settings[task] = { seed: s.seed, train_share: s.sharePct / 100, k: part.K, leave_one_out: s.k === "n", seed_locked: s.locked };
+    partitions[task] = { n_train: part.train.length, n_holdout: part.holdout.length, fold_sizes: part.foldSizes, fingerprint: part.fingerprint };
+  }
+  return toJSON({ page: document.title, row_numbering: "1-based, in the row order of the files in data/clean/", data, settings, partitions, results: RESULTS });
+}
+
+document.getElementById("download-partition").addEventListener("click", () => downloadText("partition.csv", partitionCSV(), "text/csv"));
+document.getElementById("download-results").addEventListener("click", () => downloadText("results.json", resultsJSON(), "application/json"));
+
+/* ---------- Navigation: mark the Part on screen ---------- */
+
 (function () {
   const bar = document.querySelector(".nav-groups");
   const links = new Map(Array.from(document.querySelectorAll(".part-nav a"), a => [a.hash.slice(1), a]));
@@ -4969,11 +5915,8 @@ for (const d of [ACPL, GAMES]) {
     if (!current) return;
     links.forEach(a => a.removeAttribute("aria-current"));
     current.setAttribute("aria-current", "location");
-    const left = current.offsetLeft;
-    const right = left + current.offsetWidth;
-    if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth) {
-      bar.scrollLeft = left - 16;
-    }
+    const left = current.offsetLeft, right = left + current.offsetWidth;
+    if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - 16;
   }
   const observer = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) setCurrent(e.target.id); });

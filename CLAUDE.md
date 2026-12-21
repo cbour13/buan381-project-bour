@@ -52,6 +52,10 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 - The page logs each dataset's row and column counts to the console on load.
 - Panel markup follows the comments in the CSS: `.panel` > `.panel-head` (title, "Restore defaults" button) > `.panel-body.has-controls` (`.controls`, `.panel-output`) > `.status` (busy message, `aria-busy` on the panel). Panel scripts go after the data script.
 - Chart helpers draw at the container's pixel width, so chart text stays 12 px on a phone; a fixed viewBox scaled down shrinks it.
+- Shared tools live in `<script id="shared-tools">`, sections 1–7: `mulberry32`, `partitionRows`, `dealFolds`, `makePartition`, `foldSplit`, `inputMatrix` (time_class → bullet, rapid_classical), `fitStandardizer`, `leastSquares` (Householder QR, optional weights), `runBusy`, `reportResults`, and the charts `scatterPlot`, `histogram`, `barChart`, `linePlot`, `heatmap`, `legendHTML`. Page wiring is in `<script id="page">`.
+- Partition: mulberry32(seed) shuffles rows 0…n − 1 (Fisher–Yates); the first round(n × share) are training. The same stream then shuffles the training rows, which are dealt into folds round-robin (fold = i mod K). With K = n each training row is its own fold, in row order. Re-partition data moves to seed + 1; Lock seed disables the seed field and that button. Both tasks use this same procedure, so at the same seed they get the same training row numbers (confirmed: keep it).
+- Parts 3 and 7 open with the partition panel (seed, lock seed, training share 50–90%, K, Re-partition, Restore defaults). Other panels read `PARTITIONS[task]` and subscribe with `onPartitionChange(task, fn)`.
+- Every coefficient and error a panel shows is passed to `reportResults(key, value)`, so `results.json` holds them. The CSV download, `partition.csv`, has columns `task,seed,train_share,k,row,fold`: training rows only, 1-based, in the row order of `data/clean/`.
 
 ## Layout
 
