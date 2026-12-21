@@ -841,6 +841,18 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .defs > * { margin: 0; max-width: var(--measure); }
 .defs .equation { max-width: 100%; margin: 0; font-size: 1rem; }
 .panel > .is-draft { margin-top: 1.5rem; }
+
+/* Part 3: the benchmark table, its definitions and the error colors */
+.bench-layout { display: grid; gap: 1rem; }
+.bench-defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.625rem 1.5rem; margin: 0; font-size: 0.875rem; line-height: 1.45; }
+.bench-defs dt { font-weight: 650; }
+.bench-defs dd { margin: 0; color: var(--ink-2); }
+.bench-table td.num, .bench-table th.num { white-space: nowrap; }
+.bench-table tr.is-optimal td.cv { font-weight: 650; }
+.bench-table .tag { white-space: nowrap; }
+.selection-note { max-width: var(--measure); margin: 1rem 0 1.25rem; }
+#p3-pva-legend { margin-bottom: 0.75rem; }
+.chart .bar-cv { fill: var(--ink); }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -922,6 +934,9 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   .stack-table .seg-row { padding: 0.5rem 0.75rem; background: var(--surface-2); }
   .stack-table .seg-row > th { padding: 0; background: none; }
   .model-table td.eq, .model-table td.why, .model-table tbody th[scope="row"] { min-width: 0; }
+  .stack-table td.num { text-align: left; }
+  .stack-table tr.is-selected { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--ink); }
+  .stack-table tr.is-selected > * { background: none; box-shadow: none; }
   .panel { margin-inline: calc(-0.5 * var(--gutter)); }
 }
 
@@ -1162,8 +1177,97 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-3" aria-labelledby="part-3-title">
   <div class="wrap">
     <h2 id="part-3-title"><span class="part-kicker">Part 3 · Regression</span>Partitioning, cross-validation and the benchmark table</h2>
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 3 benchmarks the seven candidates on one partition and one set of folds. The error metric is RMSE, in centipawns: it is in the output's units, and chess players already read accuracy in centipawns. Each model is estimated on the training rows; cross-validation re-estimates it K times, each time leaving one fold out, and selects the model; the holdout rows only report how the selected model does on games it never saw.</p>
+      <p>Set the seed, the training share and K in the first panel, and the number of spline knots in the scatter. Look for the expected in-sample error falling with every added degree while the cross-validated error does not, and press Re-partition data a few times to see whether the ranking holds.</p>
+    </div>
     <div data-partition-panel="regression"></div>
-    <!-- Part 3 content -->
+
+    <div class="panel" id="p3-bench">
+      <div class="panel-head">
+        <h3 id="p3-bench-title">Benchmark table</h3>
+        <p class="panel-sub" id="p3-bench-sub"></p>
+      </div>
+      <div class="bench-layout">
+        <div class="table-wrap" role="region" aria-labelledby="p3-bench-title" tabindex="0">
+          <table id="p3-table" aria-labelledby="p3-bench-title"></table>
+        </div>
+        <dl class="bench-defs">
+          <div><dt>Expected in-sample error</dt><dd>RMSE on the training rows of the model estimated on all of them.</dd></div>
+          <div><dt>Cross-validated error</dt><dd>The square root of the mean of the <var>K</var> fold MSEs; each fold is predicted by the model estimated on the other folds.</dd></div>
+          <div><dt>Holdout error</dt><dd>RMSE on the holdout rows of the model estimated on all training rows. It plays no part in selection.</dd></div>
+          <div><dt>Selection rule</dt><dd>Lowest cross-validated error, preferring the candidate with fewer parameters when it is within 1%.</dd></div>
+        </dl>
+      </div>
+      <p class="selection-note" id="p3-selection" aria-live="polite"></p>
+      <div class="panel-row">
+        <figure class="figure">
+          <div id="p3-deg-legend"></div>
+          <div id="p3-deg-chart"></div>
+          <figcaption id="p3-deg-caption"></figcaption>
+        </figure>
+        <figure class="figure">
+          <div id="p3-bars-legend"></div>
+          <div id="p3-bars-chart"></div>
+          <figcaption id="p3-bars-caption"></figcaption>
+        </figure>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p3-fits">
+      <div class="panel-head">
+        <h3>The partition and the fitted curves</h3>
+        <button type="button" class="link-button" id="p3-fits-restore">Restore defaults</button>
+        <p class="panel-sub">white_acpl against white_rating, with each bivariate model estimated on the training rows.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <fieldset class="field">
+              <legend>Fitted curves</legend>
+              <label class="check"><input type="checkbox" id="p3-curve-deg1"> Degree 1</label>
+              <label class="check"><input type="checkbox" id="p3-curve-deg2"> Degree 2</label>
+              <label class="check"><input type="checkbox" id="p3-curve-deg3"> Degree 3</label>
+              <label class="check"><input type="checkbox" id="p3-curve-deg4"> Degree 4</label>
+              <label class="check"><input type="checkbox" id="p3-curve-spline"> Spline</label>
+            </fieldset>
+            <div class="field">
+              <label class="field-label" for="p3-knots"><span>Interior knots</span><output id="p3-knots-out" for="p3-knots"></output></label>
+              <input type="range" id="p3-knots" min="1" max="5" step="1" aria-describedby="p3-knots-hint">
+            </div>
+          </div>
+          <p class="hint" id="p3-knots-hint">The knots sit at evenly spaced quantiles of the training ratings. The spline in the benchmark table and in Part 2 uses this number too.</p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p3-fits-legend"></div>
+            <div id="p3-fits-chart"></div>
+            <figcaption id="p3-fits-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p3-pva">
+      <div class="panel-head">
+        <h3>Predicted against actual: the multivariate models</h3>
+        <p class="panel-sub">Each game's predicted white_acpl against its actual value. Points on the dashed line are predicted exactly.</p>
+      </div>
+      <div id="p3-pva-legend"></div>
+      <div class="panel-row">
+        <figure class="figure">
+          <div id="p3-pva-linear"></div>
+          <figcaption id="p3-pva-linear-caption"></figcaption>
+        </figure>
+        <figure class="figure">
+          <div id="p3-pva-knn"></div>
+          <figcaption id="p3-pva-knn-caption"></figcaption>
+        </figure>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -6369,7 +6473,7 @@ function updatePartition(task, { log = "soon" } = {}) {
   part.fingerprint = fingerprint(partitionRowLines(part).join("\n"));
   PARTITIONS[task] = part;
   document.getElementById(`${TASKS[task].prefix}-summary`).textContent =
-    `Training: ${fmtInt(part.train.length)} rows (${part.sharePct}%) · Holdout: ${fmtInt(part.holdout.length)} rows · ${foldSizeText(part)}`;
+    `Training: ${fmtInt(part.train.length)} rows (${part.sharePct}%) + holdout: ${fmtInt(part.holdout.length)} rows = ${fmtInt(part.n)} · ${foldSizeText(part)}`;
   partitionListeners[task].forEach(fn => fn(part));
   if (log === "now") logPartition(task); else logPartitionSoon[task]();
 }
@@ -6542,6 +6646,15 @@ function fitKNN(rows, k) {
   return { kind: "knn", k: kk, names, std, params: null, effective: rows.length / kk, predict };
 }
 
+// Settings shared by Parts 2 and 3: the spline's interior knots (set in Part 3) and segment 4's k.
+const REG_SETTINGS = { ...REG_DEFAULTS };
+const regSettingsListeners = [];
+function onRegSettingsChange(fn) { regSettingsListeners.push(fn); }
+function setRegSettings(changes) {
+  Object.assign(REG_SETTINGS, changes);
+  regSettingsListeners.forEach(fn => fn(REG_SETTINGS));
+}
+
 // All seven candidates on the given rows.
 function fitRegressionModels(rows, settings = REG_DEFAULTS) {
   return {
@@ -6685,13 +6798,250 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
   const logSoon = debounce(log, 400);
 
   function update(part, { now = false } = {}) {
-    const fits = fitRegressionModels(part.train, REG_DEFAULTS);
+    const fits = fitRegressionModels(part.train, REG_SETTINGS);
     render(part, fits);
     report(part, fits);
     if (now) log(part, fits); else logSoon(part, fits);
   }
   onPartitionChange("regression", part => update(part));
+  onRegSettingsChange(() => update(PARTITIONS.regression));
   update(PARTITIONS.regression, { now: true });
+})();
+
+/* ---------- Part 3: partition, cross-validation and the benchmark ----------
+   All seven candidates use one partition and one set of folds (PARTITIONS.regression).
+   Selection uses the cross-validated error only; the holdout error is reported. */
+
+const REG_CANDIDATES = [
+  ...REG_DEGREES.map(d => ({ id: `deg${d}`, label: `Degree ${d}`, segment: 1, degree: d, fit: rows => fitPolynomial(rows, d) })),
+  { id: "spline", label: "Spline", segment: 2, fit: (rows, s) => fitSpline(rows, s.knots) },
+  { id: "linear", label: "Multivariate linear", segment: 3, fit: rows => fitLinear(rows) },
+  { id: "knn", label: "Multivariate k-nearest neighbors", segment: 4, fit: (rows, s) => fitKNN(rows, s.k) },
+];
+const SELECTION_TOLERANCE = 0.01;          // within 1% of the lowest cross-validated RMSE, prefer fewer parameters
+
+function sumSquaredErrors(pred, rows) {
+  let s = 0;
+  for (let t = 0; t < rows.length; t++) { const e = pred[t] - REG_Y[rows[t]]; s += e * e; }
+  return s;
+}
+const rmseOf = (pred, rows) => Math.sqrt(sumSquaredErrors(pred, rows) / rows.length);
+
+// Final fits on the training rows; K-fold cross-validation on the partition's folds, with the
+// cross-validated RMSE the square root of the mean of the fold MSEs (design decision 8); and
+// the holdout RMSE. The holdout rows are only predicted, after selection is fixed.
+function benchmarkRegression(part, settings) {
+  const K = part.K, foldMSE = REG_CANDIDATES.map(() => new Float64Array(K));
+  for (let f = 0; f < K; f++) {
+    const { estimation, left } = foldSplit(part, f);
+    REG_CANDIDATES.forEach((c, m) => { foldMSE[m][f] = sumSquaredErrors(c.fit(estimation, settings).predict(left), left) / left.length; });
+  }
+  const rows = REG_CANDIDATES.map((c, m) => {
+    const fit = c.fit(part.train, settings);
+    const inPred = fit.predict(part.train);
+    return {
+      ...c, fit, inPred, foldMSE: foldMSE[m],
+      complexity: fit.params ?? fit.effective,
+      paramsText: fit.kind === "knn" ? `k = ${fit.k} (N/k ≈ ${fmtInt(fit.effective)})` : String(fit.params),
+      inSample: rmseOf(inPred, part.train),
+      cv: Math.sqrt(mean(foldMSE[m])),
+    };
+  });
+  const degrees = rows.filter(r => r.segment === 1);
+  const optimal = degrees.reduce((a, b) => (b.cv < a.cv ? b : a));
+  const best = rows.reduce((a, b) => (b.cv < a.cv ? b : a));
+  const near = rows.filter(r => r.cv <= best.cv * (1 + SELECTION_TOLERANCE));
+  const selected = near.reduce((a, b) => (b.complexity < a.complexity || (b.complexity === a.complexity && b.cv < a.cv) ? b : a));
+  // Selection is fixed; only now are the holdout rows predicted.
+  for (const r of rows) { r.hoPred = r.fit.predict(part.holdout); r.holdout = rmseOf(r.hoPred, part.holdout); }
+  return { part, settings: { ...settings }, rows, optimal, best, selected };
+}
+
+(function () {
+  const benchPanel = document.getElementById("p3-bench"), fitsPanel = document.getElementById("p3-fits"), pvaPanel = document.getElementById("p3-pva");
+  const $ = id => document.getElementById(id);
+  const CURVES = [...REG_DEGREES.map(d => ({ id: `deg${d}`, label: `Degree ${d}`, cls: `fit m${d}`, color: `var(--model-${d})` })),
+    { id: "spline", label: "Spline", cls: "fit spline", color: "var(--ink)" }];
+  const FITS_DEFAULTS = Object.freeze({ curves: Object.freeze(Object.fromEntries(CURVES.map(c => [c.id, true]))), knots: REG_DEFAULTS.knots });
+  const curvesOn = { ...FITS_DEFAULTS.curves };
+  const ERR = [
+    { key: "inSample", name: "Expected in-sample error", color: "var(--train)", bar: "bar-train" },
+    { key: "cv", name: "Cross-validated error", color: "var(--ink)", bar: "bar-cv" },
+    { key: "holdout", name: "Holdout error", color: "var(--holdout)", bar: "bar-holdout" },
+  ];
+  const f2 = v => fmtNum(v, 2);
+  let last = null;
+  const errorLegend = kind => legendHTML(ERR.map(e => ({ key: kind, color: e.color, label: e.name })));
+
+  function renderTable(b) {
+    const { part, rows, optimal, selected, best } = b;
+    $("p3-bench-sub").textContent = `RMSE in centipawns. Seed ${part.seed}, training share ${part.sharePct}% (${fmtInt(part.train.length)} games), ` +
+      `${part.k === "n" ? `K = n = ${fmtInt(part.K)} (leave one out)` : `K = ${part.K}`}, ${b.settings.knots} interior spline knot${b.settings.knots === 1 ? "" : "s"}.`;
+    // On a phone the table stacks into one block per candidate (.stack-table); the roles keep it a table.
+    const COLS = ["Parameters", "Expected in-sample error", "Cross-validated error", "Holdout error"];
+    const cell = (j, v, extra = "") => `<td role="cell" class="num${extra}" data-label="${COLS[j]}">${v}</td>`;
+    $("p3-table").className = "bench-table stack-table";
+    $("p3-table").setAttribute("role", "table");
+    $("p3-table").innerHTML = `<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Candidate</th>` +
+      COLS.map(c => `<th scope="col" role="columnheader" class="num">${c}</th>`).join("") + `</tr></thead><tbody role="rowgroup">` +
+      rows.map(r => {
+        const tags = (r === optimal ? ' <span class="tag">Optimal degree</span>' : "") + (r === selected ? ' <span class="tag">Selected</span>' : "");
+        const cls = [r === selected ? "is-selected" : "", r === optimal ? "is-optimal" : ""].filter(Boolean).join(" ");
+        return `<tr role="row"${cls ? ` class="${cls}"` : ""}><th scope="row" role="rowheader">${esc(r.label)}${tags}</th>` +
+          cell(0, esc(r.paramsText)) + cell(1, f2(r.inSample)) + cell(2, f2(r.cv), " cv") + cell(3, f2(r.holdout)) + `</tr>`;
+      }).join("") + "</tbody>";
+    const why = selected === best
+      ? `it has the lowest cross-validated RMSE of the seven, ${f2(selected.cv)} centipawns`
+      : `its cross-validated RMSE, ${f2(selected.cv)}, is within 1% of the lowest, ${f2(best.cv)} for ${best.label}, and it has fewer parameters (${fmtValue(selected.complexity)} against ${fmtValue(best.complexity)})`;
+    $("p3-selection").innerHTML = `<strong>Optimal polynomial: ${esc(optimal.label.toLowerCase())}</strong>, the lowest cross-validated RMSE of the four degrees (${f2(optimal.cv)}). ` +
+      `<strong>Selected: ${esc(selected.label)}</strong>, because ${esc(why)}. Its holdout RMSE, ${f2(selected.holdout)} centipawns, estimates its expected out-of-sample error.`;
+  }
+
+  function renderErrorCharts(b) {
+    const { rows, optimal, selected } = b, degrees = rows.filter(r => r.segment === 1);
+    $("p3-deg-legend").innerHTML = errorLegend("line");
+    linePlot($("p3-deg-chart"), {
+      x: { label: "Polynomial degree", ticks: REG_DEGREES, format: v => String(v), domain: [0.75, 4.25] },
+      y: { label: "RMSE (centipawns)" },
+      series: ERR.map(e => ({ name: e.name, color: e.color, points: degrees.map(r => [r.degree, r[e.key]]),
+        tip: (vx, vy) => `Degree ${vx}\n${e.name}: ${f2(vy)}` })),
+      vlines: [{ x: optimal.degree, cls: "ref-line", tip: `Degree ${optimal.degree}: lowest cross-validated error, ${f2(optimal.cv)}` }],
+      aria: `Line plot of the three errors against polynomial degree. The lowest cross-validated error is at degree ${optimal.degree}.`,
+    });
+    $("p3-deg-caption").innerHTML = `<span class="fig-num">Figure 3.1.</span> The three errors of the four polynomials. The dashed line marks degree ${optimal.degree}, the lowest cross-validated error. Hover over a point for its value.`;
+    const compared = [optimal, ...rows.filter(r => r.segment > 1)];
+    const cats = compared.map(r => (r === optimal ? `${r.label} (optimal polynomial)` : r.label));
+    $("p3-bars-legend").innerHTML = errorLegend("bar");
+    barChart($("p3-bars-chart"), {
+      categories: cats, series: ERR.map(e => ({ name: e.name, cls: e.bar, values: compared.map(r => r[e.key]) })),
+      y: { label: "RMSE (centipawns)" }, format: f2, highlight: compared.indexOf(selected),
+      aria: `Grouped bars of the three errors for ${cats.join(", ")}.`,
+    });
+    $("p3-bars-caption").innerHTML = `<span class="fig-num">Figure 3.2.</span> The optimal polynomial, the spline and the two multivariate models. ` +
+      `${compared.includes(selected) ? "The selected model's name is in bold. " : ""}Bars start at 0, so small differences look small; the table gives the values.`;
+  }
+
+  function renderFits(b) {
+    if (!b) return;
+    const { part, rows } = b, spline = rows.find(r => r.id === "spline").fit;
+    const x = REG_KEY_X, yv = REG_Y;
+    const points = [
+      ...part.train.map(i => ({ x: x[i], y: yv[i], cls: "pt-train", tip: `Row ${i + 1}, training (fold ${part.foldOf[i] + 1})\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+      ...part.holdout.map(i => ({ x: x[i], y: yv[i], cls: "pt-holdout", shape: "triangle", tip: `Row ${i + 1}, holdout\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+    ];
+    const [lo, hi] = extentOf(x), grid = Array.from({ length: 241 }, (_, j) => lo + (hi - lo) * j / 240), pad = 0.02 * (hi - lo);
+    const lines = [];
+    for (const c of CURVES) {
+      if (!curvesOn[c.id]) continue;
+      const fit = rows.find(r => r.id === c.id).fit, pts = grid.map(v => [v, fit.at(v)]);
+      lines.push({ points: pts, cls: "casing" }, { points: pts, cls: c.cls });
+    }
+    const vlines = curvesOn.spline ? spline.knots.map((v, j) => ({ x: v, cls: "knot" })) : [];
+    scatterPlot($("p3-fits-chart"), {
+      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), zero: true }, points, lines, vlines, r: 3.5,
+      height: W => Math.round(Math.min(480, Math.max(280, W * 0.62))),
+      aria: `Scatter of white_acpl against ${REG_KEY}: ${part.train.length} training rows and ${part.holdout.length} holdout rows, with ${CURVES.filter(c => curvesOn[c.id]).map(c => c.label).join(", ") || "no"} fitted curves.`,
+    });
+    const legend = [{ key: "train", label: `Training (${fmtInt(part.train.length)})` }, { key: "holdout", label: `Holdout (${fmtInt(part.holdout.length)})` },
+      ...CURVES.filter(c => curvesOn[c.id]).map(c => ({ key: "line", color: c.color, label: c.id === "spline" ? `Spline, ${spline.params - 2} interior knot${spline.params === 3 ? "" : "s"}` : c.label }))];
+    if (curvesOn.spline) legend.push({ key: "line", color: "var(--ink-2)", dash: true, label: "Knot" });
+    $("p3-fits-legend").innerHTML = legendHTML(legend);
+    const interior = spline.knots.slice(1, -1).map(fmtValue), probs = spline.probs.map(p => `${fmtNum(100 * p, Number.isInteger(100 * p) ? 0 : 1)}%`);
+    $("p3-fits-caption").innerHTML = `<span class="fig-num">Figure 3.3.</span> Training rows are blue dots and holdout rows red triangles. Each curve is estimated on the training rows. ` +
+      (curvesOn.spline ? `The dashed lines are the spline's knots: the boundary knots at the training minimum and maximum, ${fmtValue(spline.knots[0])} and ${fmtValue(spline.knots.at(-1))}, ` +
+        `and ${interior.length} interior knot${interior.length === 1 ? "" : "s"} at the ${probs.join(", ")} quantile${probs.length === 1 ? "" : "s"}, ${interior.join(", ")}` +
+        (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots.");
+  }
+
+  function renderPredicted(b) {
+    const { part, rows } = b;
+    $("p3-pva-legend").innerHTML = legendHTML([{ key: "train", label: "Training (in-sample prediction)" }, { key: "holdout", label: "Holdout" }, { key: "line", color: "var(--ink)", dash: true, label: "Predicted = actual" }]);
+    const models = ["linear", "knn"].map(id => rows.find(r => r.id === id));
+    let hi = 0;
+    for (const r of models) for (const v of [...r.inPred, ...r.hoPred]) hi = Math.max(hi, v);
+    for (const i of [...part.train, ...part.holdout]) hi = Math.max(hi, REG_Y[i]);
+    const domain = niceDomain(0, hi, 6);
+    models.forEach((r, n) => {
+      const pt = (i, pred, train) => ({ x: REG_Y[i], y: pred, cls: train ? "pt-train" : "pt-holdout", shape: train ? "circle" : "triangle",
+        tip: `Row ${i + 1}, ${train ? "training" : "holdout"}\nactual white_acpl: ${f2(REG_Y[i])}\npredicted: ${f2(pred)}` });
+      scatterPlot($(`p3-pva-${r.id}`), {
+        x: { label: "Actual white_acpl (centipawns)", domain }, y: { label: "Predicted white_acpl (centipawns)", domain }, r: 3,
+        points: [...part.train.map((i, t) => pt(i, r.inPred[t], true)), ...part.holdout.map((i, t) => pt(i, r.hoPred[t], false))],
+        lines: [{ points: [domain, domain].map((_, j) => [domain[j], domain[j]]), cls: "ref-line" }],
+        height: W => Math.round(Math.min(420, Math.max(260, W * 0.8))),
+        aria: `Predicted against actual white_acpl for ${r.label}: in-sample RMSE ${f2(r.inSample)}, holdout RMSE ${f2(r.holdout)}.`,
+      });
+      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${4 + n}.</span> ${esc(r.label)}: in-sample RMSE ${f2(r.inSample)}, holdout RMSE ${f2(r.holdout)} centipawns.`;
+    });
+  }
+
+  function report(b) {
+    const { part, rows, optimal, selected, best } = b;
+    reportResults("part3.benchmark", {
+      settings: { seed: part.seed, train_share: part.sharePct / 100, k_folds: part.K, leave_one_out: part.k === "n", interior_knots: b.settings.knots, knn_k: b.settings.k },
+      metric: "RMSE, centipawns; cross-validated RMSE = sqrt(mean of the K fold MSEs)",
+      rows: rows.map(r => ({
+        id: r.id, label: r.label, parameters: r.fit.params, effective_parameters: r.fit.kind === "knn" ? r.fit.effective : undefined,
+        in_sample_rmse: r.inSample, cv_rmse: r.cv, holdout_rmse: r.holdout, fold_mse: part.K <= 10 ? r.foldMSE : undefined,
+      })),
+      optimal_degree: optimal.degree, lowest_cv: best.id, selected: selected.id, selection_rule: "lowest cross-validated RMSE; within 1% of it, fewer parameters (k-NN counts N/k)",
+    });
+  }
+
+  // Verify: all 21 error values.
+  function log(b) {
+    const { part, rows } = b;
+    console.log(`Part 3 benchmark, RMSE in centipawns (seed ${part.seed}, ${part.sharePct}%, K = ${part.k === "n" ? `n = ${part.K}` : part.K}, ${b.settings.knots} interior knots, k = ${b.settings.k}):`);
+    for (const r of rows) console.log(`  ${r.label.padEnd(33)} params ${r.paramsText.padEnd(15)} in-sample ${r.inSample.toFixed(6)}   CV ${r.cv.toFixed(6)}   holdout ${r.holdout.toFixed(6)}`);
+    console.log(`  Ranking by cross-validated RMSE: ${[...rows].sort((a, c) => a.cv - c.cv).map(r => r.label).join(" < ")}`);
+    console.log(`  Optimal degree: ${b.optimal.degree}. Selected: ${b.selected.label}.`);
+  }
+  const logSoon = debounce(log, 400);
+
+  // Recompute everything after a change. Requests that arrive while a run is waiting to start
+  // join that run, which reads the latest settings when it starts, so dragging a slider does
+  // not queue up stale work.
+  let pending = null;
+  const busyText = part => `Estimating the seven models ${part.k === "n"
+    ? `${fmtInt(part.K + 1)} times for leave-one-out cross-validation`
+    : `on ${part.K} folds and the full training partition`}…`;
+  function recompute({ now = false } = {}) {
+    if (pending) { setStatus(benchPanel, busyText(PARTITIONS.regression), "busy"); return pending; }
+    [fitsPanel, pvaPanel].forEach(p => p.setAttribute("aria-busy", "true"));
+    pending = runBusy(benchPanel, busyText(PARTITIONS.regression), () => {
+      pending = null;
+      try {
+        last = benchmarkRegression(PARTITIONS.regression, REG_SETTINGS);
+        renderTable(last); renderErrorCharts(last); renderFits(last); renderPredicted(last); report(last);
+        if (now) log(last); else logSoon(last);
+      } finally {
+        [fitsPanel, pvaPanel].forEach(p => p.removeAttribute("aria-busy"));
+      }
+    });
+    return pending;
+  }
+
+  // Controls in the fits panel: the curve checkboxes redraw; the knots re-estimate.
+  const knots = $("p3-knots"), knotsOut = $("p3-knots-out");
+  function showControls() {
+    for (const c of CURVES) $(`p3-curve-${c.id}`).checked = curvesOn[c.id];
+    knots.value = REG_SETTINGS.knots;
+    knotsOut.textContent = String(REG_SETTINGS.knots);
+    knots.setAttribute("aria-valuetext", `${REG_SETTINGS.knots} interior knot${REG_SETTINGS.knots === 1 ? "" : "s"}`);
+  }
+  for (const c of CURVES) $(`p3-curve-${c.id}`).addEventListener("change", e => { curvesOn[c.id] = e.target.checked; renderFits(last); });
+  knots.addEventListener("input", () => { setRegSettings({ knots: Number(knots.value) }); showControls(); });
+  $("p3-fits-restore").addEventListener("click", () => {
+    Object.assign(curvesOn, FITS_DEFAULTS.curves);
+    showControls();
+    if (REG_SETTINGS.knots !== FITS_DEFAULTS.knots) setRegSettings({ knots: FITS_DEFAULTS.knots }); else renderFits(last);
+    showControls();
+  });
+
+  onPartitionChange("regression", () => recompute());
+  onRegSettingsChange(() => recompute());
+  showControls();
+  window.P3_READY = recompute({ now: true });
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */

@@ -249,3 +249,25 @@ Verify: At the default seed, print every coefficient, the knot positions and eac
 ````text
 Decisions 1, 2, 3, 4 and 6 are confirmed. For decision 5: label the seven justification sentences DRAFT as well, since I will supply my own wording for them, and extend rule 9 in CLAUDE.md to cover justifications. Then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: The four regression segments estimate correctly at the default seed.
+
+Ask: Build Part 3:
+- controls for the seed, a re-partition button, the training share (50–90%) and K (default 5, including K = n for leave-one-out);
+- a benchmark table with rows Degree 1–4, Spline, Multivariate linear and Multivariate k-nearest neighbors, and columns for parameters, expected in-sample error, cross-validated error and holdout error, all in [RMSE];
+- the degree with the lowest cross-validated error highlighted, and the overall model selected on cross-validated error, preferring the simpler model when two are within [1%];
+- a plot of the three errors against polynomial degree;
+- grouped bars comparing the optimal polynomial, the spline and the two multivariate models;
+- the partition scatter, with checkboxes to overlay each polynomial's curve and the spline's curve, and the knots marked;
+- a knots control from 1 to 5;
+- predicted-versus-actual plots for both multivariate models, with training and holdout rows marked.
+
+Constraints: All models use the same partition and the same folds. Everything recomputes when a control changes. The holdout column plays no part in selection.
+
+Verify: At the default settings, print all 21 error values. Then change the seed three times and tell me whether the ranking changes.
+````
+
+````text
+All seven decisions confirmed. Keep the tolerance at 1%: it was fixed before the results, so it stays. Beside the benchmark table, state the selection rule in one line: lowest cross-validated error, preferring the candidate with fewer parameters when it is within 1%. Then commit index.html, CLAUDE.md and prompt-log.md.
+````
