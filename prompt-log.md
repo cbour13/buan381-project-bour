@@ -535,3 +535,15 @@ Option 2, and yes, rewrite the Git history so the old versions are gone. I have 
 
 Verify: both clean files must be byte-identical before and after. Both replication scripts must pass. Tell me whether the prep scripts still run from the published raw samples or need the untouched ones. Search the rewritten history and confirm no link remains. Show me git log when you finish.
 ````
+
+## 2026-12-22
+
+````text
+Yes. Switch every commit to my GitHub private address before the first push: [paste the address here]. Set it as this repository's git email as well. Then show me git log with the author email on each line, and confirm my personal address appears nowhere in the history.
+````
+
+## 2026-12-22
+
+````text
+Yes, that address matches my GitHub email settings. Go ahead with all three steps, then commit prompt-log.md using the new address.
+````
