@@ -710,3 +710,9 @@ Constraints: As in Prompt 21. Rule 9 still applies: don't remove any DRAFT label
 
 Verify: As in Prompt 21.
 ````
+
+## 2026-12-22
+
+````text
+Yes. Add the icon line to index.html, commit and push. Then reload the live page in Chrome and confirm the console is completely clean, and check that opening the file from disk still works with no errors.
+````
