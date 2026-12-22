@@ -33,6 +33,16 @@
   /* The same two colors, lightly, for regions of predicted class */
   --region-win: #e0f1e3;
   --region-nowin: #fceac2;
+  /* Coefficient paths (Figures 4.2 and 8.2): one color per input, the same in both. They only tell
+     the lines apart, so they stay clear of every color above. All pairs pass colorblind separation
+     and 3:1 on white, and each line also carries its name. */
+  --coef-1: #8c0f7d;
+  --coef-2: #b87d14;
+  --coef-3: #00806a;
+  --coef-4: #8f7dfa;
+  --coef-5: #843c00;
+  --coef-6: #e63ca0;
+  --coef-7: #4a22cc;
   /* Correlation grid: negative violet, zero gray, positive orange */
   /* All rows, before any partition: neutral gray */
   --all: #757575;
@@ -371,7 +381,8 @@ strong { font-weight: 650; }
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
-.panel[aria-busy="true"] .panel-output { opacity: 0.45; transition: opacity 0.15s; }
+.panel[aria-busy="true"] .panel-output,
+.panel[aria-busy="true"] > :not(.panel-head, .panel-body, .controls, .status) { opacity: 0.45; transition: opacity 0.15s; }
 
 .status {
   min-height: 1.5rem;
@@ -398,6 +409,28 @@ strong { font-weight: 650; }
 @media (prefers-reduced-motion: reduce) {
   .status.is-busy::before { animation: none; border-top-color: var(--rule); }
 }
+
+/* How far long calculations have got: in view wherever the reader is, and over nothing they need. */
+.run-progress {
+  position: fixed;
+  z-index: 15;
+  bottom: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: 0.625rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+.run-progress > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; }
+.run-progress progress { flex: 1 1 8rem; height: 0.5rem; accent-color: var(--ink); }
+.run-progress .run-count { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
 /* ---------- Controls ----------
    Every control has a visible <label for> or sits in a <fieldset> with a
@@ -862,6 +895,10 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .bench-table tr.is-optimal td.cv { font-weight: 650; }
 .bench-table .tag { white-space: nowrap; }
 .selection-note { max-width: var(--measure); margin: 1rem 0 1.25rem; }
+.pva-controls { margin-bottom: 0.75rem; align-items: end; }
+#p3-pva > .panel-row { align-items: start; }
+@media (min-width: 40rem) { .pva-controls { grid-template-columns: minmax(0, 28rem) max-content; column-gap: 2rem; } }
+@media (max-width: 39.99rem) { .pva-controls .segmented { display: grid; } }       /* the two long names stack on a phone */
 #p3-pva-legend { margin-bottom: 0.75rem; }
 .chart .bar-cv { fill: var(--ink); }
 .start-pair { grid-template-columns: 1fr 1fr; column-gap: 0.75rem; }
@@ -908,6 +945,7 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .tag-list b { color: var(--ink); }
 #p4-coef-block, #p8-coef-block { min-width: 0; }      /* a grid item: without this the table's width stretches the column */
 .coef-table { max-width: 40rem; }
+.coef-table .key { vertical-align: top; }
 .coef-table td.num, .coef-table th.num { white-space: nowrap; }
 .coef-note { margin: 0.5rem 0 0; }
 .tune-table td.num, .tune-table th.num { white-space: nowrap; }
@@ -966,9 +1004,8 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .chart .roc-marker-shown { stroke: var(--ink); stroke-width: 2; }
 .chart rect.region-win, .chart rect.region-nowin { shape-rendering: crispEdges; }
 .key-holdout-win::before { background: var(--holdout); clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 30%, 20% 86%, 80% 86%, 50% 30%); }
-.map-controls { margin-bottom: 1rem; }
 .check-row { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.map-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); margin-top: 0.25rem; }
+.map-grid { margin-top: 0.25rem; }
 .map-cell { min-width: 0; }
 @media (max-width: 40rem) {
   .p7-table td.group-start { border-left: 0; }
@@ -1419,7 +1456,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="link-button" id="p3-fits-restore">Restore defaults</button>
         <p class="panel-sub">white_acpl against white_rating, with each bivariate model estimated on the training rows.</p>
       </div>
-      <div class="panel-body has-controls">
+      <div class="panel-body has-controls is-pinned">
         <div class="panel-side">
           <div class="controls">
             <fieldset class="field">
@@ -1430,7 +1467,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label class="check"><input type="checkbox" id="p3-curve-deg4"> Degree 4</label>
               <label class="check"><input type="checkbox" id="p3-curve-spline"> Spline</label>
             </fieldset>
-            <div class="field">
+            <div class="field tune-slider">
               <label class="field-label" for="p3-knots"><span>Interior knots</span><output id="p3-knots-out" for="p3-knots"></output></label>
               <input type="range" id="p3-knots" min="1" max="5" step="1" aria-describedby="p3-knots-hint">
             </div>
@@ -1454,10 +1491,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="link-button" id="p3-search-restore">Restore defaults</button>
         <p class="panel-sub">Level curves of <var>C</var>(<var>β</var>), the mean squared error on the training rows, and the path gradient descent takes to its minimum.</p>
       </div>
-      <div class="panel-body has-controls">
+      <div class="panel-body has-controls is-pinned">
         <div class="panel-side">
           <div class="controls">
-            <div class="field">
+            <div class="field tune-slider">
               <label class="field-label" for="p3-eta"><span>Learning rate <var>η</var></span><output id="p3-eta-out" for="p3-eta"></output></label>
               <input type="range" id="p3-eta" min="0.01" max="1.2" step="0.01">
             </div>
@@ -1510,7 +1547,18 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <div class="panel" id="p3-pva">
       <div class="panel-head">
         <h3>Predicted against actual: the multivariate models</h3>
-        <p class="panel-sub">Each game's predicted white_acpl against its actual value. Points on the dashed line are predicted exactly.</p>
+        <button type="button" class="link-button" id="p3-pva-restore">Restore defaults</button>
+        <p class="panel-sub" id="p3-pva-sub"></p>
+      </div>
+      <div class="controls pva-controls">
+        <fieldset class="field">
+          <legend>Show</legend>
+          <div class="segmented">
+            <input type="radio" id="p3-pva-actual" name="p3-pva-view" value="actual"><label for="p3-pva-actual">Predicted against actual</label>
+            <input type="radio" id="p3-pva-residual" name="p3-pva-view" value="residual"><label for="p3-pva-residual">Residuals against predicted</label>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="p3-pva-zoom"> Zoom to the predictions</label>
       </div>
       <div id="p3-pva-legend"></div>
       <div class="panel-row">
@@ -2049,10 +2097,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="link-button" id="p7-ho-restore">Restore defaults</button>
         <p class="panel-sub" id="p7-ho-sub"></p>
       </div>
-      <div class="panel-body has-controls">
+      <div class="panel-body has-controls is-pinned">
         <div class="panel-side">
           <div class="controls">
-            <div class="field">
+            <div class="field tune-slider">
               <label class="field-label" for="p7-threshold"><span>Threshold</span><output id="p7-threshold-out" for="p7-threshold"></output></label>
               <input type="range" id="p7-threshold" min="0" max="1" step="0.01" aria-describedby="p7-threshold-hint">
             </div>
@@ -2092,25 +2140,36 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="link-button" id="p7-reg-restore">Restore defaults</button>
         <p class="panel-sub">Where each model predicts a White win, over rating_diff and avg_rating, with the clock held at one setting.</p>
       </div>
-      <div class="controls map-controls">
-        <fieldset class="field">
-          <legend>Games shown</legend>
-          <div class="check-row">
-            <label class="check"><input type="checkbox" id="p7-show-train"> Training rows</label>
-            <label class="check"><input type="checkbox" id="p7-show-holdout"> Holdout rows</label>
+      <div class="panel-body has-controls is-pinned">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field tune-slider">
+              <label class="field-label" for="p7-reg-threshold"><span>Threshold</span><output id="p7-reg-threshold-out" for="p7-reg-threshold"></output></label>
+              <input type="range" id="p7-reg-threshold" min="0" max="1" step="0.01" aria-describedby="p7-reg-hint">
+            </div>
+            <fieldset class="field">
+              <legend>Games shown</legend>
+              <div class="check-row">
+                <label class="check"><input type="checkbox" id="p7-show-train"> Training rows</label>
+                <label class="check"><input type="checkbox" id="p7-show-holdout"> Holdout rows</label>
+              </div>
+            </fieldset>
           </div>
-        </fieldset>
-      </div>
-      <figure class="figure">
-        <div id="p7-regions-legend"></div>
-        <div class="panel-row map-grid">
-          <div class="map-cell"><h4 class="map-title" id="p7-map-lpm-title"></h4><div id="p7-map-lpm"></div></div>
-          <div class="map-cell"><h4 class="map-title" id="p7-map-logit-title"></h4><div id="p7-map-logit"></div></div>
-          <div class="map-cell"><h4 class="map-title" id="p7-map-probit-title"></h4><div id="p7-map-probit"></div></div>
-          <div class="map-cell"><h4 class="map-title" id="p7-map-knn-title"></h4><div id="p7-map-knn"></div></div>
+          <p class="hint" id="p7-reg-hint">This is the threshold beside the confusion matrix: moving either slider moves both.</p>
         </div>
-        <figcaption id="p7-regions-caption"></figcaption>
-      </figure>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p7-regions-legend"></div>
+            <div class="panel-row map-grid">
+              <div class="map-cell"><h4 class="map-title" id="p7-map-lpm-title"></h4><div id="p7-map-lpm"></div></div>
+              <div class="map-cell"><h4 class="map-title" id="p7-map-logit-title"></h4><div id="p7-map-logit"></div></div>
+              <div class="map-cell"><h4 class="map-title" id="p7-map-probit-title"></h4><div id="p7-map-probit"></div></div>
+              <div class="map-cell"><h4 class="map-title" id="p7-map-knn-title"></h4><div id="p7-map-knn"></div></div>
+            </div>
+            <figcaption id="p7-regions-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
       <p class="status" role="status"></p>
     </div>
 
@@ -2120,7 +2179,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="link-button" id="p7-bd-restore">Restore defaults</button>
         <p class="panel-sub">Every game by rating_diff and avg_rating, with the line where each model switches its prediction.</p>
       </div>
-      <div class="panel-body has-controls">
+      <div class="panel-body has-controls is-pinned">
         <div class="panel-side">
           <div class="controls">
             <fieldset class="field">
@@ -2131,7 +2190,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label class="check"><input type="checkbox" id="p7-bd-knn"> M4 · k-nearest neighbors</label>
             </fieldset>
           </div>
-          <p class="hint">The boundaries follow the threshold set beside the confusion matrix. The seed, the training share and K are set at the top of this Part.</p>
+          <p class="hint">The boundaries follow the threshold of the two panels above. The seed, the training share and K are set at the top of this Part.</p>
         </div>
         <div class="panel-output">
           <figure class="figure">
@@ -2288,6 +2347,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <button type="button" class="btn" id="download-partition">Download training rows and folds (CSV)</button>
         <button type="button" class="btn btn-quiet" id="download-results">Download results.json</button>
       </div>
+      <p class="hint" id="download-wait" hidden>The page is still computing. results.json can be downloaded when it finishes.</p>
     </div>
     <details class="script">
       <summary>R replication script</summary>
@@ -7738,6 +7798,8 @@ const GAMES_OUTCOMES = { file: "data/raw/games_raw_sample.csv", counts: {"1-0": 
 /* END EMBEDDED DATA */
 </script>
 
+<div class="run-progress" id="run-progress" role="group" aria-label="Calculations in progress" hidden></div>
+
 <script id="shared-tools">
 "use strict";
 /* ==========================================================================
@@ -8070,18 +8132,111 @@ function setStatus(panel, text, kind) {
   status.textContent = text;
 }
 
+// A panel can be busy for more than one reason at a time (key), and stays marked until the last
+// one ends. While any panel is busy its results are out of date, so results.json has to wait.
+const busyPanels = new Map();
+function markBusy(panel, key, message = "") {
+  const reasons = busyPanels.get(panel) || new Map();
+  reasons.delete(key);
+  busyPanels.set(panel, reasons.set(key, message));
+  panel.setAttribute("aria-busy", "true");
+  if (message) setStatus(panel, message, "busy");
+  showDownloadWait();
+}
+function clearBusy(panel, key) {
+  const reasons = busyPanels.get(panel);
+  if (!reasons || !reasons.delete(key)) return;
+  const message = [...reasons.values()].filter(Boolean).at(-1) || "";
+  setStatus(panel, message, message ? "busy" : "");
+  if (!reasons.size) { busyPanels.delete(panel); panel.removeAttribute("aria-busy"); }
+  showDownloadWait();
+}
+function showDownloadWait() {
+  document.getElementById("download-results").disabled = busyPanels.size > 0;
+  document.getElementById("download-wait").hidden = busyPanels.size === 0;
+}
+
 // Slow work (design decision 6): mark the panel busy, let the message paint, then work.
 // An error is shown in the panel's status line instead of failing silently.
 function runBusy(panel, message, work) {
-  panel.setAttribute("aria-busy", "true");
-  setStatus(panel, message, "busy");
+  const key = Symbol("run");
+  markBusy(panel, key, message);
   return new Promise(resolve => {
     requestAnimationFrame(() => setTimeout(() => {
-      try { const out = work(); setStatus(panel, ""); resolve(out); }
-      catch (err) { setStatus(panel, err.message, "error"); console.error(err); resolve(undefined); }
-      finally { panel.removeAttribute("aria-busy"); }
+      try { const out = work(); clearBusy(panel, key); resolve(out); }
+      catch (err) { clearBusy(panel, key); setStatus(panel, err.message, "error"); console.error(err); resolve(undefined); }
     }, 0));
   });
+}
+
+// Long work in slices, so the page keeps answering while it runs: leave-one-out estimates every
+// model once for each training game. A job is { message, steps, sliced, progress }. steps() is a
+// generator that does the work and yields [done, total] after each small piece; the arithmetic and
+// its order are the same however it is sliced. With sliced: false it runs in one go.
+//   request(job)  joins a run that has not started, and replaces one that has: nothing of a
+//                 replaced run is shown. panels[0] carries the message.
+//   wait(message) drops the run and marks the panels as waiting for something earlier.
+const SLICE_MS = 16;
+// The next task, sooner than setTimeout allows and not held back when the tab is hidden.
+const nextTask = (() => {
+  const channel = new MessageChannel(), waiting = [];
+  channel.port1.onmessage = () => waiting.shift()();
+  return fn => { waiting.push(fn); channel.port2.postMessage(0); };
+})();
+function makeRunner(panels) {
+  const key = Symbol("runner");
+  let run = null;
+  const mark = message => panels.forEach((p, i) => markBusy(p, key, i ? "" : message));
+  const drop = () => { if (run) { run.dropped = true; hideProgress(run); run.resolve(undefined); run = null; } };
+  const end = () => { hideProgress(run); run = null; panels.forEach(p => clearBusy(p, key)); };
+  function advance(r) {
+    if (r.dropped) return;
+    try {
+      if (!r.steps) r.steps = r.job.steps();
+      const until = performance.now() + SLICE_MS;
+      let step;
+      do step = r.steps.next(); while (!step.done && (!r.job.sliced || performance.now() < until));
+      if (step.done) { end(); r.resolve(step.value); return; }
+      showProgress(r, step.value);
+      nextTask(() => advance(r));
+    } catch (err) {
+      end();
+      setStatus(panels[0], err.message, "error"); console.error(err); r.resolve(undefined);
+    }
+  }
+  return {
+    request(job) {
+      mark(job.message);
+      if (run && !run.steps) { run.job = job; return run.promise; }
+      drop();
+      const r = run = { job, steps: null, dropped: false };
+      r.promise = new Promise(resolve => { r.resolve = resolve; });
+      requestAnimationFrame(() => setTimeout(() => advance(r), 0));
+      return r.promise;
+    },
+    wait(message) { drop(); mark(message); },
+  };
+}
+
+// One line per sliced run in the box at the foot of the window.
+function showProgress(run, [done, total]) {
+  const box = document.getElementById("run-progress"), { label, unit } = run.job.progress;
+  if (!run.row) {
+    run.row = document.createElement("div");
+    run.row.innerHTML = `<span>${esc(label)}</span><progress aria-label="${esc(label)}"></progress><span class="run-count"></span>`;
+    box.append(run.row);
+    box.hidden = false;
+  }
+  const bar = run.row.querySelector("progress");
+  bar.max = total; bar.value = done;
+  run.row.querySelector(".run-count").textContent = unit ? `${fmtInt(done)} of ${fmtInt(total)} ${unit}` : `${Math.round(100 * done / total)}%`;
+}
+function hideProgress(run) {
+  if (!run || !run.row) return;
+  const box = document.getElementById("run-progress");
+  run.row.remove();
+  run.row = null;
+  box.hidden = !box.childElementCount;
 }
 
 // Run fn once input has paused for ms milliseconds.
@@ -8132,7 +8287,7 @@ function fingerprint(text) {
    levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
                   region, emphasis, trace, point })
    mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
-   startLabel, a label on the line at its first point, and a polygons layer fills shapes,
+   startLabel, a label on the line at its first point (its box edged in the line's color), and a polygons layer fills shapes,
    items: [{ points: [[x, y], …], cls }].
    x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
    chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
@@ -8361,7 +8516,7 @@ function renderXY(spec, W, id) {
       }
       if (L.startLabel) {                          // a label on the line at its first point, at any width
         const first = L.points.find(([vx, vy]) => Number.isFinite(vx) && Number.isFinite(vy));
-        if (first) startLabels.push({ x: x(first[0]), y: y(first[1]), text: W < 520 && L.startTag ? L.startTag : L.startLabel });
+        if (first) startLabels.push({ x: x(first[0]), y: y(first[1]), text: W < 520 && L.startTag ? L.startTag : L.startLabel, color: L.color });
       }
     } else if (L.type === "points") {
       const r = L.r || 4;
@@ -8387,8 +8542,8 @@ function renderXY(spec, W, id) {
   const over = startLabels.length ? startLabels.at(-1).y - (H - m.bottom - 6) : 0;
   if (over > 0) startLabels.forEach(l => { l.y -= over; });
   for (const l of startLabels) {
-    const w = l.text.length * 7 + 8;
-    s += `<rect class="label-bg" x="${r1(l.x)}" y="${r1(l.y - 8)}" width="${w}" height="16" rx="3"/>` +
+    const w = l.text.length * 7 + 11;
+    s += `<rect class="label-bg" x="${r1(l.x)}" y="${r1(l.y - 8)}" width="${w}" height="16" rx="3"${styleAttr("stroke", l.color)}/>` +
       `<text class="direct-label" x="${r1(l.x + 4)}" y="${r1(l.y + 4)}">${esc(l.text)}</text>`;
   }
   return { svg: s + "</svg>", hover };
@@ -9585,7 +9740,8 @@ const rmseOf = (pred, rows) => Math.sqrt(sumSquaredErrors(pred, rows) / rows.len
 // the holdout RMSE. The holdout rows are only predicted, after selection is fixed.
 // The baseline predicts the average white_acpl of the rows it is estimated on for every game, on the
 // same rows and folds. It only gives the errors a scale, and is not a candidate.
-function benchmarkRegression(part, settings) {
+// A generator: it yields after each fold, so leave-one-out can run in slices (makeRunner).
+function* benchmarkRegression(part, settings) {
   const K = part.K, foldMSE = REG_CANDIDATES.map(() => new Float64Array(K));
   const average = rows => { const m = mean(outputOf(rows)); return rs => new Float64Array(rs.length).fill(m); };
   const averageMSE = new Float64Array(K);
@@ -9593,6 +9749,7 @@ function benchmarkRegression(part, settings) {
     const { estimation, left } = foldSplit(part, f);
     REG_CANDIDATES.forEach((c, m) => { foldMSE[m][f] = sumSquaredErrors(c.fit(estimation, settings).predict(left), left) / left.length; });
     averageMSE[f] = sumSquaredErrors(average(estimation)(left), left) / left.length;
+    yield [f + 1, K];
   }
   const rows = REG_CANDIDATES.map((c, m) => {
     const fit = c.fit(part.train, settings);
@@ -9618,7 +9775,7 @@ function benchmarkRegression(part, settings) {
 }
 
 (function () {
-  const benchPanel = document.getElementById("p3-bench"), fitsPanel = document.getElementById("p3-fits"), pvaPanel = document.getElementById("p3-pva");
+  const runner = makeRunner(["p3-bench", "p3-fits", "p3-search", "p3-pva"].map(id => document.getElementById(id)));
   const $ = id => document.getElementById(id);
   const CURVES = [...REG_DEGREES.map(d => ({ id: `deg${d}`, label: `Degree ${d}`, cls: `fit m${d}`, color: `var(--model-${d})` })),
     { id: "spline", label: "Spline", cls: "fit spline", color: "var(--ink)" }];
@@ -9714,25 +9871,45 @@ function benchmarkRegression(part, settings) {
         (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots.");
   }
 
+  // Figures 3.6 and 3.7. Predictions are averages, so they cover a much narrower range than the
+  // actual values. Zoomed, the predicted axis covers the predictions only; otherwise it has the
+  // scale of the actual values. Both models share both axes in every view.
+  const PVA_DEFAULTS = Object.freeze({ view: "actual", zoom: true });
+  const pvaState = { ...PVA_DEFAULTS };
   function renderPredicted(b) {
-    const { part, rows } = b;
-    $("p3-pva-legend").innerHTML = legendHTML([{ key: "train", label: "Training rows" }, { key: "holdout", label: "Holdout" }, { key: "line", color: "var(--ink)", dash: true, label: "Predicted = actual" }]);
+    for (const el of document.querySelectorAll('input[name="p3-pva-view"]')) el.checked = el.value === pvaState.view;
+    $("p3-pva-zoom").checked = pvaState.zoom;
+    if (!b) return;
+    const { part, rows } = b, residuals = pvaState.view === "residual";
+    $("p3-pva-sub").textContent = residuals
+      ? "Each game's residual, its actual white_acpl minus its predicted value, against the predicted value. Points on the dashed line are predicted exactly."
+      : "Each game's predicted white_acpl against its actual value. Points on the dashed line are predicted exactly.";
+    $("p3-pva-legend").innerHTML = legendHTML([{ key: "train", label: "Training rows" }, { key: "holdout", label: "Holdout" }, { key: "line", color: "var(--ink)", dash: true, label: residuals ? "Residual = 0" : "Predicted = actual" }]);
     const models = ["linear", "knn"].map(id => rows.find(r => r.id === id));
+    const predicted = models.flatMap(r => [...r.inPred, ...r.hoPred]);
     let hi = 0;
-    for (const r of models) for (const v of [...r.inPred, ...r.hoPred]) hi = Math.max(hi, v);
+    for (const v of predicted) hi = Math.max(hi, v);
     for (const i of [...part.train, ...part.holdout]) hi = Math.max(hi, REG_Y[i]);
-    const domain = niceDomain(0, hi, 6);
+    const full = niceDomain(0, hi, 6), predDomain = pvaState.zoom ? niceDomain(...extentOf(predicted), 12) : full;
+    const resid = models.flatMap(r => [...Array.from(part.train, (i, t) => REG_Y[i] - r.inPred[t]), ...Array.from(part.holdout, (i, t) => REG_Y[i] - r.hoPred[t])]);
+    const predAxis = { label: "Predicted white_acpl (centipawns)", domain: predDomain, nice: false };
+    const x = residuals ? predAxis : { label: "Actual white_acpl (centipawns)", domain: full, nice: false };
+    const y = residuals ? { label: "Residual: actual − predicted (centipawns)", domain: niceDomain(...extentOf(resid), 6), nice: false } : predAxis;
+    const covers = `covers only the predictions of the two models, ${fmtValue(predDomain[0])} to ${fmtValue(predDomain[1])}`;
+    const scaleText = residuals
+      ? "A point below the dashed line is a game more accurate than predicted." + (pvaState.zoom ? ` The horizontal axis ${covers}.` : " The horizontal axis has the scale of the actual values.")
+      : pvaState.zoom ? `The vertical axis ${covers}, and the horizontal axis every actual value, so the dashed line leaves the chart at the top.` : "Both axes have the same scale.";
     models.forEach((r, n) => {
-      const pt = (i, pred, train) => ({ x: REG_Y[i], y: pred, cls: train ? "pt-train" : "pt-holdout", shape: train ? "circle" : "triangle",
-        tip: `Row ${i + 1}, ${train ? "training" : "holdout"}\nactual white_acpl: ${f2(REG_Y[i])}\npredicted: ${f2(pred)}` });
+      const pt = (i, pred, train) => ({ x: residuals ? pred : REG_Y[i], y: residuals ? REG_Y[i] - pred : pred, cls: train ? "pt-train" : "pt-holdout", shape: train ? "circle" : "triangle",
+        tip: `Row ${i + 1}, ${train ? "training" : "holdout"}\nactual white_acpl: ${f2(REG_Y[i])}\npredicted: ${f2(pred)}${residuals ? `\nresidual: ${f2(REG_Y[i] - pred)}` : ""}` });
       scatterPlot($(`p3-pva-${r.id}`), {
-        x: { label: "Actual white_acpl (centipawns)", domain }, y: { label: "Predicted white_acpl (centipawns)", domain }, r: 3,
+        x, y, r: 3,
         points: [...part.train.map((i, t) => pt(i, r.inPred[t], true)), ...part.holdout.map((i, t) => pt(i, r.hoPred[t], false))],
-        lines: [{ points: [domain, domain].map((_, j) => [domain[j], domain[j]]), cls: "ref-line" }],
+        lines: [{ points: residuals ? [[predDomain[0], 0], [predDomain[1], 0]] : [[full[0], full[0]], [full[1], full[1]]], cls: "ref-line" }],
         height: W => Math.round(Math.min(420, Math.max(260, W * 0.8))),
-        aria: `Predicted against actual white_acpl for ${r.label}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}.`,
+        aria: `${residuals ? "Residuals against predicted white_acpl" : "Predicted against actual white_acpl"} for ${r.label}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}.`,
       });
-      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${6 + n}.</span> ${esc(r.label)}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}, as RMSE in centipawns.`;
+      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${6 + n}.</span> ${esc(r.label)}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}, as RMSE in centipawns. ${scaleText}`;
     });
   }
 
@@ -9763,26 +9940,21 @@ function benchmarkRegression(part, settings) {
 
   // Recompute everything after a change. Requests that arrive while a run is waiting to start
   // join that run, which reads the latest settings when it starts, so dragging a slider does
-  // not queue up stale work.
-  let pending = null;
+  // not queue up stale work. Leave-one-out runs in slices, and a change replaces it.
   const busyText = part => `Estimating the seven models ${part.k === "n"
     ? `${fmtInt(part.K + 1)} times for leave-one-out cross-validation`
     : `on ${part.K} folds and the full training partition`}…`;
   function recompute({ now = false } = {}) {
-    if (pending) { setStatus(benchPanel, busyText(PARTITIONS.regression), "busy"); return pending; }
-    [fitsPanel, pvaPanel].forEach(p => p.setAttribute("aria-busy", "true"));
-    pending = runBusy(benchPanel, busyText(PARTITIONS.regression), () => {
-      pending = null;
-      try {
-        last = benchmarkRegression(PARTITIONS.regression, REG_SETTINGS);
+    const part = PARTITIONS.regression;
+    return runner.request({
+      message: busyText(part), sliced: part.k === "n", progress: { label: "Part 3, leave-one-out:", unit: "games" },
+      steps: function* () {
+        last = yield* benchmarkRegression(PARTITIONS.regression, { ...REG_SETTINGS });
         renderTable(last); renderErrorCharts(last); renderFits(last); renderPredicted(last); report(last);
         if (now) log(last); else logSoon(last);
         regBenchmarkListeners.forEach(fn => fn(last, { now }));
-      } finally {
-        [fitsPanel, pvaPanel].forEach(p => p.removeAttribute("aria-busy"));
-      }
+      },
     });
-    return pending;
   }
 
   // Controls in the fits panel: the curve checkboxes redraw; the knots re-estimate.
@@ -9801,6 +9973,10 @@ function benchmarkRegression(part, settings) {
     if (REG_SETTINGS.knots !== FITS_DEFAULTS.knots) setRegSettings({ knots: FITS_DEFAULTS.knots }); else renderFits(last);
     showControls();
   });
+
+  for (const el of document.querySelectorAll('input[name="p3-pva-view"]')) el.addEventListener("change", () => { if (el.checked) { pvaState.view = el.value; renderPredicted(last); } });
+  $("p3-pva-zoom").addEventListener("change", e => { pvaState.zoom = e.target.checked; renderPredicted(last); });
+  $("p3-pva-restore").addEventListener("click", () => { Object.assign(pvaState, PVA_DEFAULTS); renderPredicted(last); });
 
   onPartitionChange("regression", () => recompute());
   onRegSettingsChange(() => recompute());
@@ -10088,7 +10264,11 @@ const TUNE_LOO_K = 10;                           // folds for tuning when Part 3
 const LASSO_TOL = 1e-12, LASSO_MAX_SWEEPS = 100000;
 const ZERO_CHECK_TOL = 1e-8;                     // at λ = 0, the largest allowed gap from least squares
 // The key to the numbered coefficient paths of a narrow chart (Parts 4 and 8).
-const tagKeyHTML = names => `<ul class="tag-list">${names.map((nm, j) => `<li><b>${j + 1}</b> ${esc(nm)}</li>`).join("")}</ul>`;
+const tagKeyHTML = names => `<ul class="tag-list">${names.map((nm, j) => `<li class="key key-line" style="--key-color:${coefColor(nm, j)}"><b>${j + 1}</b> ${esc(nm)}</li>`).join("")}</ul>`;
+// One color per input, wherever its coefficient is drawn; the polynomial's coefficients take the first four.
+const COEF_SLOTS = Object.freeze({ white_rating: 1, black_rating: 2, n_moves: 3, rating_diff: 1, avg_rating: 2, base_seconds: 4, increment_seconds: 5, bullet: 6, rapid_classical: 7 });
+const coefColor = (name, j) => `var(--coef-${COEF_SLOTS[name] || j + 1})`;
+const coefKey = (name, j, html) => `<span class="key key-line" style="--key-color:${coefColor(name, j)}">${html}</span>`;
 const fmtLambda = v => (v === 0 ? "0" : String(Number(v.toPrecision(3))));
 
 // The penalized models' columns, from the estimation rows only (rule 6): the polynomial's
@@ -10220,8 +10400,8 @@ function knnGridPredictions(estRows, queryRows, ks, src = REG_KNN_SOURCE) {
 
 // Tune all four models on one partition. Each curve holds, for every grid value, the fold
 // MSEs, the cross-validated RMSE (square root of their mean, design decision 8) and the
-// expected in-sample RMSE of the fit on all training rows.
-function tuneRegression(part, degree) {
+// expected in-sample RMSE of the fit on all training rows. A generator, as benchmarkRegression is.
+function* tuneRegression(part, degree) {
   const cvPart = part.k === "n" ? makePartition(part.n, { seed: part.seed, sharePct: part.sharePct, k: TUNE_LOO_K }) : part;
   const K = cvPart.K, folds = Array.from({ length: K }, (_, f) => foldSplit(cvPart, f));
   const train = part.train, mse = (pred, rows) => sumSquaredErrors(pred, rows) / rows.length;
@@ -10231,6 +10411,8 @@ function tuneRegression(part, degree) {
     return { grid, foldMSE, cv, inSample, tuned: argmin(cv) };
   };
   const out = { part, cvPart, K, degree, penalized: {} };
+  let done = 0;
+  const step = () => [++done, 6 * K + 4];                 // four penalized fits, the spline and k-nearest neighbors on K folds
 
   for (const model of ["polynomial", "linear"]) {
     const design = penalizedDesign(model, train, degree);
@@ -10239,7 +10421,10 @@ function tuneRegression(part, degree) {
     out.penalized[model] = { design, trainF, holdF };
     for (const penalty of ["ridge", "lasso"]) {
       const foldMSE = LAMBDA_GRID.map(() => new Float64Array(K));
-      folds.forEach(({ left }, f) => penalizedPath(foldDesigns[f], penalty).forEach((sol, i) => { foldMSE[i][f] = mse(predictPenalized(sol, foldF[f]), left); }));
+      for (const [f, { left }] of folds.entries()) {
+        penalizedPath(foldDesigns[f], penalty).forEach((sol, i) => { foldMSE[i][f] = mse(predictPenalized(sol, foldF[f]), left); });
+        yield step();
+      }
       const path = penalizedPath(design, penalty);
       const r = { penalty, path, ...finish(LAMBDA_GRID, foldMSE, path.map(sol => rmseOf(predictPenalized(sol, trainF), train))) };
       // After selection. The other settings are reported beside the slider and choose nothing.
@@ -10251,24 +10436,34 @@ function tuneRegression(part, degree) {
 
   {
     const foldMSE = KNOT_GRID.map(() => new Float64Array(K));
-    folds.forEach(({ estimation, left }, f) => KNOT_GRID.forEach((g, i) => { foldMSE[i][f] = mse(fitSpline(estimation, g).predict(left), left); }));
+    for (const [f, { estimation, left }] of folds.entries()) {
+      KNOT_GRID.forEach((g, i) => { foldMSE[i][f] = mse(fitSpline(estimation, g).predict(left), left); });
+      yield step();
+    }
     const fits = KNOT_GRID.map(g => fitSpline(train, g));
     out.spline = { fits, ...finish(KNOT_GRID, foldMSE, fits.map(fit => rmseOf(fit.predict(train), train))) };
     out.spline.holdoutBy = fits.map(fit => rmseOf(fit.predict(part.holdout), part.holdout));
     out.spline.holdout = out.spline.holdoutBy[out.spline.tuned];
+    yield step();
   }
 
   {
     const foldMSE = K_GRID.map(() => new Float64Array(K));
-    folds.forEach(({ estimation, left }, f) => knnGridPredictions(estimation, left, K_GRID).forEach((pred, i) => { foldMSE[i][f] = mse(pred, left); }));
+    for (const [f, { estimation, left }] of folds.entries()) {
+      knnGridPredictions(estimation, left, K_GRID).forEach((pred, i) => { foldMSE[i][f] = mse(pred, left); });
+      yield step();
+    }
     const inPred = knnGridPredictions(train, train, K_GRID);
+    yield step();
     out.knn = finish(K_GRID, foldMSE, inPred.map(pred => rmseOf(pred, train)));
     const hoPred = knnGridPredictions(train, part.holdout, K_GRID);                  // after selection
+    yield step();
     out.knn.holdoutBy = hoPred.map(pred => rmseOf(pred, part.holdout));
     out.knn.holdout = out.knn.holdoutBy[out.knn.tuned];
     Object.assign(out.knn, { inPred, hoPred });
   }
 
+  yield step();
   // λ = 0 must return the unpenalized coefficients of Part 2, intercept included.
   const ls = { polynomial: fitPolynomial(train, degree).beta, linear: fitLinear(train).beta };
   out.zeroCheck = {};
@@ -10484,7 +10679,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
     const m = state.model, r = curve(), names = coefNames(m), xs = r.grid.map(lambdaPos), i = state.lambdaIndex, lam = r.grid[i];
     const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned λ = ${fmtLambda(r.grid[r.tuned])}` }];
     if (i !== r.tuned) layers.push({ type: "vline", x: xs[i], cls: "cur-line", tip: `Set by the slider: λ = ${fmtLambda(lam)}` });
-    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm, startTag: String(j + 1) }));
+    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", color: coefColor(nm, j), points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm, startTag: String(j + 1) }));
     $("p4-coef-key").innerHTML = tagKeyHTML(names);
     layers.push({ type: "points", cls: "hit", r: 6, extent: false,
       items: names.flatMap((nm, j) => r.grid.map((v, g) => ({ x: xs[g], y: r.path[g].beta[j], tip: `${nm}\nλ = ${fmtLambda(v)}: ${f4(r.path[g].beta[j])}` }))) });
@@ -10503,13 +10698,13 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
         (powers.length ? ` The penalty acts on the powers of <var>z</var> without standardizing each power again: <var>z</var> is standardized once, and ${powerList} ${powers.length === 1 ? "enters as it is" : "enter as they are"}, ` +
           "so the coefficients stay on the scale of Parts 2 and 3." : "")
       : "The inputs are standardized, so each coefficient is the change in white_acpl, in centipawns, for one standard deviation of its input, and they share one scale.";
-    $("p4-coef-caption").innerHTML = `<span class="fig-num">Figure 4.2.</span> Each penalized coefficient of ${esc(modelNoun(m))} against λ, on the axis of Figure 4.1, labeled at its least-squares value on the left. ${how} ${scale} The intercept is not penalized and is not shown.`;
+    $("p4-coef-caption").innerHTML = `<span class="fig-num">Figure 4.2.</span> Each penalized coefficient of ${esc(modelNoun(m))} against λ, on the axis of Figure 4.1, labeled at its least-squares value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`;
 
     // The coefficients at λ = 0 and at the slider's λ.
     const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
     const head = `<thead><tr><th scope="col">Coefficient</th><th scope="col" class="num">Least squares, λ = 0</th><th scope="col" class="num">λ = ${fmtLambda(lam)}${i === r.tuned ? " (tuned)" : ""}</th></tr></thead>`;
     const body = [`<tr><th scope="row">${m === "polynomial" ? "<var>β</var><sub>0</sub>" : "Intercept"}, not penalized</th><td class="num">${f4(r.path[0].b0)}</td><td class="num">${f4(r.path[i].b0)}</td></tr>`,
-      ...names.map((_, j) => `<tr><th scope="row">${coefHTML(m, j)}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
+      ...names.map((nm, j) => `<tr><th scope="row">${coefKey(nm, j, `<span>${coefHTML(m, j)}</span>`)}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
     $("p4-coef-table").innerHTML = head + "<tbody>" + body.join("") + "</tbody>";
     const c = tuned.zeroCheck[`${m}.${state.penalty}`];
     $("p4-coef-note").innerHTML = `At λ = 0 the ${state.penalty} solver returns the least-squares coefficients of Part 2: the largest difference is ${sci(c.maxAbsDiff)}${c.pass ? "" : ", which fails the check"}.` +
@@ -10728,33 +10923,23 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   }
   const logSoon = debounce(log, 400);
 
-  // Tuning runs after each Part 3 benchmark. Requests that arrive while a run waits join it;
-  // the run reads the latest benchmark. A benchmark on the same partition and optimal degree
-  // (after a change of Part 3's knots, say) reuses the tuning and redraws the table.
-  let pending = null, latest = null;
+  // Tuning runs after each Part 3 benchmark, in slices after leave-one-out. A newer benchmark
+  // replaces a run. One on the same partition and optimal degree (after a change of Part 3's
+  // knots, say) reuses the tuning and redraws the table.
+  const runner = makeRunner([tunePanel, sumPanel]);
   const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
   function request(b, opts = {}) {
-    latest = { b, opts };
-    if (pending) { setStatus(tunePanel, busyText(b.part), "busy"); return pending; }
-    sumPanel.setAttribute("aria-busy", "true");
-    pending = runBusy(tunePanel, busyText(b.part), () => {
-      pending = null;
-      try {
-        const { b: bb, opts: o } = latest;
-        bench = bb;
-        const key = `${bb.part.fingerprint}|${bb.part.K}|${bb.optimal.degree}`;
-        if (key !== cacheKey) {
-          tuned = tuneRegression(bb.part, bb.optimal.degree);
-          cacheKey = key;
-          toTuned();
-        }
+    return runner.request({
+      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 4, tuning:" },
+      steps: function* () {
+        const key = `${b.part.fingerprint}|${b.part.K}|${b.optimal.degree}`, fresh = key !== cacheKey;
+        const result = fresh ? yield* tuneRegression(b.part, b.optimal.degree) : tuned;
+        bench = b; tuned = result; cacheKey = key;          // together, so the panel never mixes two partitions
+        if (fresh) toTuned();
         renderAll(); report();
-        if (o.now) log(); else logSoon();
-      } finally {
-        sumPanel.removeAttribute("aria-busy");
-      }
+        if (opts.now) log(); else logSoon();
+      },
     });
-    return pending;
   }
 
   // Controls: the model and the penalty put the sliders at their tuned values; a slider redraws.
@@ -10780,10 +10965,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   });
 
   // While Part 3 re-estimates, this Part's results are out of date: say so until they return.
-  const waiting = () => {
-    [tunePanel, sumPanel].forEach(p => p.setAttribute("aria-busy", "true"));
-    setStatus(tunePanel, "Waiting for the Part 3 benchmark…", "busy");
-  };
+  const waiting = () => runner.wait("Waiting for the Part 3 benchmark…");
   onPartitionChange("regression", waiting);
   onRegSettingsChange(waiting);
 
@@ -11655,8 +11837,8 @@ function rocOf(pred, rows) {
 // Final fits on the training rows; K-fold cross-validation on the partition's folds, with the
 // cross-validated accuracy the mean of the fold accuracies and the cross-validated AUC that of
 // the pooled out-of-fold predictions (design decision 8); and the holdout metrics. The holdout
-// rows are only predicted after selection is fixed.
-function benchmarkClassification(part, settings) {
+// rows are only predicted after selection is fixed. A generator, as benchmarkRegression is.
+function* benchmarkClassification(part, settings) {
   const K = part.K, t = settings.threshold, n = part.train.length;
   const at = new Int32Array(part.n);                  // a training row's position in part.train
   part.train.forEach((r, i) => { at[r] = i; });
@@ -11670,6 +11852,7 @@ function benchmarkClassification(part, settings) {
       foldAcc[m][f] = accuracyOf(p, left, t);
       left.forEach((r, j) => { oof[m][at[r]] = p[j]; });
     });
+    yield [f + 1, K];
   }
   const rows = CLS_CANDIDATES.map((c, m) => {
     const fit = c.fit(part.train, settings), inPred = fit.predict(part.train);
@@ -11868,11 +12051,14 @@ function boundaryPath(g, id, t, box) {
   }
 
   /* The holdout rows: confusion matrix, ROC curves and the threshold */
+  const THRESHOLD_SLIDERS = ["p7-threshold", "p7-reg-threshold"];        // one threshold, a slider beside each display it moves
   function showHoControls() {
     const t = hoState.threshold;
-    $("p7-threshold").value = t;
-    $("p7-threshold-out").textContent = fmtT(t);
-    $("p7-threshold").setAttribute("aria-valuetext", `Threshold ${fmtT(t)}`);
+    for (const id of THRESHOLD_SLIDERS) {
+      $(id).value = t;
+      $(`${id}-out`).textContent = fmtT(t);
+      $(id).setAttribute("aria-valuetext", `Threshold ${fmtT(t)}`);
+    }
     const id = last ? shownModel(last).id : hoState.model;
     for (const r of document.querySelectorAll('input[name="p7-model"]')) r.checked = r.value === id;
   }
@@ -11936,7 +12122,9 @@ function boundaryPath(g, id, t, box) {
   }
 
   /* Figure 7.3: the predicted regions */
-  function renderRegions(b) {
+  function renderRegions(b) { for (const _ of renderRegionsInTurn(b)); }
+  // The four maps one by one, with a pause after each for a sliced run.
+  function* renderRegionsInTurn(b) {
     if (!b) return;
     const { part, rows, maps, typ, box } = b, t = hoState.threshold;
     $("p7-show-train").checked = regState.train;
@@ -11964,6 +12152,7 @@ function boundaryPath(g, id, t, box) {
         aria: `${r.label}: the region where it predicts a White win at threshold ${fmtT(t)}, over ${RD} and ${AVG}, with ${pts.length} games drawn.`,
         layers,
       });
+      yield [part.K, part.K];
     }
     $("p7-regions-legend").innerHTML = legendHTML([
       { key: "region-win", label: "Predicted: White win" },
@@ -11979,7 +12168,7 @@ function boundaryPath(g, id, t, box) {
     });
     const where = lin.every(l => l.at !== null)
       ? ` At the training mean of ${AVG}, ${fmtNum(typ.avg_rating, 0)}, M1, M2 and M3 predict a White win from ${RD} = ${lin.map(l => fmtInt(l.at)).join(", ")} up.` : "";
-    $("p7-regions-caption").innerHTML = `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set beside the confusion matrix: ` +
+    $("p7-regions-caption").innerHTML = `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set by the slider: ` +
       `green where ${ph} ≥ ${fmtT(t)} (a White win), amber where it is below. The other inputs are held at one clock, the most common blitz clock in the training partition: ` +
       `${clockText(typ)} (${clockWords(typ)}; ${fmtInt(typ.clockGames)} of its ${fmtInt(typ.blitzGames)} blitz games), with time_class blitz, as in Figures 6.1 and 6.2. ` +
       `M1–M3 are linear in their inputs, so each boundary is a straight line.${where} M4's regions are evaluated at the centers of a ${REGION_GRID.nx} × ${REGION_GRID.ny} grid. ` +
@@ -12074,32 +12263,34 @@ function boundaryPath(g, id, t, box) {
     regionFrame = requestAnimationFrame(() => { regionFrame = 0; renderRegions(last); renderBoundaries(last); });
   }
 
-  let pending = null;
+  const runner = makeRunner([benchPanel, hoPanel, regPanel, bdPanel]);
   const busyText = part => `Estimating the four models ${part.k === "n"
     ? `${fmtInt(part.K + 1)} times for leave-one-out cross-validation`
     : `on ${part.K} folds and the full training partition`}…`;
   function recompute({ now = false } = {}) {
-    if (pending) { setStatus(benchPanel, busyText(PARTITIONS.classification), "busy"); return pending; }
-    [hoPanel, regPanel, bdPanel].forEach(p => p.setAttribute("aria-busy", "true"));
-    pending = runBusy(benchPanel, busyText(PARTITIONS.classification), () => {
-      pending = null;
-      try {
-        const part = PARTITIONS.classification, b = benchmarkClassification(part, CLS_SETTINGS);
+    const current = PARTITIONS.classification;
+    return runner.request({
+      message: busyText(current), sliced: current.k === "n", progress: { label: "Part 7, leave-one-out:", unit: "games" },
+      steps: function* () {
+        const part = PARTITIONS.classification, b = yield* benchmarkClassification(part, { ...CLS_SETTINGS });
         const typ = typicalGame(part.train), fits = Object.fromEntries(b.rows.map(r => [r.id, r.fit]));
         const box = { x: niceDomain(...extentOf(P5.cols[RD]), 6), y: niceDomain(...extentOf(P5.cols[AVG]), 6) };
+        const drawing = [part.K, part.K];                 // the estimates are done; pause between the charts
+        yield drawing;
         last = { ...b, typ, box, maps: regionModels(fits, typ, box) };
-        renderTable(last); renderBars(last); renderHoldout(); renderRegions(last); renderBoundaries(last); report(last);
+        yield drawing;
+        renderTable(last); renderBars(last); renderHoldout();
+        yield drawing;
+        yield* renderRegionsInTurn(last);
+        renderBoundaries(last); report(last);
         if (now) log(last); else logSoon(last);
         clsBenchmarkListeners.forEach(fn => fn(last, { now }));
-      } finally {
-        [hoPanel, regPanel, bdPanel].forEach(p => p.removeAttribute("aria-busy"));
-      }
+      },
     });
-    return pending;
   }
 
-  // The threshold and the model in the matrix.
-  $("p7-threshold").addEventListener("input", e => {
+  // The threshold, from either slider, and the model in the matrix.
+  for (const id of THRESHOLD_SLIDERS) $(id).addEventListener("input", e => {
     hoState.threshold = Number(e.target.value);
     renderHoldout(); renderRegionsSoon();
     if (last) logMatricesSoon(last, hoState.threshold);
@@ -12111,7 +12302,10 @@ function boundaryPath(g, id, t, box) {
   // Which games the maps draw.
   $("p7-show-train").addEventListener("change", e => { regState.train = e.target.checked; renderRegions(last); });
   $("p7-show-holdout").addEventListener("change", e => { regState.holdout = e.target.checked; renderRegions(last); });
-  $("p7-reg-restore").addEventListener("click", () => { Object.assign(regState, REG_DEFAULTS_P7); renderRegions(last); });
+  $("p7-reg-restore").addEventListener("click", () => {
+    Object.assign(regState, REG_DEFAULTS_P7); hoState.threshold = HO_DEFAULTS.threshold;
+    renderHoldout(); renderRegions(last); renderBoundaries(last);
+  });
 
   // Which boundaries the partition scatter draws.
   for (const id of Object.keys(BD_DEFAULTS)) $(`p7-bd-${id}`).addEventListener("change", e => { bdState[id] = e.target.checked; renderBoundaries(last); });
@@ -12243,8 +12437,9 @@ const probPenalized = (model, sol, F) => Float64Array.from(F, r => CLS_PROB[mode
 // accuracies, the cross-validated accuracy (their mean, design decision 8), the in-sample
 // accuracy of the fit on all training rows, and the three AUCs and the holdout accuracy that the
 // panel reports at the slider's setting; ties lists the grid values that share the highest
-// cross-validated accuracy, and the tuned value is the last of them.
-function tuneClassification(part, threshold) {
+// cross-validated accuracy, and the tuned value is the last of them. A generator, as
+// benchmarkRegression is.
+function* tuneClassification(part, threshold) {
   const cvPart = part.k === "n" ? makePartition(part.n, { seed: part.seed, sharePct: part.sharePct, k: TUNE_LOO_K }) : part;
   const K = cvPart.K, folds = Array.from({ length: K }, (_, f) => foldSplit(cvPart, f));
   const train = part.train, holdout = part.holdout;
@@ -12253,16 +12448,22 @@ function tuneClassification(part, threshold) {
   // One curve over a grid. cvPred(f) gives fold f's left-out predictions at every grid value;
   // inPred() and hoPred() those of the fit on all training rows. The cross-validated AUC is that
   // of the pooled out-of-fold predictions (design decision 8).
-  const curveOver = (grid, cvPred, inPred, hoPred) => {
+  let done = 0;
+  const step = () => [++done, 7 * (K + 2)];               // six penalized curves and M4's, each on K folds and twice on all training rows
+  const curveOver = function* (grid, cvPred, inPred, hoPred) {
     const foldAcc = grid.map(() => new Float64Array(K)), oof = grid.map(() => new Float64Array(train.length));
-    folds.forEach(({ left }, f) => cvPred(f).forEach((pred, i) => {
-      foldAcc[i][f] = accuracyOf(pred, left, threshold);
-      left.forEach((r, j) => { oof[i][at[r]] = pred[j]; });
-    }));
+    for (const [f, { left }] of folds.entries()) {
+      cvPred(f).forEach((pred, i) => {
+        foldAcc[i][f] = accuracyOf(pred, left, threshold);
+        left.forEach((r, j) => { oof[i][at[r]] = pred[j]; });
+      });
+      yield step();
+    }
     const cv = foldAcc.map(a => mean(a)), best = Math.max(...cv);
     const ties = cv.map((_, i) => i).filter(i => cv[i] >= best - TIE_TOL), ins = inPred();
     const r = { grid, foldAcc, cv, cvAUC: oof.map(pred => aucOf(pred, train)),
       inSample: ins.map(pred => accuracyOf(pred, train, threshold)), inAUC: ins.map(pred => aucOf(pred, train)), ties, tuned: ties.at(-1) };
+    yield step();
     // The tuned value is fixed. Only now are the holdout rows predicted, at every grid value, to
     // report beside the slider; they change nothing above.
     const ho = hoPred();
@@ -12270,6 +12471,7 @@ function tuneClassification(part, threshold) {
     r.hoAUCBy = ho.map(pred => aucOf(pred, holdout));
     r.winCalls = ho.map((pred, i) => [...ins[i], ...pred].filter(v => v >= threshold).length);       // Figure 8.3's caption
     r.hoAcc = r.hoAccBy[r.tuned]; r.hoAUC = r.hoAUCBy[r.tuned];
+    yield step();
     return r;
   };
   const newton = { fits: 0, steps: 0, maxSteps: 0, halvings: 0, unconverged: 0 };
@@ -12291,7 +12493,7 @@ function tuneClassification(part, threshold) {
     out.penalized[model] = {};
     for (const penalty of ["ridge", "lasso"]) {
       const path = count(clsPenalizedPath(model, design, penalty));
-      out.penalized[model][penalty] = { penalty, path, ...curveOver(LAMBDA_GRID,
+      out.penalized[model][penalty] = { penalty, path, ...yield* curveOver(LAMBDA_GRID,
         f => count(clsPenalizedPath(model, foldDesigns[f], penalty)).map(sol => probPenalized(model, sol, foldF[f])),
         () => path.map(sol => probPenalized(model, sol, design.Z)),
         () => path.map(sol => probPenalized(model, sol, holdF))) };
@@ -12301,7 +12503,7 @@ function tuneClassification(part, threshold) {
   {
     const grid = (est, rows) => knnGridPredictions(est, rows, CLS_K_GRID, CLS_KNN_SOURCE);
     let inPred, hoPred;                                     // kept for the tooltips of Figure 8.3
-    out.knn = curveOver(CLS_K_GRID, f => grid(folds[f].estimation, folds[f].left), () => (inPred = grid(train, train)), () => (hoPred = grid(train, holdout)));
+    out.knn = yield* curveOver(CLS_K_GRID, f => grid(folds[f].estimation, folds[f].left), () => (inPred = grid(train, train)), () => (hoPred = grid(train, holdout)));
     Object.assign(out.knn, { inPred, hoPred });
   }
 
@@ -12461,7 +12663,7 @@ function tuneClassification(part, threshold) {
     const m = state.model, r = curve(), names = tuned.design.names, xs = r.grid.map(lambdaPos), i = state.lambdaIndex, lam = r.grid[i];
     const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned λ = ${fmtLambda(r.grid[r.tuned])}` }];
     if (i !== r.tuned) layers.push({ type: "vline", x: xs[i], cls: "cur-line", tip: `Set by the slider: λ = ${fmtLambda(lam)}` });
-    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm, startTag: String(j + 1) }));
+    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", color: coefColor(nm, j), points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm, startTag: String(j + 1) }));
     $("p8-coef-key").innerHTML = tagKeyHTML(names);
     layers.push({ type: "points", cls: "hit", r: 6, extent: false,
       items: names.flatMap((nm, j) => r.grid.map((v, g) => ({ x: xs[g], y: r.path[g].beta[j], tip: `${nm}\nλ = ${fmtLambda(v)}: ${f4(r.path[g].beta[j])}` }))) });
@@ -12476,13 +12678,13 @@ function tuneClassification(part, threshold) {
     const scale = m === "lpm"
       ? "The inputs are standardized, so each coefficient is the change in the predicted probability for one standard deviation of its input, and they share one scale."
       : `The inputs are standardized, so each coefficient is the change in the signal <var>s</var>${m === "logit" ? ", the log-odds of a White win," : " inside Φ"} for one standard deviation of its input, and they share one scale.`;
-    $("p8-coef-caption").innerHTML = `<span class="fig-num">Figure 8.2.</span> Each penalized coefficient of ${esc(NOUN[m])}, against λ on the axis of Figure 8.1, labeled at its Part 6 value on the left. ${how} ${scale} The intercept is not penalized and is not shown.`;
+    $("p8-coef-caption").innerHTML = `<span class="fig-num">Figure 8.2.</span> Each penalized coefficient of ${esc(NOUN[m])}, against λ on the axis of Figure 8.1, labeled at its Part 6 value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`;
 
     // The coefficients at λ = 0 and at the slider's λ.
     const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
     const head = `<thead><tr><th scope="col">Coefficient</th><th scope="col" class="num">Part 6, λ = 0</th><th scope="col" class="num">λ = ${fmtLambda(lam)}${i === r.tuned ? " (tuned)" : ""}</th></tr></thead>`;
     const body = [`<tr><th scope="row">Intercept, not penalized</th><td class="num">${f4(r.path[0].b0)}</td><td class="num">${f4(r.path[i].b0)}</td></tr>`,
-      ...names.map((nm, j) => `<tr><th scope="row">${esc(nm)}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
+      ...names.map((nm, j) => `<tr><th scope="row">${coefKey(nm, j, esc(nm))}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
     $("p8-coef-table").innerHTML = head + "<tbody>" + body.join("") + "</tbody>";
     const c = tuned.zeroCheck[`${m}.${state.penalty}`], sol = r.path[i];
     const plural = (k, word) => `${fmtInt(k)} ${word}${k === 1 ? "" : "s"}`;
@@ -12689,32 +12891,22 @@ function tuneClassification(part, threshold) {
   }
   const logSoon = debounce(log, 400);
 
-  // Tuning runs after each Part 7 benchmark. Requests that arrive while a run waits join it; the
-  // run reads the latest benchmark. A benchmark on the same partition reuses the tuning.
-  let pending = null, latest = null;
+  // Tuning runs after each Part 7 benchmark, in slices after leave-one-out. A newer benchmark
+  // replaces a run, and one on the same partition reuses the tuning.
+  const runner = makeRunner([tunePanel, sumPanel]);
   const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
   function request(b, opts = {}) {
-    latest = { b, opts };
-    if (pending) { setStatus(tunePanel, busyText(b.part), "busy"); return pending; }
-    sumPanel.setAttribute("aria-busy", "true");
-    pending = runBusy(tunePanel, busyText(b.part), () => {
-      pending = null;
-      try {
-        const { b: bb, opts: o } = latest;
-        bench = bb;
-        const key = `${bb.part.fingerprint}|${bb.part.K}|${bb.settings.threshold}`;
-        if (key !== cacheKey) {
-          tuned = tuneClassification(bb.part, bb.settings.threshold);
-          cacheKey = key;
-          toTuned();
-        }
+    return runner.request({
+      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 8, tuning:" },
+      steps: function* () {
+        const key = `${b.part.fingerprint}|${b.part.K}|${b.settings.threshold}`, fresh = key !== cacheKey;
+        const result = fresh ? yield* tuneClassification(b.part, b.settings.threshold) : tuned;
+        bench = b; tuned = result; cacheKey = key;          // together, so the panel never mixes two partitions
+        if (fresh) toTuned();
         renderAll(); report();
-        if (o.now) log(); else logSoon();
-      } finally {
-        sumPanel.removeAttribute("aria-busy");
-      }
+        if (opts.now) log(); else logSoon();
+      },
     });
-    return pending;
   }
 
   // Controls: the model and the penalty put the sliders at their tuned λ and k; a slider redraws.
@@ -12743,10 +12935,7 @@ function tuneClassification(part, threshold) {
   });
 
   // While Part 7 re-estimates, this Part's results are out of date: say so until they return.
-  onPartitionChange("classification", () => {
-    [tunePanel, sumPanel].forEach(p => p.setAttribute("aria-busy", "true"));
-    setStatus(tunePanel, "Waiting for the Part 7 benchmark…", "busy");
-  });
+  onPartitionChange("classification", () => runner.wait("Waiting for the Part 7 benchmark…"));
 
   showControls();
   onClsBenchmark((b, opts) => {

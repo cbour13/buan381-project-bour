@@ -664,3 +664,20 @@ Verify: Show me git status after the push and the link to the commit.
 ````text
 remove docs/audit-items.md from the current version and push it is not required by the professor
 ````
+
+## 2026-12-22
+
+````text
+Context: index.html is published, and the audit's display gaps are fixed. Read CLAUDE.md first. Some usability problems may remain. Check each item below against the current page first, and skip any that is already fixed.
+
+Ask:
+- Pin the control column in Parts 3, 7 and 8 the way Part 4's is pinned, so each slider stays in view beside the display it moves. The learning-rate slider must be visible beside Figure 3.5.
+- Add a second threshold slider in the Predicted regions panel, kept in step with the one beside the confusion matrix.
+- Figures 3.6 and 3.7: the points fill only the bottom of the chart. Add a "Zoom to the predictions" toggle [on by default] and an option to show residuals against predicted values.
+- Figures 4.2 and 8.2: give each coefficient its own color at laptop width.
+- Replace the leave-one-out freeze with a progress indicator that keeps the page responsive.
+
+Constraints: Targeted edits only; don't rewrite the file. No libraries. Keep every required display, every figure number and the color roles in CLAUDE.md. No computed number may change. Commit when the checks pass, but don't push until I say so: the live page updates on every push.
+
+Verify: results.json must be identical before and after, at the default settings and at two other seeds. Rerun both replication scripts. Take screenshots of each changed panel at 1280 px and 390 px and look at them. Reload offline and confirm no console errors. Tell me which items you skipped as already fixed.
+````
