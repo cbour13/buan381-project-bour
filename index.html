@@ -191,19 +191,6 @@ p, ul, ol, dl { margin: 0 0 1em; }
 .callout > :last-child { margin-bottom: 0; }
 .prose-table { margin: 0 0 1em; }
 
-/* Text drafted for the author to rewrite: labeled until their wording replaces it. */
-.is-draft { margin: 0 0 1em; padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
-.is-draft > :last-child { margin-bottom: 0; }
-.draft-label {
-  display: inline-block;
-  margin: 0 0 0.5rem;
-  padding: 0.1rem 0.5rem;
-  border: 1px dashed var(--ink);
-  border-radius: 4px;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-}
 .findings { margin-block: 2rem; }          /* the author's findings, under the panel they describe */
 .findings > h3 { margin-top: 0; }
 
@@ -1179,10 +1166,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <h2 id="part-1-title"><span class="part-kicker">Part 1 · Regression</span>The data and its descriptive features</h2>
     <div class="prose intro">
       <p>This part shows the 2,000 analysed games from 1 June 2025 behind the regression. The output is White's average centipawn loss, where lower means more accurate.</p>
-      <div class="is-draft">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p>An engine evaluation is a chess program's estimate of how far ahead White is, measured in centipawns: 100 is worth about one pawn, the least valuable piece, and a negative number means Black is ahead.</p>
-      </div>
+      <p>An engine evaluation is a chess program's estimate of how far ahead White is, measured in centipawns. More specifically, it judges how good the position is for each side and gives the difference as a single number. On this scale, 100 is worth about one pawn, the least valuable piece, and a negative number means Black is ahead.</p>
       <p>Choose a variable in the distribution explorer to see its spread, then change the input on the scatter's horizontal axis and keep the band averages on.</p>
       <p>Look for three things:</p>
       <ul>
@@ -1364,10 +1348,9 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <h2 id="part-3-title"><span class="part-kicker">Part 3 · Regression</span>Partitioning, cross-validation and the benchmark table</h2>
     <div class="prose intro">
       <p>This part compares the seven models on one partition of the data.</p>
-      <div class="is-draft">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p>The error metric is root mean squared error (RMSE). It is in centipawns, the same unit as the output. It also matches how the models with coefficients are estimated: they minimize <var>C</var>(<var>β</var>), the mean squared error on the training rows, and RMSE is its square root. The standard deviation of centipawn loss gives it a yardstick: predicting the average for every game would have an RMSE of about 33.52, so a model helps only as far as it falls below that. RMSE has a limit: squaring penalizes large misses most, and those are mostly very inaccurate games, while a fair-play review looks for unusually accurate ones.</p>
-      </div>
+      <p>I measure error with root mean squared error (RMSE), which shows roughly how far off a model's predictions typically are. RMSE is in centipawns, the same unit as the output, so it is easy to interpret. It also fits how the models with coefficients are trained: they choose <var>β</var> to minimize <var>C</var>(<var>β</var>), the mean squared error on the training rows, and RMSE is the square root of mean squared error.</p>
+      <p>To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52, the standard deviation of centipawn loss. A model is only useful if its RMSE is below 33.52, and the lower the better.</p>
+      <p>RMSE has one drawback. Because errors are squared, large misses count the most, and those mostly come from very inaccurate games. A fair-play review looks for the opposite: unusually accurate games. A model could therefore improve its RMSE without getting better at the games that matter most here.</p>
       <p>Each partition has one job:</p>
       <div class="table-wrap prose-table">
         <table>
@@ -1896,10 +1879,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <li>The logit coefficient on the rating difference is 1.64 times the probit one, and the other ratios are similar, yet the two curves almost coincide. The coefficients differ in scale, not in what they predict.</li>
         <li>Both curves are flatter than the Elo formula: the same rating advantage is associated with a smaller increase in White's chance of winning than in Elo's expected score.</li>
       </ul>
-      <div class="is-draft">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p>The Elo expected score is the average score that the standard chess rating formula predicts from the rating difference alone, counting a win as 1, a draw as 0.5 and a loss as 0, so two equally rated players each expect 0.5.</p>
-      </div>
+      <p>The Elo expected score is the average number of points a player should earn per game against a given opponent, where a win counts as 1, a draw as 0.5 and a loss as 0. The standard chess rating formula calculates it from the difference between the two players' ratings. Two equally rated players each expect 0.5, and the bigger a player's rating advantage, the closer their expected score gets to 1.</p>
     </div>
 
     <div class="panel" id="p6-models">
@@ -2017,10 +1997,11 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <li><strong>Accuracy</strong> is the share of games classified correctly at one threshold, 0.5. It selects the model, because the classes are nearly equal in size and both kinds of mistake cost about the same.</li>
         <li><strong>AUC</strong> is the chance that a White win gets a higher predicted probability than a game White did not win. It judges the ranking of the games over all thresholds, and 0.5 is no better than chance.</li>
       </ul>
-      <div class="is-draft">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p>An ROC curve shows, as the threshold moves from 1 to 0, the share of White wins a model predicts correctly (sensitivity) against the share of other games it wrongly predicts as White wins (1 − specificity), and AUC is the area under the curve.</p>
-      </div>
+      <p>The model gives each game a probability that White wins, and a threshold decides how high that probability must be to predict a White win. An ROC curve shows what happens as the threshold moves from 1 to 0. It plots two shares against each other:</p>
+      <ul>
+        <li>Sensitivity (vertical axis): of the games White won, the share the model correctly predicts as White wins.</li>
+        <li>1 − specificity (horizontal axis): of the games White did not win, the share the model wrongly predicts as White wins.</li>
+      </ul>
       <p>Set the seed, the training share and K in the first panel, and move the threshold beside the confusion matrix. Look at how the threshold trades sensitivity against specificity, whether AUC ranks the models as accuracy does, and how the straight boundaries of the first three models compare with the irregular one of k-nearest neighbors.</p>
     </div>
     <div data-partition-panel="classification"></div>

@@ -601,3 +601,38 @@ Yes: update CLAUDE.md to list the four drafts, then commit it with index.html, p
 
 One addition first. My Part 9 text quotes 0.48 for a balanced game, and the page doesn't compute it. In Part 5's class balance note, show the share of draws and the White-win probability that gives both players equal chances, and cover both values in the replication scripts.
 ````
+
+## 2026-12-22
+
+````text
+Context: I've written the four explanations that were drafts. The wording below is mine. Use it exactly.
+
+Ask: In page-text.md, replace each draft with my text below and delete the "[DRAFT placeholder]" line above it. Then place the file on the page again.
+
+1. Part 1, engine evaluation:
+
+An engine evaluation is a chess program's estimate of how far ahead White is, measured in centipawns. More specifically, it judges how good the position is for each side and gives the difference as a single number. On this scale, 100 is worth about one pawn, the least valuable piece, and a negative number means Black is ahead.
+
+2. Part 3, RMSE:
+
+I measure error with root mean squared error (RMSE), which shows roughly how far off a model's predictions typically are. RMSE is in centipawns, the same unit as the output, so it is easy to interpret. It also fits how the models with coefficients are trained: they choose β to minimize C(β), the mean squared error on the training rows, and RMSE is the square root of mean squared error.
+
+To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52, the standard deviation of centipawn loss. A model is only useful if its RMSE is below 33.52, and the lower the better.
+
+RMSE has one drawback. Because errors are squared, large misses count the most, and those mostly come from very inaccurate games. A fair-play review looks for the opposite: unusually accurate games. A model could therefore improve its RMSE without getting better at the games that matter most here.
+
+3. Part 6, Elo expected score:
+
+The Elo expected score is the average number of points a player should earn per game against a given opponent, where a win counts as 1, a draw as 0.5 and a loss as 0. The standard chess rating formula calculates it from the difference between the two players' ratings. Two equally rated players each expect 0.5, and the bigger a player's rating advantage, the closer their expected score gets to 1.
+
+4. Part 7, ROC curve:
+
+The model gives each game a probability that White wins, and a threshold decides how high that probability must be to predict a White win. An ROC curve shows what happens as the threshold moves from 1 to 0. It plots two shares against each other:
+
+- Sensitivity (vertical axis): of the games White won, the share the model correctly predicts as White wins.
+- 1 − specificity (horizontal axis): of the games White did not win, the share the model wrongly predicts as White wins.
+
+Constraints: Change no other sentence. Don't reword my text.
+
+Verify: Confirm the page matches page-text.md word for word and that no draft label is left where a reader can see it. Check every number in the new text against the page. Tell me if any statement in it is wrong. Then update CLAUDE.md and commit.
+````
