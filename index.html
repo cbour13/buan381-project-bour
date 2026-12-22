@@ -178,22 +178,6 @@ p, ul, ol, dl { margin: 0 0 1em; }
   line-height: 1.55;
 }
 
-/* A Part's introduction, and any other text the author will rewrite, stays labeled DRAFT
-   until the author supplies the final text:
-   <div class="prose intro is-draft"><p class="draft-label">DRAFT placeholder</p>…</div>
-   The dashed rule shows how far the draft text runs. */
-.is-draft { padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
-.draft-label {
-  display: inline-block;
-  margin: 0 0 0.75rem;
-  padding: 0.1rem 0.5rem;
-  border: 1px dashed var(--ink);
-  border-radius: 4px;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  letter-spacing: 0.03em;
-}
-
 /* A box for the sentences a reader should not miss, and a small table inside running text. */
 .callout {
   max-width: var(--measure);
@@ -1300,13 +1284,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       <h3>How k-nearest neighbors predicts</h3>
       <p>It estimates no coefficients. For each game it finds the <var>k</var> most similar training games and averages their centipawn loss. Similar means the smallest distance across all the inputs, which are standardized first so that no input counts more because of its units.</p>
       <div class="callout"><p>A small <var>k</var> follows individual games closely (low bias, high variance); a large <var>k</var> averages more of them (higher bias, lower variance).</p></div>
-      <div class="is-draft" id="p2-spline-text">
-        <p class="draft-label">DRAFT placeholder</p>
-        <h3>The spline</h3>
-        <p><strong>What a spline is.</strong> A spline is a curve built from polynomial pieces, each covering its own stretch of the input. The points where the pieces meet are the knots. The pieces here are cubics, joined so that the height, the slope and the curvature all match at every knot, which makes the curve look smooth. A <em>natural</em> spline adds one more rule: beyond the two boundary knots, placed at the lowest and highest training ratings, it continues as a straight line.</p>
-        <p>The number of knots controls the flexibility. Each extra knot adds one parameter and one more place where the curve can change its bend. With no interior knots the spline is a straight line; with too many it starts to follow noise. Position matters too: the interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.</p>
-        <p>A polynomial uses one equation for the whole range, so a few games at one end can bend it everywhere. A spline adapts mainly to the games near each piece.</p>
-      </div>
+      <h3>The spline</h3>
+      <p>A spline is a curve built from polynomial pieces that meet at points called knots. Here the pieces are cubics whose height, slope and curvature match at every knot, so the curve looks smooth. A natural spline also continues as a straight line beyond the two boundary knots, placed at the lowest and highest training ratings.</p>
+      <p>The number of knots sets the flexibility: each one adds a parameter and another place where the bend can change. With no interior knots the spline is a straight line; with too many it follows noise. The interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.</p>
+      <p>A polynomial fits one equation to the whole range, so a few games at one end can bend it everywhere. A spline responds mainly to nearby games.</p>
     </div>
 
     <div class="panel" id="p2-models">
@@ -2217,7 +2198,7 @@ if (length(csv_file)) {
   for (task in names(export)) {
     e &lt;- export[[task]]
     found &lt;- list(seed = e$seed[1], share = round(100 * e$train_share[1]), k = if (e$k[1] == nrow(e)) "n" else e$k[1])
-    if (!is.null(page) &amp;&amp; !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Download both again.")
+    if (!is.null(page) &amp;&amp; !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Give the partition.csv exported at the same settings.")
     settings[[task]] &lt;- found
   }
 }
@@ -2703,7 +2684,7 @@ if ".csv" in files or export_path.exists():
         first = rows.iloc[0]
         found = {"seed": int(first["seed"]), "share": round(100 * first["train_share"]), "k": "n" if first["k"] == len(rows) else int(first["k"])}
         if PAGE and found != SETTINGS[task]:
-            sys.exit(f"{export_path} was exported at other {task} settings than {files['.json']}: {found} against {SETTINGS[task]}. Download both again.")
+            sys.exit(f"{export_path} was exported at other {task} settings than {files['.json']}: {found} against {SETTINGS[task]}. Give the partition.csv exported at the same settings.")
         SETTINGS[task] = found
 MINE = {}                             # this script's results, under the page's own keys
 
@@ -3241,10 +3222,11 @@ def sk_linear(Z, y, lam, penalty):
 def sk_logit(Z, y, lam, penalty):
     """LogisticRegression minimizes sum(cross-entropy) + (alpha/2) sum b^2, or + alpha sum |b|.
     This page's cost is (1/n) sum(cross-entropy) + lambda sum b^2 or sum |b|, so alpha is
-    2 n lambda for ridge and n lambda for lasso. Before version 1.10 the setting is C = 1 / alpha."""
+    2 n lambda for ridge and n lambda for lasso. Before version 1.10 the setting is C = 1 / alpha.
+    The lasso solver visits the rows in random order, so it gets the page's seed."""
     alpha = (2 if penalty == "ridge" else 1) * len(y) * lam
     strength = {"alpha": alpha} if "alpha" in LogisticRegression().get_params() else {"C": 1 / alpha if alpha else np.inf}
-    kind = {"l1_ratio": 1, "solver": "saga"} if penalty == "lasso" and lam &gt; 0 else {"l1_ratio": 0}
+    kind = {"l1_ratio": 1, "solver": "saga", "random_state": SETTINGS["classification"]["seed"]} if penalty == "lasso" and lam &gt; 0 else {"l1_ratio": 0}
     return LogisticRegression(**strength, **kind, tol=1e-10, max_iter=10 ** 6).fit(Z, y)
 
 

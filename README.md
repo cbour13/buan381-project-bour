@@ -21,6 +21,76 @@ Downloads go in `data/raw/`. They are too large for GitHub, so `.gitignore` excl
 
 The project first tried to predict puzzle ratings. That task was dropped because the knots of its key input's spline tie, which the data can't support. Its script and files are kept in `archive/puzzles/`.
 
+## Replicating the results
+
+Run these commands from the project folder. Both scripts refit every model outside the browser. They read the data in `data/clean/` and two files exported from the page at its default settings:
+
+- `data/check/partition.csv`: the training rows and folds of both tasks.
+- `data/check/results.json`: every value the page reports.
+
+### Python against the page
+
+```
+python3 scripts/replication.py data/check/results.json
+```
+
+### R against the page
+
+```
+Rscript scripts/replication.R data/check/results.json
+```
+
+### R against Python
+
+```
+Rscript scripts/replication.R --save r.json
+python3 scripts/replication.py r.json
+```
+
+The first command writes R's results to `r.json` and ends with `Saved to r.json`; the second compares Python's results with them. `r.json` can be deleted afterwards.
+
+### What a passing run prints
+
+Each script prints its results for Parts 1 to 8. Before the models of each task, it confirms the exported partition:
+
+```
+Partition, regression: 1400 training rows in 5 folds loaded from partition.csv; they match the partition rebuilt from seed 381
+Partition, classification: 1400 training rows in 5 folds loaded from partition.csv; they match the partition rebuilt from seed 381
+```
+
+Parts 4 and 8 each end with a line that starts `lambda = 0 check` and ends `(passes)`.
+
+The Python script then compares the penalized linear and logit fits with scikit-learn. All six lines end in `agrees`.
+
+Last comes the comparison: 14 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. For example, from the Python script:
+
+```
+  part4.tuning              1822 values  8.3e-12  agrees
+```
+
+The final line says that everything passed. Against the page:
+
+```
+Every value agrees with the page to three significant digits.
+```
+
+R against Python:
+
+```
+Every value agrees with scripts/replication.R to three significant digits.
+```
+
+The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.
+
+### Other settings
+
+To check the page at other settings, change them on the page, download both files with the buttons at the end of the page, and give both to the script:
+
+```
+python3 scripts/replication.py partition.csv results.json
+Rscript scripts/replication.R partition.csv results.json
+```
+
 ## Folders
 
 | Path | Contents |
@@ -29,7 +99,7 @@ The project first tried to predict puzzle ratings. That task was dropped because
 | `data/raw/` | Lichess downloads (not committed) |
 | `data/clean/` | Cleaned samples the page embeds |
 | `scripts/embed_data.py` | Copies `data/clean/*.csv` into `index.html` |
-| `data/check/` | Outputs used to verify the page's numbers |
+| `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
 | `docs/` | Course instructions and reference material |
@@ -39,8 +109,8 @@ The project first tried to predict puzzle ratings. That task was dropped because
 
 ## Setup
 
-Python 3: `pip install pandas numpy pyarrow zstandard chess scikit-learn statsmodels matplotlib`
+Python 3: `pip install pandas numpy scipy pyarrow zstandard chess scikit-learn statsmodels matplotlib`
 
-R: `install.packages(c("readr", "dplyr", "jsonlite"))`
+R: `install.packages("jsonlite")`
 
 The default random seed is 381. Every random step uses it, and the page lets the reader change it.

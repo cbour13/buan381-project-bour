@@ -58,7 +58,7 @@ if ".csv" in files or export_path.exists():
         first = rows.iloc[0]
         found = {"seed": int(first["seed"]), "share": round(100 * first["train_share"]), "k": "n" if first["k"] == len(rows) else int(first["k"])}
         if PAGE and found != SETTINGS[task]:
-            sys.exit(f"{export_path} was exported at other {task} settings than {files['.json']}: {found} against {SETTINGS[task]}. Download both again.")
+            sys.exit(f"{export_path} was exported at other {task} settings than {files['.json']}: {found} against {SETTINGS[task]}. Give the partition.csv exported at the same settings.")
         SETTINGS[task] = found
 MINE = {}                             # this script's results, under the page's own keys
 
@@ -596,10 +596,11 @@ def sk_linear(Z, y, lam, penalty):
 def sk_logit(Z, y, lam, penalty):
     """LogisticRegression minimizes sum(cross-entropy) + (alpha/2) sum b^2, or + alpha sum |b|.
     This page's cost is (1/n) sum(cross-entropy) + lambda sum b^2 or sum |b|, so alpha is
-    2 n lambda for ridge and n lambda for lasso. Before version 1.10 the setting is C = 1 / alpha."""
+    2 n lambda for ridge and n lambda for lasso. Before version 1.10 the setting is C = 1 / alpha.
+    The lasso solver visits the rows in random order, so it gets the page's seed."""
     alpha = (2 if penalty == "ridge" else 1) * len(y) * lam
     strength = {"alpha": alpha} if "alpha" in LogisticRegression().get_params() else {"C": 1 / alpha if alpha else np.inf}
-    kind = {"l1_ratio": 1, "solver": "saga"} if penalty == "lasso" and lam > 0 else {"l1_ratio": 0}
+    kind = {"l1_ratio": 1, "solver": "saga", "random_state": SETTINGS["classification"]["seed"]} if penalty == "lasso" and lam > 0 else {"l1_ratio": 0}
     return LogisticRegression(**strength, **kind, tol=1e-10, max_iter=10 ** 6).fit(Z, y)
 
 

@@ -63,13 +63,11 @@ It estimates no coefficients. For each game it finds the k most similar training
 
 ### The spline
 
-[DRAFT: put this in your own words]
+A spline is a curve built from polynomial pieces that meet at points called knots. Here the pieces are cubics whose height, slope and curvature match at every knot, so the curve looks smooth. A natural spline also continues as a straight line beyond the two boundary knots, placed at the lowest and highest training ratings.
 
-**What a spline is.** A spline is a curve built from polynomial pieces, each covering its own stretch of the input. The points where the pieces meet are the knots. The pieces here are cubics, joined so that the height, the slope and the curvature all match at every knot, which makes the curve look smooth. A *natural* spline adds one more rule: beyond the two boundary knots, placed at the lowest and highest training ratings, it continues as a straight line.
+The number of knots sets the flexibility: each one adds a parameter and another place where the bend can change. With no interior knots the spline is a straight line; with too many it follows noise. The interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.
 
-The number of knots controls the flexibility. Each extra knot adds one parameter and one more place where the curve can change its bend. With no interior knots the spline is a straight line; with too many it starts to follow noise. Position matters too: the interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.
-
-A polynomial uses one equation for the whole range, so a few games at one end can bend it everywhere. A spline adapts mainly to the games near each piece.
+A polynomial fits one equation to the whole range, so a few games at one end can bend it everywhere. A spline responds mainly to nearby games.
 
 ### Why each model is a candidate
 

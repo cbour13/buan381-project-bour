@@ -55,7 +55,7 @@ if (length(csv_file)) {
   for (task in names(export)) {
     e <- export[[task]]
     found <- list(seed = e$seed[1], share = round(100 * e$train_share[1]), k = if (e$k[1] == nrow(e)) "n" else e$k[1])
-    if (!is.null(page) && !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Download both again.")
+    if (!is.null(page) && !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Give the partition.csv exported at the same settings.")
     settings[[task]] <- found
   }
 }

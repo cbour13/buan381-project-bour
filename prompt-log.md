@@ -442,3 +442,18 @@ Update CLAUDE.md and commit now: index.html, prompt-log.md, page-text.md and the
 
 Two things on the scripts first. (1) The instructions say to export the partition's row indices from the page and load them in the scripts. Make both scripts read the exported training-rows CSV when it is present, and confirm it matches the partition they rebuild from the seed. (2) Show me the table that compares R with Python directly, not only each with the page, and confirm the Python script still checks the penalized linear and logit fits against scikit-learn.
 ````
+
+## 2026-12-21
+
+````text
+Replace the spline section in page-text.md with the text below and delete the "[DRAFT: put this in your own words]" line. Place it on the page under "The spline" in Part 2 and remove the "DRAFT placeholder" label. Don't change my wording. Then confirm that no draft label is left anywhere a reader can see.The spline
+A spline is a curve built from polynomial pieces that meet at points called knots. Here the pieces are cubics whose height, slope and curvature match at every knot, so the curve looks smooth. A natural spline also continues as a straight line beyond the two boundary knots, placed at the lowest and highest training ratings.
+The number of knots sets the flexibility: each one adds a parameter and another place where the bend can change. With no interior knots the spline is a straight line; with too many it follows noise. The interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.
+A polynomial fits one equation to the whole range, so a few games at one end can bend it everywhere. A spline responds mainly to nearby games. here is my submisison for the spline.
+````
+
+## 2026-12-21
+
+````text
+Yes, add it. Export the training rows CSV and results.json from the page at the default settings, save them in data/check/ as partition.csv and results.json, and commit them. In README.md, add the exact commands to run each script and to compare R with Python, and say what a passing run prints.
+````
