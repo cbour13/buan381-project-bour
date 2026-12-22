@@ -190,6 +190,20 @@ p, ul, ol, dl { margin: 0 0 1em; }
 }
 .callout > :last-child { margin-bottom: 0; }
 .prose-table { margin: 0 0 1em; }
+
+/* Text drafted for the author to rewrite: labeled until their wording replaces it. */
+.is-draft { margin: 0 0 1em; padding-left: 0.875rem; border-left: 3px dashed var(--rule); }
+.is-draft > :last-child { margin-bottom: 0; }
+.draft-label {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px dashed var(--ink);
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.03em;
+}
 .findings { margin-block: 2rem; }          /* the author's findings, under the panel they describe */
 .findings > h3 { margin-top: 0; }
 
@@ -1165,6 +1179,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <h2 id="part-1-title"><span class="part-kicker">Part 1 · Regression</span>The data and its descriptive features</h2>
     <div class="prose intro">
       <p>This part shows the 2,000 analysed games from 1 June 2025 behind the regression. The output is White's average centipawn loss, where lower means more accurate.</p>
+      <div class="is-draft">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p>An engine evaluation is a chess program's estimate of how far ahead White is, measured in centipawns: 100 is worth about one pawn, the least valuable piece, and a negative number means Black is ahead.</p>
+      </div>
       <p>Choose a variable in the distribution explorer to see its spread, then change the input on the scatter's horizontal axis and keep the band averages on.</p>
       <p>Look for three things:</p>
       <ul>
@@ -1345,7 +1363,11 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   <div class="wrap">
     <h2 id="part-3-title"><span class="part-kicker">Part 3 · Regression</span>Partitioning, cross-validation and the benchmark table</h2>
     <div class="prose intro">
-      <p>This part compares the seven models on one partition of the data. The error metric is root mean squared error (RMSE): it is in centipawns, the same unit as the output, and squaring penalizes large misses most, which suits a review that looks for unusual games.</p>
+      <p>This part compares the seven models on one partition of the data.</p>
+      <div class="is-draft">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p>The error metric is root mean squared error (RMSE). It is in centipawns, the same unit as the output. It also matches how the models with coefficients are estimated: they minimize <var>C</var>(<var>β</var>), the mean squared error on the training rows, and RMSE is its square root. The standard deviation of centipawn loss gives it a yardstick: predicting the average for every game would have an RMSE of about 33.52, so a model helps only as far as it falls below that. RMSE has a limit: squaring penalizes large misses most, and those are mostly very inaccurate games, while a fair-play review looks for unusually accurate ones.</p>
+      </div>
       <p>Each partition has one job:</p>
       <div class="table-wrap prose-table">
         <table>
@@ -1524,7 +1546,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   <div class="wrap">
     <h2 id="part-4-title"><span class="part-kicker">Part 4 · Regression</span>Tuning and regularizing each model</h2>
     <div class="prose intro">
-      <p>This part tunes each model on the folds of Part 3. The optimal polynomial and the multivariate linear model get a penalty, which adds <var>λ</var> times the size of the coefficients to <var>C</var>(<var>β</var>). Ridge measures size with squares and shrinks every coefficient smoothly; lasso uses absolute values and can set coefficients to exactly zero. The spline's number of interior knots and the number of neighbors <var>k</var> are tuned the same way.</p>
+      <p>This part tunes each model on the folds of Part 3. The optimal polynomial and the multivariate linear model get a penalty, which adds <var>λ</var> times the size of the coefficients to <var>C</var>(<var>β</var>). Ridge measures size with squares and shrinks the coefficients' overall size smoothly; lasso uses absolute values and can set coefficients to exactly zero. The spline's number of interior knots and the number of neighbors <var>k</var> are tuned the same way.</p>
       <p>Choose a model and a penalty, then drag <var>λ</var>. Look for the setting with the lowest cross-validated error, for the coefficients shrinking as <var>λ</var> grows, and, on the polynomial's map, for the point where the constraint region touches a level curve of <var>C</var>(<var>β</var>).</p>
     </div>
 
@@ -1635,7 +1657,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <li><strong>The spline</strong> goes from 3 interior knots to 1, with no gain on the holdout. This agrees with Part 3: one bend is enough.</li>
         <li><strong>k-nearest neighbors gains the most.</strong> Going from 15 to 95 neighbors averages away noise, so variance falls and the cross-validated error drops from 32.67 to 32.01.</li>
       </ul>
-      <div class="callout"><p><strong>The ranking changed.</strong> By cross-validated error, k-nearest neighbors moves from last to first, and the other three keep their order. I would not switch to it. Its lead over the tuned linear model is only about 0.02 centipawns, its error is the lowest of 101 settings tried on the same folds and so leans optimistic, and it still has the highest holdout error of the four (30.61).</p></div>
+      <div class="callout"><p><strong>The ranking changed.</strong> By cross-validated error, k-nearest neighbors moves from last to first, and the other three keep their order. I would not switch to it. Its lead over the tuned linear model is only about 0.02 centipawns, and its error is the lowest of 101 settings tried on the same folds and so leans optimistic.</p></div>
     </div>
   </div>
 </section>
@@ -1695,7 +1717,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         </table>
       </div>
       <p class="key-statement" id="p5-majority"></p>
-      <p class="note">Any other result is a Black win or a draw: 946 and 83 of the games, counted in the raw sample. The clean data keeps only white_win, so the page does not separate them.</p>
+      <p class="note" id="p5-draws"></p>
     </div>
 
     <div class="panel" id="p5-dist">
@@ -1866,14 +1888,18 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
   <div class="wrap">
     <h2 id="part-6-title"><span class="part-kicker">Part 6 · Classification</span>The four models</h2>
     <div class="prose intro">
-      <p>This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal <var>η</var> and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.</p>
+      <p>This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal <var>s</var> and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.</p>
       <p>Switch the estimates table between standardized inputs and original units, and change the seed or training share in Part 7 to re-estimate everything here.</p>
       <p>At the default settings, look for three things:</p>
       <ul>
         <li>The linear probability model gives 6 training games a value below 0 or above 1, which cannot be a probability.</li>
         <li>The logit coefficient on the rating difference is 1.64 times the probit one, and the other ratios are similar, yet the two curves almost coincide. The coefficients differ in scale, not in what they predict.</li>
-        <li>Both curves are flatter than the Elo formula: the same rating advantage raises White's chance of winning by less than Elo's expected score.</li>
+        <li>Both curves are flatter than the Elo formula: the same rating advantage is associated with a smaller increase in White's chance of winning than in Elo's expected score.</li>
       </ul>
+      <div class="is-draft">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p>The Elo expected score is the average score that the standard chess rating formula predicts from the rating difference alone, counting a win as 1, a draw as 0.5 and a loss as 0, so two equally rated players each expect 0.5.</p>
+      </div>
     </div>
 
     <div class="panel" id="p6-models">
@@ -1991,6 +2017,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <li><strong>Accuracy</strong> is the share of games classified correctly at one threshold, 0.5. It selects the model, because the classes are nearly equal in size and both kinds of mistake cost about the same.</li>
         <li><strong>AUC</strong> is the chance that a White win gets a higher predicted probability than a game White did not win. It judges the ranking of the games over all thresholds, and 0.5 is no better than chance.</li>
       </ul>
+      <div class="is-draft">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p>An ROC curve shows, as the threshold moves from 1 to 0, the share of White wins a model predicts correctly (sensitivity) against the share of other games it wrongly predicts as White wins (1 − specificity), and AUC is the area under the curve.</p>
+      </div>
       <p>Set the seed, the training share and K in the first panel, and move the threshold beside the confusion matrix. Look at how the threshold trades sensitivity against specificity, whether AUC ranks the models as accuracy does, and how the straight boundaries of the first three models compare with the irregular one of k-nearest neighbors.</p>
     </div>
     <div data-partition-panel="classification"></div>
@@ -2026,8 +2056,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <div class="prose findings">
       <h3>What the benchmark shows</h3>
       <div class="callout"><p><strong>The logit is selected</strong> at the default settings, with the highest cross-validated accuracy (55.57%). Cross-validated AUC agrees and gives the same order: logit, probit, linear probability model, k-nearest neighbors. The first three are nearly tied, within 1% of each other and with the same number of parameters.</p></div>
-      <p>k-nearest neighbors repeats its pattern from Part 3: the highest in-sample accuracy (59.50%) and the lowest cross-validated accuracy (52.00%), a sign of high variance.</p>
-      <p>The signal is weak. The logit is right on 56.83% of the holdout games, so its expected out-of-sample error is about 43% of games misclassified, only a few points better than the 51.45% baseline. The choice of model also depends on the seed: over seeds 381 to 400, each of the four was selected at least once. The safer conclusion is that the three linear-signal models are equally good, not that the logit is best.</p>
+      <p>k-nearest neighbors repeats its pattern from Part 3: the highest expected in-sample accuracy (59.50%) and the lowest cross-validated accuracy (52.00%), a sign of high variance.</p>
+      <p>The signal is weak. The logit is right on 56.83% of the holdout games, only a few points better than the 51.45% baseline. Its expected out-of-sample error is about 43% of games misclassified. The choice of model also depends on the seed: over seeds 381 to 400, each of the four was selected at least once. The safer conclusion is that the three linear-signal models are equally good, not that the logit is best.</p>
     </div>
 
     <div class="panel" id="p7-holdout">
@@ -2245,16 +2275,16 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <div class="prose intro">
       <h3>What the two tasks had in common</h3>
       <p>Both followed the same procedure: estimate on training rows, select by cross-validation, and check once on a holdout. Both gave the same lesson.</p>
-      <p>Simple models did as well as flexible ones, because the relationships are close to linear and the noise is large, so extra flexibility added more variance than it removed bias. k-nearest neighbors showed this most clearly, with the best in-sample results and the worst cross-validated results before tuning. Tuning added little that lasted on the holdout.</p>
+      <p>Simple models did as well as flexible ones, because the relationships are close to linear and the noise is large, so extra flexibility added more variance than it removed bias. k-nearest neighbors showed this most clearly, with the best expected in-sample results and the worst cross-validated results before tuning. Tuning added little that lasted on the holdout.</p>
       <h3>What differed</h3>
       <ul>
         <li><strong>The error measure.</strong> The regression measures how far each prediction misses, in centipawns. The classification counts how often the predicted class is wrong.</li>
-        <li><strong>Thresholds.</strong> Accuracy depends on one threshold, while AUC covers all of them. The regression has no threshold to choose.</li>
+        <li><strong>Thresholds.</strong> Accuracy depends on one threshold, while AUC covers all of them. The regression's error measure has no threshold, though flagging games would need a cutoff.</li>
         <li><strong>Timing.</strong> The regression predicts after the game, so it can use the game's length. The classification predicts before the first move, so it has less to work with.</li>
       </ul>
       <h3>Recommendations</h3>
-      <div class="callout"><p><strong>Fair-play review: use the straight line in White's rating.</strong> It is within 1% of the lowest cross-validated error in Part 3 with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.</p></div>
-      <div class="callout"><p><strong>Pairing: use the logit without a penalty.</strong> It was selected in Part 7, its predictions always lie between 0 and 1, and no tuned version was dependably better. Use the probability rather than the yes-or-no prediction: a value near 0.5 marks a balanced game, which is what pairing needs.</p></div>
+      <div class="callout"><p><strong>Fair-play review: use the straight line in White's rating.</strong> It is within 1% of the lowest cross-validated error in Part 3, before tuning, with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.</p></div>
+      <div class="callout"><p><strong>Pairing: use the logit without a penalty.</strong> It was selected in Part 7, its predictions always lie between 0 and 1, and although the lasso logit scores higher in cross-validation, tuned cross-validated accuracy leans optimistic. Use the probability rather than the yes-or-no prediction: a value near 0.48 (below 0.5 because a draw counts as no win) marks a balanced game, which is what pairing needs.</p></div>
       <h3>Limits</h3>
       <ul>
         <li>The regression describes analysed games only, about 9% of rated games. They may differ from games nobody chose to analyse.</li>
@@ -2293,7 +2323,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 # The seed, training share and K come from these files, and are the page's defaults without them.
 # --save writes this script's results in the format of results.json, so that
 # "python3 scripts/replication.py r.json" compares Python with R.
-# The data are data/clean/acpl.csv and data/clean/games.csv.
+# The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
+# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
 #
 # Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
 # Rows are numbered from 1 here and in the page's downloads.
@@ -2687,7 +2718,13 @@ auc &lt;- function(p, rows) {
 cat("\nPart 5. Classification: the data\n")
 columns &lt;- c("white_win", cls_numeric)
 corr &lt;- unname(cor(games[columns])); share &lt;- mean(cls_y)
-mine$part5.class_balance &lt;- list(n = nrow(games), classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share))
+result &lt;- read.csv(file.path(root, "data/raw/games_raw_sample.csv"))$Result        # row i is row i of games.csv
+if (!identical(result == "1-0", cls_y == 1)) stop("data/raw/games_raw_sample.csv does not match white_win in data/clean/games.csv")
+outcome &lt;- function(r) list(games = sum(result == r), share = mean(result == r))
+draws &lt;- outcome("1/2-1/2")
+equal_chances &lt;- (1 - draws$share) / 2                                    # what is left after draws, split evenly
+mine$part5.class_balance &lt;- list(n = nrow(games), classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share),
+                                 black_wins = outcome("0-1"), draws = draws, equal_chances_white_win = equal_chances)
 mine$part5.summary &lt;- lapply(games[columns], summarize)
 mine$part5.correlation &lt;- list(matrix = lapply(1:5, function(i) corr[i, ]), most_correlated_r = strongest(corr[1, -1]))
 # White's win rate by band (Figure 5.5): Figure 5.3's bins, with the games beyond them in the end bands.
@@ -2697,6 +2734,7 @@ mine$part5.win_rate &lt;- c(lapply(games[cls_numeric], function(x) {
 }), list(time_class = lapply(c("bullet", "blitz", "rapid_classical"), function(c) c(list(class = c), win_rate(cls_y[games$time_class == c])))))
 mine$part5.by_class &lt;- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
 say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
+say("  Draws %.2f%%, so both players have equal chances when White wins with probability %.3f", 100 * draws$share, equal_chances)
 for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
 
 say("  White's win rate by band of rating_diff (Figure 5.5): %s", one_line(100 * sapply(mine$part5.win_rate$rating_diff, `[[`, "rate"), "%.1f%%"))
@@ -2897,7 +2935,8 @@ Both files are optional and come from the buttons at the end of the page.
 - results.json: every value on the page, to compare with this script's. The file that
   "Rscript scripts/replication.R --save r.json" writes works too, and compares Python with R.
 The seed, training share and K come from these files, and are the page's defaults without them.
-The data are data/clean/acpl.csv and data/clean/games.csv.
+The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
+data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
 
 Needs numpy, pandas, scipy and scikit-learn. Every model is coded here by hand;
 scikit-learn only checks the penalized linear and logit fits (last section).
@@ -3400,7 +3439,13 @@ print("\nPart 5. Classification: the data")
 columns = ["white_win"] + CLS_NUMERIC
 corr = np.corrcoef(games[columns].to_numpy(float).T)
 share = cls_y.mean()
-MINE["part5.class_balance"] = {"n": len(games), "classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share)}
+result = pd.read_csv(ROOT / "data/raw/games_raw_sample.csv", usecols=["Result"])["Result"]        # row i is row i of games.csv
+if not np.array_equal(result == "1-0", cls_y == 1):
+    sys.exit("data/raw/games_raw_sample.csv does not match white_win in data/clean/games.csv")
+black_wins, draws = ({"games": int((result == r).sum()), "share": (result == r).mean()} for r in ("0-1", "1/2-1/2"))
+equal_chances = (1 - draws["share"]) / 2                                 # what is left after draws, split evenly
+MINE["part5.class_balance"] = {"n": len(games), "classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share),
+                               "black_wins": black_wins, "draws": draws, "equal_chances_white_win": equal_chances}
 MINE["part5.summary"] = {c: summary(games[c]) for c in columns}
 MINE["part5.correlation"] = {"matrix": corr, "most_correlated_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
 MINE["part5.win_rate"] = {"time_class": [{"class": c, **win_rate(cls_y[games["time_class"] == c])} for c in ("bullet", "blitz", "rapid_classical")]}
@@ -3411,6 +3456,7 @@ for c in CLS_NUMERIC:                                                    # Figur
     MINE["part5.win_rate"][c] = [{"from": edges[b], "to": edges[b + 1], "mean": x[band == b].mean() if (band == b).any() else None, **win_rate(cls_y[band == b])} for b in range(len(edges) - 1)]
 MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
 print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
+print(f"  Draws {100 * draws['share']:.2f}%, so both players have equal chances when White wins with probability {equal_chances:.3f}")
 for c, r in zip(CLS_NUMERIC, corr[0][1:]):
     by = MINE["part5.by_class"][c]
     print(f"  {c:18s} r with white_win {r:+.3f}   mean when White wins {by['1']['mean']:8.2f}, otherwise {by['0']['mean']:8.2f}")
@@ -3686,7 +3732,7 @@ sys.exit(0 if passed else 1)
 </footer>
 
 <script id="embedded-data">
-/* BEGIN EMBEDDED DATA: written by scripts/embed_data.py from data/clean/. Do not edit by hand. */
+/* BEGIN EMBEDDED DATA: written by scripts/embed_data.py from data/clean/ and data/raw/games_raw_sample.csv. Do not edit by hand. */
 const ACPL = {
   file: "data/clean/acpl.csv",
   columns: ["white_acpl", "white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds", "time_class"],
@@ -7699,6 +7745,7 @@ const GAMES = {
 [1,617,1489.5,180,0,"blitz"]
   ]
 };
+const GAMES_OUTCOMES = { file: "data/raw/games_raw_sample.csv", counts: {"1-0": 971, "0-1": 946, "1/2-1/2": 83} };
 /* END EMBEDDED DATA */
 </script>
 
@@ -10772,7 +10819,9 @@ const GAMES_VARS = [
 ];
 const P5 = describeData(GAMES, GAMES_VARS, GAMES_OUTPUT);
 
-// Class counts and the accuracy of always predicting the more common class.
+// Class counts and the accuracy of always predicting the more common class. The clean data does not
+// separate Black wins from draws, so those two are counted in the raw sample. If draws take a share d
+// of games and both players are equally likely to win, each wins with probability (1 - d) / 2.
 const P5_BALANCE = (() => {
   const y = P5.cols[GAMES_OUTPUT];
   const classes = WIN_CLASSES.map(c => {
@@ -10780,7 +10829,9 @@ const P5_BALANCE = (() => {
     return { ...c, games, share: games / P5.n };
   });
   const majority = classes.reduce((a, b) => (b.games > a.games ? b : a));
-  return { classes, majority, accuracy: majority.games / P5.n };
+  const count = result => ({ games: GAMES_OUTCOMES.counts[result], share: GAMES_OUTCOMES.counts[result] / P5.n });
+  const blackWins = count("0-1"), draws = count("1/2-1/2");
+  return { classes, majority, accuracy: majority.games / P5.n, blackWins, draws, equalChances: (1 - draws.share) / 2 };
 })();
 
 // Each numeric input's mean, median and SD within each class (Figure 5.3's table).
@@ -10795,10 +10846,12 @@ for (const c of P5_BALANCE.classes) {
   console.log(`  ${GAMES_OUTPUT} = ${c.value}, ${c.label.padEnd(16)} ${String(c.games).padStart(5)} games  ${(100 * c.share).toFixed(2)}%`);
 }
 console.log(`  Majority-class accuracy (always predict ${GAMES_OUTPUT} = ${P5_BALANCE.majority.value}, ${P5_BALANCE.majority.label.toLowerCase()}): ${(100 * P5_BALANCE.accuracy).toFixed(2)}%`);
+console.log(`  In ${GAMES_OUTCOMES.file}: ${P5_BALANCE.blackWins.games} Black wins, ${P5_BALANCE.draws.games} draws (${(100 * P5_BALANCE.draws.share).toFixed(2)}%); equal chances at a White-win probability of ${P5_BALANCE.equalChances.toFixed(5)}`);
 logSummary("Part 5", P5);
 reportResults("part5.class_balance", {
   n: P5.n, classes: P5_BALANCE.classes.map(c => ({ white_win: c.value, label: c.label, games: c.games, share: c.share })),
   majority_class: P5_BALANCE.majority.value, majority_class_accuracy: P5_BALANCE.accuracy,
+  black_wins: P5_BALANCE.blackWins, draws: P5_BALANCE.draws, equal_chances_white_win: P5_BALANCE.equalChances,
 });
 reportResults("part5.summary", Object.fromEntries(P5.numeric.map(name => [name, P5.summary[name]])));
 reportResults("part5.correlation", { variables: P5.numeric, matrix: P5.corr, most_correlated_input: P5.top, most_correlated_r: P5.ranked[0].r });
@@ -10808,13 +10861,17 @@ fillDataTables({ fill: "games-n", shapeId: "p5-shape", bodyId: "p5-vars-body", D
 
 /* Class balance */
 (function () {
-  const { classes, majority, accuracy } = P5_BALANCE;
+  const { classes, majority, accuracy, blackWins, draws, equalChances } = P5_BALANCE;
   document.getElementById("p5-balance-body").innerHTML = classes.map(c => `<tr>` +
     `<th scope="row"><span class="key key-bar-${c.key}">${esc(c.label)}</span>${c === majority ? ' <span class="tag">More common</span>' : ""}</th>` +
     `<td class="num">${c.value}</td><td class="num">${fmtInt(c.games)}</td><td class="num">${fmtNum(100 * c.share, 2)}%</td></tr>`).join("");
   document.getElementById("p5-majority").innerHTML =
     `<strong>Majority-class accuracy: ${fmtNum(100 * accuracy, 2)}%.</strong> ${esc(majority.label)} is the more common class, so always predicting it ` +
     `(${GAMES_OUTPUT} = ${majority.value}) is right for ${fmtInt(majority.games)} of the ${fmtInt(P5.n)} games. A classifier in Parts 6 to 8 has to beat this accuracy to be worth using.`;
+  document.getElementById("p5-draws").innerHTML =
+    `Any other result is a Black win or a draw: ${fmtInt(blackWins.games)} and ${fmtInt(draws.games)} of the games, counted in the raw sample. The clean data keeps only ${GAMES_OUTPUT}, so the charts and models do not separate them. ` +
+    `Draws are ${fmtNum(100 * draws.share, 2)}% of all games. In a game with that chance of a draw, both players are equally likely to win when White's probability of winning is ` +
+    `(1\u00a0${MINUS}\u00a0${fmtNum(draws.share, 4)})\u00a0/\u00a02\u00a0=\u00a0${fmtNum(equalChances, 3)}, not 0.5.`;
 })();
 
 distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top, rangeOption: true });

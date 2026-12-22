@@ -678,7 +678,16 @@
         }
       ],
       "majority_class": 0,
-      "majority_class_accuracy": 0.5145
+      "majority_class_accuracy": 0.5145,
+      "black_wins": {
+        "games": 946,
+        "share": 0.473
+      },
+      "draws": {
+        "games": 83,
+        "share": 0.0415
+      },
+      "equal_chances_white_win": 0.47925
     },
     "part5.summary": {
       "white_win": {

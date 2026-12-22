@@ -25,7 +25,7 @@ The project first tried to predict puzzle ratings. That task was dropped because
 
 ## Replicating the results
 
-Run these commands from the project folder. Both scripts refit every model outside the browser. They read the data in `data/clean/` and two files exported from the page at its default settings:
+Run these commands from the project folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings:
 
 - `data/check/partition.csv`: the training rows and folds of both tasks.
 - `data/check/results.json`: every value the page reports.
@@ -77,13 +77,13 @@ Two lines then say what is not compared: settings, tuning grids, solver diagnost
 The final line gives the number of values compared. Against the page:
 
 ```
-All 11,556 values compared agree with the page to three significant digits.
+All 11,561 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-All 11,562 values compared agree with scripts/replication.R to three significant digits.
+All 11,567 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.
@@ -104,7 +104,7 @@ Rscript scripts/replication.R partition.csv results.json
 | `index.html` | The interactive page |
 | `data/raw/` | The Lichess download (not committed) and the two raw samples drawn from it |
 | `data/clean/` | Cleaned samples the page embeds |
-| `scripts/embed_data.py` | Copies `data/clean/*.csv` and the replication scripts into `index.html` |
+| `scripts/embed_data.py` | Copies `data/clean/*.csv`, the counts of each game result and the replication scripts into `index.html` |
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |

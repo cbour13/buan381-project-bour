@@ -7,6 +7,12 @@ quotes. Each dataset becomes
 
     const ACPL = {file: "...", columns: [...], rows: [[...], [...], ...]};
 
+white_win does not separate Black wins from draws, so the block also holds how
+often each result occurs in data/raw/games_raw_sample.csv, whose rows are the
+rows of games.csv in the same order:
+
+    const GAMES_OUTCOMES = {file: "...", counts: {"1-0": ..., "0-1": ..., "1/2-1/2": ...}};
+
 The two replication scripts, scripts/replication.R and scripts/replication.py,
 are copied as text into the collapsed sections at the end of the page.
 
@@ -27,6 +33,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "index.html"
 DATASETS = [("ACPL", "data/clean/acpl.csv"), ("GAMES", "data/clean/games.csv")]
+RAW_GAMES = "data/raw/games_raw_sample.csv"
+OUTCOMES = ["1-0", "0-1", "1/2-1/2"]                 # White wins, Black wins, draw
 BEGIN = "/* BEGIN EMBEDDED DATA"
 END = "/* END EMBEDDED DATA */"
 SCRIPTS = [("script-r", "scripts/replication.R"), ("script-python", "scripts/replication.py")]
@@ -40,8 +48,20 @@ def literal(text, where):
     return text if NUMBER.fullmatch(text) else json.dumps(text)
 
 
+def count_outcomes():
+    """How often each result occurs in the raw games, after checking them against white_win."""
+    csv.field_size_limit(10 ** 7)                       # a row holds the whole game
+    with open(ROOT / RAW_GAMES, newline="", encoding="utf-8") as f:
+        results = [row["Result"] for row in csv.DictReader(f)]
+    with open(ROOT / "data/clean/games.csv", newline="", encoding="utf-8") as f:
+        wins = [row["white_win"] for row in csv.DictReader(f)]
+    if set(results) - set(OUTCOMES) or wins != ["1" if r == "1-0" else "0" for r in results]:
+        raise SystemExit(f"{RAW_GAMES} does not match white_win in data/clean/games.csv")
+    return {o: results.count(o) for o in OUTCOMES}
+
+
 def build_block():
-    parts = [f"{BEGIN}: written by scripts/embed_data.py from data/clean/. Do not edit by hand. */"]
+    parts = [f"{BEGIN}: written by scripts/embed_data.py from data/clean/ and {RAW_GAMES}. Do not edit by hand. */"]
     for name, rel in DATASETS:
         with open(ROOT / rel, newline="", encoding="utf-8") as f:
             reader = csv.reader(f)
@@ -58,6 +78,7 @@ def build_block():
             f"  columns: {json.dumps(columns)},\n"
             f"  rows: [\n" + ",\n".join(lines) + "\n  ]\n};"
         )
+    parts.append(f"const GAMES_OUTCOMES = {{ file: {json.dumps(RAW_GAMES)}, counts: {json.dumps(count_outcomes())} }};")
     parts.append(END)
     return "\n".join(parts)
 
@@ -98,6 +119,7 @@ def main():
         with open(ROOT / rel, newline="", encoding="utf-8") as f:
             n_rows = sum(1 for _ in f) - 1
         print(f"{name}: {rel} embedded ({n_rows} rows)")
+    print(f"GAMES_OUTCOMES: {RAW_GAMES} counted {count_outcomes()}")
     for _, rel in SCRIPTS:
         print(f"{rel} embedded")
 

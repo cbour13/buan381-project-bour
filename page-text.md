@@ -5,6 +5,8 @@ Formatting key for placing this text on the page:
   "Why it is a candidate" column of the model tables in Parts 2 and 6.
 - A "Look for" list stays a list.
 - A horizontal rule separates one Part from the next and is not printed.
+- A line reading [DRAFT placeholder] marks the paragraph below it as a draft for me to
+  rewrite, and the page prints that label. To finish one, reword it and delete the line.
 The wording is unchanged from my draft. Only the layout was changed.
 -->
 
@@ -38,6 +40,9 @@ Parts 1 to 4 cover the regression and Parts 5 to 8 the classification, in the sa
 ## Part 1. Regression: the data
 
 This part shows the 2,000 analysed games from 1 June 2025 behind the regression. The output is White's average centipawn loss, where lower means more accurate.
+
+[DRAFT placeholder]
+An engine evaluation is a chess program's estimate of how far ahead White is, measured in centipawns: 100 is worth about one pawn, the least valuable piece, and a negative number means Black is ahead.
 
 Choose a variable in the distribution explorer to see its spread, then change the input on the scatter's horizontal axis and keep the band averages on.
 
@@ -96,7 +101,10 @@ Game length stays in because the prediction is made after the game, which is whe
 
 ## Part 3. Regression: the benchmark
 
-This part compares the seven models on one partition of the data. The error metric is root mean squared error (RMSE): it is in centipawns, the same unit as the output, and squaring penalizes large misses most, which suits a review that looks for unusual games.
+This part compares the seven models on one partition of the data.
+
+[DRAFT placeholder]
+The error metric is root mean squared error (RMSE). It is in centipawns, the same unit as the output. It also matches how the models with coefficients are estimated: they minimize C(β), the mean squared error on the training rows, and RMSE is its square root. The standard deviation of centipawn loss gives it a yardstick: predicting the average for every game would have an RMSE of about 33.52, so a model helps only as far as it falls below that. RMSE has a limit: squaring penalizes large misses most, and those are mostly very inaccurate games, while a fair-play review looks for unusually accurate ones.
 
 Each partition has one job:
 
@@ -124,7 +132,7 @@ The seed matters for the details. Over the 20 seeds from 381 to 400, k-nearest n
 
 ## Part 4. Regression: tuning
 
-This part tunes each model on the folds of Part 3. The optimal polynomial and the multivariate linear model get a penalty, which adds λ times the size of the coefficients to C(β). Ridge measures size with squares and shrinks every coefficient smoothly; lasso uses absolute values and can set coefficients to exactly zero. The spline's number of interior knots and the number of neighbors k are tuned the same way.
+This part tunes each model on the folds of Part 3. The optimal polynomial and the multivariate linear model get a penalty, which adds λ times the size of the coefficients to C(β). Ridge measures size with squares and shrinks the coefficients' overall size smoothly; lasso uses absolute values and can set coefficients to exactly zero. The spline's number of interior knots and the number of neighbors k are tuned the same way.
 
 Choose a model and a penalty, then drag λ. Look for the setting with the lowest cross-validated error, for the coefficients shrinking as λ grows, and, on the polynomial's map, for the point where the constraint region touches a level curve of C(β).
 
@@ -136,7 +144,7 @@ At the default settings, only k-nearest neighbors gained much.
 - **The spline** goes from 3 interior knots to 1, with no gain on the holdout. This agrees with Part 3: one bend is enough.
 - **k-nearest neighbors gains the most.** Going from 15 to 95 neighbors averages away noise, so variance falls and the cross-validated error drops from 32.67 to 32.01.
 
-> **The ranking changed.** By cross-validated error, k-nearest neighbors moves from last to first, and the other three keep their order. I would not switch to it. Its lead over the tuned linear model is only about 0.02 centipawns, its error is the lowest of 101 settings tried on the same folds and so leans optimistic, and it still has the highest holdout error of the four (30.61).
+> **The ranking changed.** By cross-validated error, k-nearest neighbors moves from last to first, and the other three keep their order. I would not switch to it. Its lead over the tuned linear model is only about 0.02 centipawns, and its error is the lowest of 101 settings tried on the same folds and so leans optimistic.
 
 ---
 
@@ -156,7 +164,7 @@ Notice how much the two histograms still overlap, and how many games sit near a 
 
 ## Part 6. Classification: the models
 
-This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal η and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.
+This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal s and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.
 
 Switch the estimates table between standardized inputs and original units, and change the seed or training share in Part 7 to re-estimate everything here.
 
@@ -164,7 +172,10 @@ At the default settings, look for three things:
 
 - The linear probability model gives 6 training games a value below 0 or above 1, which cannot be a probability.
 - The logit coefficient on the rating difference is 1.64 times the probit one, and the other ratios are similar, yet the two curves almost coincide. The coefficients differ in scale, not in what they predict.
-- Both curves are flatter than the Elo formula: the same rating advantage raises White's chance of winning by less than Elo's expected score.
+- Both curves are flatter than the Elo formula: the same rating advantage is associated with a smaller increase in White's chance of winning than in Elo's expected score.
+
+[DRAFT placeholder]
+The Elo expected score is the average score that the standard chess rating formula predicts from the rating difference alone, counting a win as 1, a draw as 0.5 and a loss as 0, so two equally rated players each expect 0.5.
 
 ### Why each model is a candidate
 
@@ -192,15 +203,18 @@ This part compares the four classifiers on one partition, with the same three jo
 - **Accuracy** is the share of games classified correctly at one threshold, 0.5. It selects the model, because the classes are nearly equal in size and both kinds of mistake cost about the same.
 - **AUC** is the chance that a White win gets a higher predicted probability than a game White did not win. It judges the ranking of the games over all thresholds, and 0.5 is no better than chance.
 
+[DRAFT placeholder]
+An ROC curve shows, as the threshold moves from 1 to 0, the share of White wins a model predicts correctly (sensitivity) against the share of other games it wrongly predicts as White wins (1 − specificity), and AUC is the area under the curve.
+
 Set the seed, the training share and K in the first panel, and move the threshold beside the confusion matrix. Look at how the threshold trades sensitivity against specificity, whether AUC ranks the models as accuracy does, and how the straight boundaries of the first three models compare with the irregular one of k-nearest neighbors.
 
 ### What the benchmark shows
 
 > **The logit is selected** at the default settings, with the highest cross-validated accuracy (55.57%). Cross-validated AUC agrees and gives the same order: logit, probit, linear probability model, k-nearest neighbors. The first three are nearly tied, within 1% of each other and with the same number of parameters.
 
-k-nearest neighbors repeats its pattern from Part 3: the highest in-sample accuracy (59.50%) and the lowest cross-validated accuracy (52.00%), a sign of high variance.
+k-nearest neighbors repeats its pattern from Part 3: the highest expected in-sample accuracy (59.50%) and the lowest cross-validated accuracy (52.00%), a sign of high variance.
 
-The signal is weak. The logit is right on 56.83% of the holdout games, so its expected out-of-sample error is about 43% of games misclassified, only a few points better than the 51.45% baseline. The choice of model also depends on the seed: over seeds 381 to 400, each of the four was selected at least once. The safer conclusion is that the three linear-signal models are equally good, not that the logit is best.
+The signal is weak. The logit is right on 56.83% of the holdout games, only a few points better than the 51.45% baseline. Its expected out-of-sample error is about 43% of games misclassified. The choice of model also depends on the seed: over seeds 381 to 400, each of the four was selected at least once. The safer conclusion is that the three linear-signal models are equally good, not that the logit is best.
 
 ---
 
@@ -228,19 +242,19 @@ Not reliably. At the default settings:
 
 Both followed the same procedure: estimate on training rows, select by cross-validation, and check once on a holdout. Both gave the same lesson.
 
-Simple models did as well as flexible ones, because the relationships are close to linear and the noise is large, so extra flexibility added more variance than it removed bias. k-nearest neighbors showed this most clearly, with the best in-sample results and the worst cross-validated results before tuning. Tuning added little that lasted on the holdout.
+Simple models did as well as flexible ones, because the relationships are close to linear and the noise is large, so extra flexibility added more variance than it removed bias. k-nearest neighbors showed this most clearly, with the best expected in-sample results and the worst cross-validated results before tuning. Tuning added little that lasted on the holdout.
 
 ### What differed
 
 - **The error measure.** The regression measures how far each prediction misses, in centipawns. The classification counts how often the predicted class is wrong.
-- **Thresholds.** Accuracy depends on one threshold, while AUC covers all of them. The regression has no threshold to choose.
+- **Thresholds.** Accuracy depends on one threshold, while AUC covers all of them. The regression's error measure has no threshold, though flagging games would need a cutoff.
 - **Timing.** The regression predicts after the game, so it can use the game's length. The classification predicts before the first move, so it has less to work with.
 
 ### Recommendations
 
-> **Fair-play review: use the straight line in White's rating.** It is within 1% of the lowest cross-validated error in Part 3 with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.
+> **Fair-play review: use the straight line in White's rating.** It is within 1% of the lowest cross-validated error in Part 3, before tuning, with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.
 
-> **Pairing: use the logit without a penalty.** It was selected in Part 7, its predictions always lie between 0 and 1, and no tuned version was dependably better. Use the probability rather than the yes-or-no prediction: a value near 0.5 marks a balanced game, which is what pairing needs.
+> **Pairing: use the logit without a penalty.** It was selected in Part 7, its predictions always lie between 0 and 1, and although the lasso logit scores higher in cross-validation, tuned cross-validated accuracy leans optimistic. Use the probability rather than the yes-or-no prediction: a value near 0.48 (below 0.5 because a draw counts as no win) marks a balanced game, which is what pairing needs.
 
 ### Limits
 

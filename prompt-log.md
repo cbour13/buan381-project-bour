@@ -559,3 +559,45 @@ where do i run it to apply it everywhere
 ````text
 commit prompt-log.md
 ````
+
+## 2026-12-22
+
+````text
+WHAT ARE THE FLAGGED SETENCES
+````
+
+## 2026-12-22
+
+````text
+Context: The audit flagged sentences in page-text.md. I want every issue resolved. Read CLAUDE.md first.
+
+Ask: Edit page-text.md, then place it on the page again.
+
+Apply these directly, with the smallest change that fixes each one, reusing my own words wherever possible:
+1. Part 7, line 203: compare accuracy with accuracy (56.83% against the 51.45% baseline), and keep the 43% error as a separate statement.
+2. Part 4, line 139: delete the holdout error as a reason not to switch. Keep my other two reasons.
+3. Part 9, line 243: replace "no tuned version was dependably better" with the reason I give in Part 8, that tuned cross-validated accuracy leans optimistic. Say that the lasso logit scores higher in cross-validation.
+4. Part 9, line 243: a balanced game is near 0.48, because a draw counts as no win.
+5. Part 4, line 127: ridge shrinks the coefficients' overall size, not every coefficient.
+6. Part 6, line 167: replace "raises" with wording that describes an association.
+7. Part 6, line 159: change the signal's symbol from η to [s, or the symbol my Binary Classification Lab uses].
+8. Part 7, line 201 and Part 9, line 231: add "expected" before "in-sample".
+9. Part 9, line 236: say the error measure has no threshold, though flagging games would need a cutoff.
+10. Part 9, line 241: add "before tuning" after "in Part 3".
+
+Write these as drafts, each under the "DRAFT placeholder" label (rule 9), for me to rewrite:
+11. Part 3, line 99: a justification of RMSE that covers its units, its match with C(β), the comparison with the 33.52 standard deviation of white_acpl, and the limit that squaring weights the inaccurate games most.
+12. One sentence each, where the term first appears, explaining an engine evaluation, the Elo expected score, and the ROC curve, for a classmate who doesn't play chess.
+
+Constraints: Change no other sentence. Use course notation throughout.
+
+Verify: Show me a before-and-after table of every sentence you changed. Recheck every number in the file against the page, rerun both replication scripts, and confirm the page matches page-text.md word for word. List the draft labels left on the page.
+````
+
+## 2026-12-22
+
+````text
+Yes: update CLAUDE.md to list the four drafts, then commit it with index.html, page-text.md and prompt-log.md.
+
+One addition first. My Part 9 text quotes 0.48 for a balanced game, and the page doesn't compute it. In Part 5's class balance note, show the share of draws and the White-win probability that gives both players equal chances, and cover both values in the replication scripts.
+````

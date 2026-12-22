@@ -12,7 +12,8 @@ Both files are optional and come from the buttons at the end of the page.
 - results.json: every value on the page, to compare with this script's. The file that
   "Rscript scripts/replication.R --save r.json" writes works too, and compares Python with R.
 The seed, training share and K come from these files, and are the page's defaults without them.
-The data are data/clean/acpl.csv and data/clean/games.csv.
+The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
+data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
 
 Needs numpy, pandas, scipy and scikit-learn. Every model is coded here by hand;
 scikit-learn only checks the penalized linear and logit fits (last section).
@@ -515,7 +516,13 @@ print("\nPart 5. Classification: the data")
 columns = ["white_win"] + CLS_NUMERIC
 corr = np.corrcoef(games[columns].to_numpy(float).T)
 share = cls_y.mean()
-MINE["part5.class_balance"] = {"n": len(games), "classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share)}
+result = pd.read_csv(ROOT / "data/raw/games_raw_sample.csv", usecols=["Result"])["Result"]        # row i is row i of games.csv
+if not np.array_equal(result == "1-0", cls_y == 1):
+    sys.exit("data/raw/games_raw_sample.csv does not match white_win in data/clean/games.csv")
+black_wins, draws = ({"games": int((result == r).sum()), "share": (result == r).mean()} for r in ("0-1", "1/2-1/2"))
+equal_chances = (1 - draws["share"]) / 2                                 # what is left after draws, split evenly
+MINE["part5.class_balance"] = {"n": len(games), "classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share),
+                               "black_wins": black_wins, "draws": draws, "equal_chances_white_win": equal_chances}
 MINE["part5.summary"] = {c: summary(games[c]) for c in columns}
 MINE["part5.correlation"] = {"matrix": corr, "most_correlated_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
 MINE["part5.win_rate"] = {"time_class": [{"class": c, **win_rate(cls_y[games["time_class"] == c])} for c in ("bullet", "blitz", "rapid_classical")]}
@@ -526,6 +533,7 @@ for c in CLS_NUMERIC:                                                    # Figur
     MINE["part5.win_rate"][c] = [{"from": edges[b], "to": edges[b + 1], "mean": x[band == b].mean() if (band == b).any() else None, **win_rate(cls_y[band == b])} for b in range(len(edges) - 1)]
 MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
 print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
+print(f"  Draws {100 * draws['share']:.2f}%, so both players have equal chances when White wins with probability {equal_chances:.3f}")
 for c, r in zip(CLS_NUMERIC, corr[0][1:]):
     by = MINE["part5.by_class"][c]
     print(f"  {c:18s} r with white_win {r:+.3f}   mean when White wins {by['1']['mean']:8.2f}, otherwise {by['0']['mean']:8.2f}")

@@ -13,7 +13,8 @@
 # The seed, training share and K come from these files, and are the page's defaults without them.
 # --save writes this script's results in the format of results.json, so that
 # "python3 scripts/replication.py r.json" compares Python with R.
-# The data are data/clean/acpl.csv and data/clean/games.csv.
+# The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
+# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
 #
 # Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
 # Rows are numbered from 1 here and in the page's downloads.
@@ -407,7 +408,13 @@ auc <- function(p, rows) {
 cat("\nPart 5. Classification: the data\n")
 columns <- c("white_win", cls_numeric)
 corr <- unname(cor(games[columns])); share <- mean(cls_y)
-mine$part5.class_balance <- list(n = nrow(games), classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share))
+result <- read.csv(file.path(root, "data/raw/games_raw_sample.csv"))$Result        # row i is row i of games.csv
+if (!identical(result == "1-0", cls_y == 1)) stop("data/raw/games_raw_sample.csv does not match white_win in data/clean/games.csv")
+outcome <- function(r) list(games = sum(result == r), share = mean(result == r))
+draws <- outcome("1/2-1/2")
+equal_chances <- (1 - draws$share) / 2                                    # what is left after draws, split evenly
+mine$part5.class_balance <- list(n = nrow(games), classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share),
+                                 black_wins = outcome("0-1"), draws = draws, equal_chances_white_win = equal_chances)
 mine$part5.summary <- lapply(games[columns], summarize)
 mine$part5.correlation <- list(matrix = lapply(1:5, function(i) corr[i, ]), most_correlated_r = strongest(corr[1, -1]))
 # White's win rate by band (Figure 5.5): Figure 5.3's bins, with the games beyond them in the end bands.
@@ -417,6 +424,7 @@ mine$part5.win_rate <- c(lapply(games[cls_numeric], function(x) {
 }), list(time_class = lapply(c("bullet", "blitz", "rapid_classical"), function(c) c(list(class = c), win_rate(cls_y[games$time_class == c])))))
 mine$part5.by_class <- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
 say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
+say("  Draws %.2f%%, so both players have equal chances when White wins with probability %.3f", 100 * draws$share, equal_chances)
 for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
 
 say("  White's win rate by band of rating_diff (Figure 5.5): %s", one_line(100 * sapply(mine$part5.win_rate$rating_diff, `[[`, "rate"), "%.1f%%"))
