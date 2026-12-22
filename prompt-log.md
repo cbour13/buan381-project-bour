@@ -457,3 +457,9 @@ A polynomial fits one equation to the whole range, so a few games at one end can
 ````text
 Yes, add it. Export the training rows CSV and results.json from the page at the default settings, save them in data/check/ as partition.csv and results.json, and commit them. In README.md, add the exact commands to run each script and to compare R with Python, and say what a passing run prints.
 ````
+
+## 2026-12-21
+
+````text
+Fix the README: the classification data came from the same Hugging Face file as the regression data, as the codebook says. Remove "planned source" and check the rest of README.md against codebook.md for anything else out of date. Commit.
+````

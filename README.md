@@ -9,13 +9,15 @@ Open `index.html` in a browser. It is one self-contained file and needs no netwo
 
 ## Data
 
-- **Regression.** The data is one parquet file of the Hugging Face dataset [Lichess/standard-chess-games](https://huggingface.co/datasets/Lichess/standard-chess-games) (CC0): June 2025, part 0 of 65.
-  - The file is about 1 GB and holds games started on 1 June 2025 between 00:00 and 13:31 UTC.
-  - `python3 scripts/prep/prep_acpl.py` downloads the file to `data/raw/` if it is missing, draws a random sample of 2,000 games (seed 381), and builds `data/clean/acpl.csv`.
-  - Only about 9% of rated games have engine evaluations, so the model describes analysed games.
-- **Classification.** The planned source is a monthly file of standard rated games from the Lichess open database, <https://database.lichess.org/> (`lichess_db_standard_rated_YYYY-MM.pgn.zst`).
+Both tasks use the same file, one parquet file of the Hugging Face dataset [Lichess/standard-chess-games](https://huggingface.co/datasets/Lichess/standard-chess-games) (CC0): June 2025, part 0 of 65. It is about 1 GB and holds 1,402,911 rated games started on 1 June 2025 between 00:00 and 13:31 UTC. Each task draws its own random sample from it.
 
-Downloads go in `data/raw/`. They are too large for GitHub, so `.gitignore` excludes them.
+- **Regression.** `python3 scripts/prep/prep_acpl.py` downloads the file to `data/raw/` if it is missing, draws a random sample of 2,000 games (seed 381), and builds `data/clean/acpl.csv`.
+  - The sample is drawn from the 114,667 games with engine evaluations, a clock and at least 20 full moves, ultrabullet excluded.
+  - Only about 9% of rated games have engine evaluations, so the model describes analysed games.
+- **Classification.** `python3 scripts/prep/prep_games.py` reads the same file, draws a random sample of 2,000 games (seed 381), and builds `data/clean/games.csv`. It never downloads, so run `prep_acpl.py` first if the file is missing.
+  - The sample is drawn from the 1,382,596 games that had a clock and ended normally or on time, ultrabullet excluded. Games with and without engine evaluations are both kept.
+
+The full download goes in `data/raw/`. It is too large for GitHub, so `.gitignore` excludes it. The two raw samples of 2,000 games are committed there, without the usernames.
 
 `codebook.md` documents every step, variable and scoring convention.
 
@@ -96,20 +98,21 @@ Rscript scripts/replication.R partition.csv results.json
 | Path | Contents |
 |---|---|
 | `index.html` | The interactive page |
-| `data/raw/` | Lichess downloads (not committed) |
+| `data/raw/` | The Lichess download (not committed) and the two raw samples drawn from it |
 | `data/clean/` | Cleaned samples the page embeds |
-| `scripts/embed_data.py` | Copies `data/clean/*.csv` into `index.html` |
+| `scripts/embed_data.py` | Copies `data/clean/*.csv` and the replication scripts into `index.html` |
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
 | `docs/` | Course instructions and reference material |
 | `archive/puzzles/` | The dropped puzzle-rating task (script and data, same layout) |
-| `codebook.md` | Variable definitions |
+| `codebook.md` | Sources, preparation steps and variable definitions |
+| `page-text.md` | The explanatory text placed on the page |
 | `prompt-log.md` | Every prompt given to the AI assistant, verbatim and dated |
 
 ## Setup
 
-Python 3: `pip install pandas numpy scipy pyarrow zstandard chess scikit-learn statsmodels matplotlib`
+Python 3: `pip install pandas numpy scipy pyarrow zstandard chess scikit-learn matplotlib`
 
 R: `install.packages("jsonlite")`
 
