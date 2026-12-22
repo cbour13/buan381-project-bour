@@ -2594,9 +2594,27 @@ bin_edges &lt;- function(x, full = FALSE) {
   while (tail(edges, 1) &lt;= q[2]) edges &lt;- c(edges, signif(tail(edges, 1) + step, 12))
   edges
 }
-# The mean of the fold accuracies, added from the first fold to the last as on the page. R's mean()
-# corrects its rounding, which can separate two models whose accuracies are exactly equal.
-fold_mean &lt;- function(v) Reduce(`+`, v) / length(v)
+# The models from best to worst, as benchmarked and tuned. models and penalties name the rows of before and
+# after; sign is 1 when lower is better. A penalized model enters with its better penalty. Values within tie
+# of each other are equal: ridge is named, and the models keep the order of names.
+tuned_ranking &lt;- function(models, penalties, before, after, names, sign, tie) {
+  best_first &lt;- function(cv) { out &lt;- character(); for (m in base::names(names)) out &lt;- append(out, m, sum(vapply(out, function(o) sign * (cv[[o]] - cv[[m]]) &lt;= tie, TRUE))); out }
+  first &lt;- last &lt;- label &lt;- list()
+  for (i in seq_along(models)) {
+    m &lt;- models[i]
+    if (is.null(first[[m]])) first[[m]] &lt;- before[i]
+    if (is.null(last[[m]]) || sign * (after[i] - last[[m]]) &lt; -tie) { last[[m]] &lt;- after[i]; label[[m]] &lt;- paste0(names[[m]], if (is.na(penalties[i])) "" else paste0(", ", penalties[i])) }
+  }
+  one &lt;- best_first(first); two &lt;- best_first(last)
+  list(before = one, tuned = unlist(label[two], use.names = FALSE), changed = !identical(one, two))
+}
+# A cross-validated accuracy as a whole number: the games right in each fold, scaled up to a fold size
+# that all the folds divide. Models are compared by it, so an exact tie is a tie.
+fold_score &lt;- function(fold_accuracy, sizes) {
+  gcd &lt;- function(a, b) if (b == 0) a else gcd(b, a %% b)
+  common &lt;- Reduce(function(a, b) a / gcd(a, b) * b, sizes)
+  sum(round(fold_accuracy * sizes) * (common / sizes))
+}
 # Games, White wins and White's win rate in one group.
 win_rate &lt;- function(won) list(n = length(won), wins = sum(won), rate = if (length(won)) mean(won) else NA)
 least_squares &lt;- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
@@ -2880,6 +2898,9 @@ part4$summary &lt;- lapply(list(c("polynomial", "ridge", best_poly), c("polynomi
   if (!is.na(m[2])) zero &lt;&lt;- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[3]]]$beta))
   list(tuned_value = cur$tuned_value, part3_value = if (!is.na(m[2])) 0 else if (m[1] == "spline") knots else reg_k, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
 })
+order4 &lt;- tuned_ranking(c("polynomial", "polynomial", "spline", "linear", "linear", "knn"), c("ridge", "lasso", NA, "ridge", "lasso", NA), sapply(part4$summary, `[[`, "cv_before"), sapply(part4$summary, `[[`, "cv_after"),
+                        list(polynomial = sprintf("Optimal polynomial (degree %d)", as.integer(degree)), spline = "Spline", linear = "Multivariate linear", knn = "Multivariate k-nearest neighbors"), 1, 1e-9)
+part4$ranking_cv &lt;- list(part3 = order4$before, tuned = order4$tuned, changed = order4$changed)
 mine$part4.tuning &lt;- part4
 mine$part4.changes &lt;- lapply(part4$summary, function(r) list(cv = r$cv_after - r$cv_before, holdout = r$holdout_after - r$holdout_before))
 mine$part4.map_cost &lt;- c(list(least_squares = mse(fits[[degree]]$predict(train), train)), lapply(part4$polynomial, function(p) p$in_sample_rmse^2))       # C(b) at each lambda (Figure 4.3)
@@ -2975,21 +2996,25 @@ say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold,
 # Every fold's left-out predictions, for each model.
 cross_validate_classification &lt;- function(part) sapply(names(cls_models), function(m) lapply(part$folds, function(left) fit_classifier(estimation(part, left), m)$predict(left)), simplify = FALSE)
 # Within 1% of the highest accuracy, the fewest parameters, then the highest accuracy, then the lowest model number.
-select_classification &lt;- function(cv, params) { near &lt;- names(cv)[cv &gt;= max(cv) * (1 - tolerance)]; near[order(params[near], -cv[near], match(near, names(cv)))][1] }
+within_1_percent &lt;- function(score) names(score)[100 * score &gt;= 99 * max(score)]
+select_classification &lt;- function(score, params) { near &lt;- within_1_percent(score); near[order(params[near], -score[near], match(near, names(score)))][1] }
+ranked &lt;- function(value) names(value)[order(-value, seq_along(value))]    # from the highest down; a tie goes to the lower model number
 left_out_by &lt;- cross_validate_classification(part)
 rows7 &lt;- lapply(names(cls_models), function(m) {
   left_out &lt;- left_out_by[[m]]
   pooled &lt;- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
   p_in &lt;- fits[[m]]$predict(train); p_ho &lt;- fits[[m]]$predict(hold)
   fold_accuracy &lt;- mapply(accuracy, left_out, part$folds)
-  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) &lt;= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = fold_mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
+  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) &lt;= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
        in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold)))
 })
 cv &lt;- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params &lt;- sapply(fits, function(f) f$params)
-selected &lt;- select_classification(cv, params)
+score &lt;- sapply(left_out_by, function(left_out) fold_score(mapply(accuracy, left_out, part$folds), lengths(part$folds)))
+selected &lt;- select_classification(score, params)
 for (r in rows7) say("  %-28s accuracy: expected in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
                      r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  &lt;- selected" else "")
-mine$part7.benchmark &lt;- list(rows = rows7, selected = selected)
+by_auc &lt;- ranked(setNames(sapply(rows7, `[[`, "cv_auc"), names(cls_models)))
+mine$part7.benchmark &lt;- list(rows = rows7, selected = selected, highest_cv_accuracy = ranked(score)[1], within_tolerance = as.list(within_1_percent(score)), ranking_cv_accuracy = ranked(score), ranking_cv_auc = by_auc, auc_ranks_same = identical(ranked(score), by_auc))
 mine$part7.cv_gaps &lt;- list(within_1_percent = 100 * tolerance * max(cv), gap = as.list(100 * (max(cv) - cv)))      # Figure 7.1's dot plot, in points
 mine$part7.out_of_sample_error &lt;- setNames(lapply(rows7, function(r) 1 - r$holdout_accuracy), names(cls_models))
 at &lt;- if (is.null(page)) threshold else page$results$part7.holdout$threshold
@@ -3033,6 +3058,9 @@ part8$summary &lt;- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit",
   list(tuned_value = cur$tuned_value, part7_value = if (is.na(m[2])) cls_k else 0, tied_settings = length(cur$tied_values), cv_accuracy_before = cur$cv_accuracy[i0], cv_accuracy_after = cur$cv_accuracy[i], holdout_accuracy_before = b$holdout_accuracy,
        holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
 })
+order8 &lt;- tuned_ranking(c("lpm", "lpm", "logit", "logit", "probit", "probit", "knn"), c("ridge", "lasso", "ridge", "lasso", "ridge", "lasso", NA), sapply(part8$summary, `[[`, "cv_accuracy_before"), sapply(part8$summary, `[[`, "cv_accuracy_after"),
+                        as.list(substr(cls_models, 1, 2)), -1, 1e-12)
+part8$ranking_cv_accuracy &lt;- list(part7 = order8$before, tuned = order8$tuned, changed = order8$changed)
 mine$part8.tuning &lt;- part8
 mine$part8.changes &lt;- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
@@ -3070,8 +3098,8 @@ stability_regression &lt;- function(st) {
     curves = list(ratings = ratings_at, values = values, span = lapply(values, function(v) apply(do.call(rbind, v), 2, function(x) max(x) - min(x))))))
 }
 stability_classification &lt;- function(st) stability(lapply(seed_partitions(nrow(games), st), function(p) {
-  cv &lt;- sapply(cross_validate_classification(p), function(left_out) fold_mean(mapply(accuracy, left_out, p$folds))); f &lt;- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
-  list(selected = select_classification(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
+  fold_accuracy &lt;- lapply(cross_validate_classification(p), function(left_out) mapply(accuracy, left_out, p$folds)); cv &lt;- sapply(fold_accuracy, mean); f &lt;- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
+  list(selected = select_classification(sapply(fold_accuracy, fold_score, sizes = lengths(p$folds)), sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
 }), names(cls_models))
 
 # The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
@@ -3186,7 +3214,9 @@ scikit-learn only checks the penalized linear and logit fits (last section).
 """
 
 import json
+import math
 import sys
+from functools import cmp_to_key
 from pathlib import Path
 
 import numpy as np
@@ -3333,10 +3363,26 @@ def win_rate(won):
     return {"n": len(won), "wins": int(won.sum()), "rate": won.mean() if len(won) else None}
 
 
-def fold_mean(v):
-    """The mean of the fold accuracies, added from the first fold to the last as on the page. np.mean and
-    Python's sum round differently, which can separate two models whose accuracies are exactly equal."""
-    return np.add.accumulate(np.asarray(v, float))[-1] / len(v)
+def fold_scores(fold_acc, part):
+    """Every model's cross-validated accuracy as a whole number: the games right in each fold, scaled up to a
+    fold size that all the folds divide. Models are compared by it, so an exact tie is a tie."""
+    sizes = [len(f) for f in part["folds"]]
+    common = math.lcm(*sizes)
+    return {m: sum(round(a * n) * (common // n) for a, n in zip(v, sizes)) for m, v in fold_acc.items()}
+
+
+def tuned_ranking(settings, before, after, names, sign, tie):
+    """The models from best to worst, as benchmarked and tuned. settings lists (model, penalty) in the order of
+    before and after; sign is 1 when lower is better. A penalized model enters with its better penalty. Values
+    within tie of each other are equal: ridge is named, and the models keep the order of names."""
+    ids, first, last, label = list(names), {}, {}, {}
+    for (m, penalty), b, a in zip(settings, before, after):
+        first.setdefault(m, b)
+        if m not in last or sign * (a - last[m]) &lt; -tie:
+            last[m], label[m] = a, names[m] + (f", {penalty}" if penalty else "")
+    best_first = lambda cv: sorted(ids, key=cmp_to_key(lambda a, b: ids.index(a) - ids.index(b) if abs(cv[a] - cv[b]) &lt;= tie else sign * (cv[a] - cv[b])))
+    one, two = best_first(first), best_first(last)
+    return {"before": one, "tuned": [label[m] for m in two], "changed": one != two}
 
 
 def least_squares(X, y, w=None):
@@ -3706,6 +3752,9 @@ for model, penalty, before in TUNED4:
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
 part4["summary"] = rows4
+order = tuned_ranking([(m, p) for m, p, _ in TUNED4], [r["cv_before"] for r in rows4], [r["cv_after"] for r in rows4],
+                      {"polynomial": f"Optimal polynomial (degree {degree})", "spline": "Spline", "linear": "Multivariate linear", "knn": "Multivariate k-nearest neighbors"}, 1, 1e-9)
+part4["ranking_cv"] = {"part3": order["before"], "tuned": order["tuned"], "changed": order["changed"]}
 MINE["part4.changes"] = [{k: r[f"{k}_after"] - r[f"{k}_before"] for k in ("cv", "holdout")} for r in rows4]
 map_cost = {p: np.asarray(part4["polynomial"][p]["in_sample_rmse"]) ** 2 for p in ("ridge", "lasso")}                  # C(b) at each lambda (Figure 4.3)
 MINE["part4.map_cost"] = {"least_squares": np.mean((fits[f"deg{degree}"]["predict"](train) - reg_y[train]) ** 2), **map_cost}
@@ -3832,13 +3881,23 @@ def cross_validate_classification(part):
     return fold_acc, pooled
 
 
-def select_classification(cv, params):
+def within_1_percent(score):
+    return [m for m in score if 100 * score[m] &gt;= 99 * max(score.values())]
+
+
+def ranked(value):
+    """From the highest down; a tie goes to the lower model number."""
+    return sorted(value, key=lambda m: (-value[m], list(value).index(m)))
+
+
+def select_classification(score, params):
     """Within 1% of the highest accuracy, the fewest parameters, then the highest accuracy, then the lowest model number."""
-    return min((m for m in cv if cv[m] &gt;= max(cv.values()) * (1 - TOLERANCE)), key=lambda m: (params[m], -cv[m], list(cv).index(m)))
+    return min(within_1_percent(score), key=lambda m: (params[m], -score[m], list(score).index(m)))
 
 
 fold_acc, pooled = cross_validate_classification(part)
-cv, rows7, preds = {m: fold_mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
+score = fold_scores(fold_acc, part)
+cv, rows7, preds = {m: np.mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
 for m in CLS_MODELS:
     p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
     preds[m] = p_ho
@@ -3846,11 +3905,13 @@ for m in CLS_MODELS:
                   "in_sample_auc": auc(p_in, train), "cv_auc": auc(pooled[m], train), "holdout_auc": auc(p_ho, hold)})
     if len(part["folds"]) &lt;= 10:
         rows7[-1]["fold_accuracy"] = fold_acc[m]
-selected = select_classification(cv, {m: fits[m]["params"] for m in fits})
+selected = select_classification(score, {m: fits[m]["params"] for m in fits})
 for r in rows7:
     print(f"  {CLS_MODELS[r['id']]:28s} accuracy: expected in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
           f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  &lt;- selected' if r['id'] == selected else ''}")
-MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
+by_auc = ranked({r["id"]: r["cv_auc"] for r in rows7})
+MINE["part7.benchmark"] = {"rows": rows7, "selected": selected, "highest_cv_accuracy": ranked(score)[0], "within_tolerance": within_1_percent(score),
+                           "ranking_cv_accuracy": ranked(score), "ranking_cv_auc": by_auc, "auc_ranks_same": ranked(score) == by_auc}
 best_cv = max(cv.values())
 MINE["part7.cv_gaps"] = {"within_1_percent": 100 * TOLERANCE * best_cv, "gap": {m: 100 * (best_cv - v) for m, v in cv.items()}}      # Figure 7.1's dot plot, in points
 MINE["part7.out_of_sample_error"] = {r["id"]: 1 - r["holdout_accuracy"] for r in rows7}
@@ -3914,6 +3975,9 @@ for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge",
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
 part8["summary"] = rows8
+order = tuned_ranking([(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge", "lasso")] + [("knn", None)], [r["cv_accuracy_before"] for r in rows8], [r["cv_accuracy_after"] for r in rows8],
+                      {m: CLS_MODELS[m][:2] for m in CLS_MODELS}, -1, 1e-12)
+part8["ranking_cv_accuracy"] = {"part7": order["before"], "tuned": order["tuned"], "changed": order["changed"]}
 MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
 
@@ -3963,8 +4027,9 @@ def stability_regression(st):
 def stability_classification(st):
     runs = []
     for p in seed_partitions(len(games), st):
-        c, f = {m: fold_mean(v) for m, v in cross_validate_classification(p)[0].items()}, {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
-        runs.append({"selected": select_classification(c, {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
+        acc, f = cross_validate_classification(p)[0], {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
+        c = {m: np.mean(v) for m, v in acc.items()}
+        runs.append({"selected": select_classification(fold_scores(acc, p), {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
     return stability(runs, list(CLS_MODELS))
 
 
@@ -10751,6 +10816,7 @@ const KNOT_GRID = Object.freeze([0, 1, 2, 3, 4, 5]);
 const K_GRID = Object.freeze(Array.from({ length: 101 }, (_, j) => 2 * j + 1));
 const TUNE_LOO_K = 10;                           // folds for tuning when Part 3 uses leave-one-out
 const LASSO_TOL = 1e-12, LASSO_MAX_SWEEPS = 100000;
+const SAME_FIT_TOL = 1e-9;                       // centipawns: errors of the same fit reached by two solvers
 const ZERO_CHECK_TOL = 1e-8;                     // at λ = 0, the largest allowed gap from least squares
 // The key to the numbered coefficient paths of a narrow chart (Parts 4 and 8).
 const tagKeyHTML = names => `<ul class="tag-list">${names.map((nm, j) => `<li class="key key-line" style="--key-color:${coefColor(nm, j)}"><b>${j + 1}</b> ${esc(nm)}</li>`).join("")}</ul>`;
@@ -11309,14 +11375,18 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
 
   // The four models ranked by cross-validated error on the tuning folds, at Part 3's settings
   // and tuned; with K ≤ 10 the first ranking is Part 3's own. A penalized model enters with the
-  // penalty that has the lower cross-validated error.
+  // penalty that has the lower cross-validated error. Two fits can be the same model: ridge and
+  // lasso both tuned to λ = 0, or a degree-1 polynomial and a spline with no interior knots. Their
+  // errors then differ by rounding only, so errors within SAME_FIT_TOL are equal: ridge is named,
+  // and the models keep the order of ids.
   function rankings(rows) {
     const ids = ["polynomial", "spline", "linear", "knn"];
-    const before = ids.map(id => ({ id, name: modelLabel(id), cv: rows.find(r => r.model === id).cvBefore })).sort((a, b) => a.cv - b.cv);
+    const byError = (a, b) => (Math.abs(a.cv - b.cv) <= SAME_FIT_TOL ? ids.indexOf(a.id) - ids.indexOf(b.id) : a.cv - b.cv);
+    const before = ids.map(id => ({ id, name: modelLabel(id), cv: rows.find(r => r.model === id).cvBefore })).sort(byError);
     const after = ids.map(id => {
-      const best = rows.filter(r => r.model === id).reduce((a, b) => (b.cvAfter < a.cvAfter ? b : a));
+      const best = rows.filter(r => r.model === id).reduce((a, b) => (b.cvAfter < a.cvAfter - SAME_FIT_TOL ? b : a));
       return { id, name: modelLabel(id) + (best.penalty ? `, ${best.penalty}` : ""), cv: best.cvAfter, row: best };
-    }).sort((a, b) => a.cv - b.cv);
+    }).sort(byError);
     return { before, after, changed: before.some((x, k) => x.id !== after[k].id) };
   }
 
@@ -12292,15 +12362,27 @@ const CLS_CANDIDATES = [
   { id: "probit", num: 3, short: "M3", label: "M3 · Probit", fit: rows => fitBinary(rows, "probit") },
   { id: "knn", num: 4, short: "M4", label: "M4 · k-nearest neighbors", fit: (rows, s) => fitClsKNN(rows, s.k) },
 ];
+// A model's gap from the best cross-validated accuracy, in points: exactly 0 on a tie.
+const cvGap = (best, r) => (r.score === best.score ? 0 : 100 * (best.cvAcc - r.cvAcc));
 const REGION_GRID = Object.freeze({ nx: 120, ny: 90 });   // M4's regions are evaluated at the centers of this grid's cells
 const clsBenchmarkListeners = [];
 function onClsBenchmark(fn) { clsBenchmarkListeners.push(fn); }
 
 // pred[i] is p̂ for rows[i]; a White win is predicted when p̂ ≥ t.
-function accuracyOf(pred, rows, t) {
+function rightOf(pred, rows, t) {
   let right = 0;
   for (let i = 0; i < rows.length; i++) if ((pred[i] >= t ? 1 : 0) === CLS_Y[rows[i]]) right++;
-  return right / rows.length;
+  return right;
+}
+const accuracyOf = (pred, rows, t) => rightOf(pred, rows, t) / rows.length;
+// A cross-validated accuracy as a whole number, for comparing models exactly. It is the sum over
+// the folds of the games predicted correctly, each scaled up to a fold size that all the folds
+// divide: with equal folds, simply the number of games predicted correctly. Two models on the same
+// folds have equal accuracies exactly when these numbers are equal. The accuracies themselves are
+// decimals whose last digit is rounded, so an exact tie between them could go either way.
+function foldScore(right, sizes) {
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a), common = sizes.reduce((a, b) => (a / gcd(a, b)) * b, 1);
+  return right.reduce((s, r, f) => s + r * (common / sizes[f]), 0);
 }
 function confusionOf(pred, rows, t) {
   let tn = 0, fp = 0, fn = 0, tp = 0;
@@ -12351,14 +12433,15 @@ function* benchmarkClassification(part, settings) {
   const K = part.K, t = settings.threshold, n = part.train.length;
   const at = new Int32Array(part.n);                  // a training row's position in part.train
   part.train.forEach((r, i) => { at[r] = i; });
-  const foldAcc = CLS_CANDIDATES.map(() => new Float64Array(K)), oof = CLS_CANDIDATES.map(() => new Float64Array(n));
+  const foldRight = CLS_CANDIDATES.map(() => new Array(K).fill(0)), foldAcc = CLS_CANDIDATES.map(() => new Float64Array(K)), oof = CLS_CANDIDATES.map(() => new Float64Array(n));
   let unconverged = 0;
   for (let f = 0; f < K; f++) {
     const { estimation, left } = foldSplit(part, f);
     CLS_CANDIDATES.forEach((c, m) => {
       const fit = c.fit(estimation, settings), p = fit.predict(left);
       if (fit.converged === false) unconverged++;
-      foldAcc[m][f] = accuracyOf(p, left, t);
+      foldRight[m][f] = rightOf(p, left, t);
+      foldAcc[m][f] = foldRight[m][f] / left.length;
       left.forEach((r, j) => { oof[m][at[r]] = p[j]; });
     });
     yield [f + 1, K];
@@ -12370,14 +12453,15 @@ function* benchmarkClassification(part, settings) {
       ...c, fit, inPred, foldAcc: foldAcc[m], oof: oof[m],
       complexity: fit.params ?? fit.effective,
       paramsText: fit.kind === "knn" ? `k = ${fit.k} (n/k = ${fmtNum(fit.effective, Number.isInteger(fit.effective) ? 0 : 1)})` : String(fit.params),
-      inAcc: accuracyOf(inPred, part.train, t), cvAcc: mean(foldAcc[m]),
+      inAcc: accuracyOf(inPred, part.train, t), cvAcc: mean(foldAcc[m]), score: foldScore(foldRight[m], part.foldSizes),
       inAUC: aucOf(inPred, part.train), cvAUC: aucOf(oof[m], part.train),
     };
   });
-  // The first of equal maxima is the lower model number.
-  const best = rows.reduce((a, b) => (b.cvAcc > a.cvAcc ? b : a));
-  const near = rows.filter(r => r.cvAcc >= best.cvAcc * (1 - SELECTION_TOLERANCE));
-  const selected = near.reduce((a, b) => (b.complexity < a.complexity || (b.complexity === a.complexity && b.cvAcc > a.cvAcc) ? b : a));
+  // Whole numbers decide (foldScore), so an exact tie is a tie and exactly 99% is within 1%. The
+  // first of equal maxima is the lower model number.
+  const best = rows.reduce((a, b) => (b.score > a.score ? b : a)), percent = Math.round(100 * SELECTION_TOLERANCE);
+  const near = rows.filter(r => 100 * r.score >= (100 - percent) * best.score);
+  const selected = near.reduce((a, b) => (b.complexity < a.complexity || (b.complexity === a.complexity && b.score > a.score) ? b : a));
   // Selection is fixed; only now are the holdout rows predicted.
   for (const r of rows) {
     r.hoPred = r.fit.predict(part.holdout);
@@ -12386,7 +12470,7 @@ function* benchmarkClassification(part, settings) {
     r.roc = rocOf(r.hoPred, part.holdout);
   }
   const rank = key => [...rows].sort((a, b) => b[key] - a[key] || a.num - b.num);
-  return { part, settings: { ...settings }, rows, best, near, selected, byAcc: rank("cvAcc"), byAUC: rank("cvAUC"), unconverged };
+  return { part, settings: { ...settings }, rows, best, near, selected, byAcc: rank("score"), byAUC: rank("cvAUC"), unconverged };
 }
 
 // The predicted regions over rating_diff × avg_rating, the other inputs held at the typical game
@@ -12520,14 +12604,16 @@ function boundaryPath(g, id, t, box) {
           cell(0, esc(r.paramsText)) + cell(1, pct(r.inAcc), " group-start") + cell(2, pct(r.cvAcc), " cv") + cell(3, pct(r.hoAcc)) +
           cell(4, a3(r.inAUC), " group-start") + cell(5, a3(r.cvAUC)) + cell(6, a3(r.hoAUC)) + `</tr>`;
       }).join("") + "</tbody>";
-    const tied = rows.filter(r => r !== selected && r.cvAcc === selected.cvAcc && r.complexity === selected.complexity);
+    const tied = rows.filter(r => r !== selected && r.score === selected.score && r.complexity === selected.complexity);
+    const tieText = tied.length ? `, exactly equal to ${tied.map(r => r.short).join(" and ")}'s, so the lower model number decides` : "";
     let why;
     if (selected === best) {
       why = `it has the highest cross-validated accuracy of the four, ${pct(selected.cvAcc)}` +
-        (tied.length ? `, exactly equal to ${tied.map(r => r.short).join(" and ")}'s, so the lower model number decides` : "");
+        tieText;
     } else {
       why = `its cross-validated accuracy, ${pct(selected.cvAcc)}, is within 1% of the highest, ${pct(best.cvAcc)} for ${best.short}, ` +
-        `and it has fewer parameters (${fmtValue(selected.complexity)} against ${fmtNum(best.complexity, Number.isInteger(best.complexity) ? 0 : 1)})`;
+        `and it has fewer parameters (${fmtValue(selected.complexity)} against ${fmtNum(best.complexity, Number.isInteger(best.complexity) ? 0 : 1)})` +
+        (tied.length ? `. Its accuracy is${tieText.slice(1)}` : "");
     }
     const others = near.filter(r => r !== selected);
     $("p7-selection").innerHTML = `<strong>Selected: ${esc(selected.label)}</strong>, because ${esc(why)}. ` +
@@ -12564,7 +12650,7 @@ function boundaryPath(g, id, t, box) {
       x: { label: "Model", format: v => `M${v}` }, y: { label: "Accuracy", format: pct, axis: v => `${fmtNum(100 * v, 0)}%` }, word: "Cross-validated", note: "accuracy",
     });
     // Each model's gap from the best cross-validated accuracy, on a scale that shows it.
-    const gap = r => 100 * (best.cvAcc - r.cvAcc), points = v => fmtNum(v, 2);
+    const gap = r => cvGap(best, r), points = v => fmtNum(v, 2);
     mountChart($("p7-gap-chart"), "dots", {
       rows: rows.map(r => ({ label: r.label, value: gap(r), text: r === best ? "highest" : gap(r) === 0 ? "0" : `${MINUS}${points(gap(r))}`, strong: r === selected,
         tip: `${r.label}\nCross-validated accuracy: ${pct(r.cvAcc)}\n${gap(r) === 0 ? "The highest of the four" : `${points(gap(r))} points below the highest`}` })),
@@ -12752,7 +12838,7 @@ function boundaryPath(g, id, t, box) {
       ranking_cv_accuracy: b.byAcc.map(r => r.id), ranking_cv_auc: b.byAUC.map(r => r.id), auc_ranks_same: b.byAcc.every((r, i) => r === b.byAUC[i]),
       unconverged_fits: b.unconverged,
     });
-    reportResults("part7.cv_gaps", { unit: "percentage points", within_1_percent: 100 * best.cvAcc * SELECTION_TOLERANCE, gap: Object.fromEntries(rows.map(r => [r.id, 100 * (best.cvAcc - r.cvAcc)])) });   // Figure 7.1's dot plot
+    reportResults("part7.cv_gaps", { unit: "percentage points", within_1_percent: 100 * best.cvAcc * SELECTION_TOLERANCE, gap: Object.fromEntries(rows.map(r => [r.id, cvGap(best, r)])) });   // Figure 7.1's dot plot
     reportResults("part7.out_of_sample_error", Object.fromEntries(rows.map(r => [r.id, 1 - r.hoAcc])));
   }
   // The rating_diff from which M1, M2 and M3 predict a White win at the typical clock and the mean avg_rating.
@@ -13067,7 +13153,9 @@ function stabilityPanel({ prefix, part, figs, task, models, words, settings, ben
 // λ and k run over Part 4's grids (LAMBDA_GRID, K_GRID): k is the odd numbers 1 to 201.
 const CLS_K_GRID = K_GRID;
 const CLS_PENALIZED = Object.freeze(["lpm", "logit", "probit"]);
-const TIE_TOL = 1e-12;              // accuracies this close are equal: a mean of fold accuracies carries rounding error
+// Accuracies this close are equal: a mean of fold accuracies carries rounding error of about 1e-16,
+// and two different ones are more than 1e-7 apart, so this draws the same line as counting games.
+const TIE_TOL = 1e-12;
 const COST_SLACK = 1e-12;           // a Newton–Raphson step may raise Cλ(β) by no more than this
 const CLS_KNN_SOURCE = Object.freeze({ data: GAMES, inputs: CLS_INPUTS, output: rows => clsOutputOf(rows) });
 const CLS_PROB = Object.freeze({ lpm: eta => eta, logit: LINKS.logit.p, probit: LINKS.probit.p });

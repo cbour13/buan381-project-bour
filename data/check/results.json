@@ -20017,7 +20017,7 @@
         "lpm",
         "lpm",
         "knn",
-        "logit",
+        "lpm",
         "probit",
         "lpm",
         "knn",
@@ -20028,8 +20028,8 @@
         "lpm"
       ],
       "selected": {
-        "lpm": 8,
-        "logit": 7,
+        "lpm": 9,
+        "logit": 6,
         "probit": 2,
         "knn": 3
       },

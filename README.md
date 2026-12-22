@@ -96,13 +96,13 @@ Two lines then say what is not compared: settings, tuning grids, solver diagnost
 The final line gives the number of values compared. Against the page:
 
 ```
-All 14,595 values compared agree with the page to three significant digits.
+All 14,626 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-All 14,603 values compared agree with scripts/replication.R to three significant digits.
+All 14,634 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.

@@ -20,7 +20,9 @@ scikit-learn only checks the penalized linear and logit fits (last section).
 """
 
 import json
+import math
 import sys
+from functools import cmp_to_key
 from pathlib import Path
 
 import numpy as np
@@ -167,10 +169,26 @@ def win_rate(won):
     return {"n": len(won), "wins": int(won.sum()), "rate": won.mean() if len(won) else None}
 
 
-def fold_mean(v):
-    """The mean of the fold accuracies, added from the first fold to the last as on the page. np.mean and
-    Python's sum round differently, which can separate two models whose accuracies are exactly equal."""
-    return np.add.accumulate(np.asarray(v, float))[-1] / len(v)
+def fold_scores(fold_acc, part):
+    """Every model's cross-validated accuracy as a whole number: the games right in each fold, scaled up to a
+    fold size that all the folds divide. Models are compared by it, so an exact tie is a tie."""
+    sizes = [len(f) for f in part["folds"]]
+    common = math.lcm(*sizes)
+    return {m: sum(round(a * n) * (common // n) for a, n in zip(v, sizes)) for m, v in fold_acc.items()}
+
+
+def tuned_ranking(settings, before, after, names, sign, tie):
+    """The models from best to worst, as benchmarked and tuned. settings lists (model, penalty) in the order of
+    before and after; sign is 1 when lower is better. A penalized model enters with its better penalty. Values
+    within tie of each other are equal: ridge is named, and the models keep the order of names."""
+    ids, first, last, label = list(names), {}, {}, {}
+    for (m, penalty), b, a in zip(settings, before, after):
+        first.setdefault(m, b)
+        if m not in last or sign * (a - last[m]) < -tie:
+            last[m], label[m] = a, names[m] + (f", {penalty}" if penalty else "")
+    best_first = lambda cv: sorted(ids, key=cmp_to_key(lambda a, b: ids.index(a) - ids.index(b) if abs(cv[a] - cv[b]) <= tie else sign * (cv[a] - cv[b])))
+    one, two = best_first(first), best_first(last)
+    return {"before": one, "tuned": [label[m] for m in two], "changed": one != two}
 
 
 def least_squares(X, y, w=None):
@@ -540,6 +558,9 @@ for model, penalty, before in TUNED4:
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
 part4["summary"] = rows4
+order = tuned_ranking([(m, p) for m, p, _ in TUNED4], [r["cv_before"] for r in rows4], [r["cv_after"] for r in rows4],
+                      {"polynomial": f"Optimal polynomial (degree {degree})", "spline": "Spline", "linear": "Multivariate linear", "knn": "Multivariate k-nearest neighbors"}, 1, 1e-9)
+part4["ranking_cv"] = {"part3": order["before"], "tuned": order["tuned"], "changed": order["changed"]}
 MINE["part4.changes"] = [{k: r[f"{k}_after"] - r[f"{k}_before"] for k in ("cv", "holdout")} for r in rows4]
 map_cost = {p: np.asarray(part4["polynomial"][p]["in_sample_rmse"]) ** 2 for p in ("ridge", "lasso")}                  # C(b) at each lambda (Figure 4.3)
 MINE["part4.map_cost"] = {"least_squares": np.mean((fits[f"deg{degree}"]["predict"](train) - reg_y[train]) ** 2), **map_cost}
@@ -666,13 +687,23 @@ def cross_validate_classification(part):
     return fold_acc, pooled
 
 
-def select_classification(cv, params):
+def within_1_percent(score):
+    return [m for m in score if 100 * score[m] >= 99 * max(score.values())]
+
+
+def ranked(value):
+    """From the highest down; a tie goes to the lower model number."""
+    return sorted(value, key=lambda m: (-value[m], list(value).index(m)))
+
+
+def select_classification(score, params):
     """Within 1% of the highest accuracy, the fewest parameters, then the highest accuracy, then the lowest model number."""
-    return min((m for m in cv if cv[m] >= max(cv.values()) * (1 - TOLERANCE)), key=lambda m: (params[m], -cv[m], list(cv).index(m)))
+    return min(within_1_percent(score), key=lambda m: (params[m], -score[m], list(score).index(m)))
 
 
 fold_acc, pooled = cross_validate_classification(part)
-cv, rows7, preds = {m: fold_mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
+score = fold_scores(fold_acc, part)
+cv, rows7, preds = {m: np.mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
 for m in CLS_MODELS:
     p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
     preds[m] = p_ho
@@ -680,11 +711,13 @@ for m in CLS_MODELS:
                   "in_sample_auc": auc(p_in, train), "cv_auc": auc(pooled[m], train), "holdout_auc": auc(p_ho, hold)})
     if len(part["folds"]) <= 10:
         rows7[-1]["fold_accuracy"] = fold_acc[m]
-selected = select_classification(cv, {m: fits[m]["params"] for m in fits})
+selected = select_classification(score, {m: fits[m]["params"] for m in fits})
 for r in rows7:
     print(f"  {CLS_MODELS[r['id']]:28s} accuracy: expected in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
           f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  <- selected' if r['id'] == selected else ''}")
-MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
+by_auc = ranked({r["id"]: r["cv_auc"] for r in rows7})
+MINE["part7.benchmark"] = {"rows": rows7, "selected": selected, "highest_cv_accuracy": ranked(score)[0], "within_tolerance": within_1_percent(score),
+                           "ranking_cv_accuracy": ranked(score), "ranking_cv_auc": by_auc, "auc_ranks_same": ranked(score) == by_auc}
 best_cv = max(cv.values())
 MINE["part7.cv_gaps"] = {"within_1_percent": 100 * TOLERANCE * best_cv, "gap": {m: 100 * (best_cv - v) for m, v in cv.items()}}      # Figure 7.1's dot plot, in points
 MINE["part7.out_of_sample_error"] = {r["id"]: 1 - r["holdout_accuracy"] for r in rows7}
@@ -748,6 +781,9 @@ for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge",
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
 part8["summary"] = rows8
+order = tuned_ranking([(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge", "lasso")] + [("knn", None)], [r["cv_accuracy_before"] for r in rows8], [r["cv_accuracy_after"] for r in rows8],
+                      {m: CLS_MODELS[m][:2] for m in CLS_MODELS}, -1, 1e-12)
+part8["ranking_cv_accuracy"] = {"part7": order["before"], "tuned": order["tuned"], "changed": order["changed"]}
 MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero <= 1e-8 else 'FAILS'})")
 
@@ -797,8 +833,9 @@ def stability_regression(st):
 def stability_classification(st):
     runs = []
     for p in seed_partitions(len(games), st):
-        c, f = {m: fold_mean(v) for m, v in cross_validate_classification(p)[0].items()}, {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
-        runs.append({"selected": select_classification(c, {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
+        acc, f = cross_validate_classification(p)[0], {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
+        c = {m: np.mean(v) for m, v in acc.items()}
+        runs.append({"selected": select_classification(fold_scores(acc, p), {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
     return stability(runs, list(CLS_MODELS))
 
 

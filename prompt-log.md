@@ -761,3 +761,13 @@ Constraints: The panel explores; it never changes the model selected at the page
 
 Verify: At the default settings, the panel must reproduce the counts my text quotes: degree 1 selected 18 times in 20, and M1 8, M2 7, M3 2, M4 3. Add every new value to results.json and to both replication scripts, and rerun them. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Take screenshots of the new panels at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word.
 ````
+
+## 2026-12-22
+
+````text
+Fix the tie rule so it is applied exactly. Compare accuracies as counts of correctly classified games, not rounded decimals, so an exact tie always goes to the lowest model number. The counts over seeds 381 to 400 become 9, 6, 2 and 3.
+
+Then check every other place the page breaks a tie or tests "within 1%": the selection in Parts 3 and 7, the tuned values in Parts 4 and 8, and the Stability panels. Tell me if any of them can go the wrong way for the same reason, and fix those too.
+
+Update both replication scripts and the committed results.json to match, with Run pressed in both Stability panels before exporting. Confirm no number changes at the default settings and that page-text.md still matches the page. Commit, but don't push until I've looked.
+````

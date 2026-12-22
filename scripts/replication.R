@@ -138,9 +138,27 @@ bin_edges <- function(x, full = FALSE) {
   while (tail(edges, 1) <= q[2]) edges <- c(edges, signif(tail(edges, 1) + step, 12))
   edges
 }
-# The mean of the fold accuracies, added from the first fold to the last as on the page. R's mean()
-# corrects its rounding, which can separate two models whose accuracies are exactly equal.
-fold_mean <- function(v) Reduce(`+`, v) / length(v)
+# The models from best to worst, as benchmarked and tuned. models and penalties name the rows of before and
+# after; sign is 1 when lower is better. A penalized model enters with its better penalty. Values within tie
+# of each other are equal: ridge is named, and the models keep the order of names.
+tuned_ranking <- function(models, penalties, before, after, names, sign, tie) {
+  best_first <- function(cv) { out <- character(); for (m in base::names(names)) out <- append(out, m, sum(vapply(out, function(o) sign * (cv[[o]] - cv[[m]]) <= tie, TRUE))); out }
+  first <- last <- label <- list()
+  for (i in seq_along(models)) {
+    m <- models[i]
+    if (is.null(first[[m]])) first[[m]] <- before[i]
+    if (is.null(last[[m]]) || sign * (after[i] - last[[m]]) < -tie) { last[[m]] <- after[i]; label[[m]] <- paste0(names[[m]], if (is.na(penalties[i])) "" else paste0(", ", penalties[i])) }
+  }
+  one <- best_first(first); two <- best_first(last)
+  list(before = one, tuned = unlist(label[two], use.names = FALSE), changed = !identical(one, two))
+}
+# A cross-validated accuracy as a whole number: the games right in each fold, scaled up to a fold size
+# that all the folds divide. Models are compared by it, so an exact tie is a tie.
+fold_score <- function(fold_accuracy, sizes) {
+  gcd <- function(a, b) if (b == 0) a else gcd(b, a %% b)
+  common <- Reduce(function(a, b) a / gcd(a, b) * b, sizes)
+  sum(round(fold_accuracy * sizes) * (common / sizes))
+}
 # Games, White wins and White's win rate in one group.
 win_rate <- function(won) list(n = length(won), wins = sum(won), rate = if (length(won)) mean(won) else NA)
 least_squares <- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
@@ -424,6 +442,9 @@ part4$summary <- lapply(list(c("polynomial", "ridge", best_poly), c("polynomial"
   if (!is.na(m[2])) zero <<- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[3]]]$beta))
   list(tuned_value = cur$tuned_value, part3_value = if (!is.na(m[2])) 0 else if (m[1] == "spline") knots else reg_k, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
 })
+order4 <- tuned_ranking(c("polynomial", "polynomial", "spline", "linear", "linear", "knn"), c("ridge", "lasso", NA, "ridge", "lasso", NA), sapply(part4$summary, `[[`, "cv_before"), sapply(part4$summary, `[[`, "cv_after"),
+                        list(polynomial = sprintf("Optimal polynomial (degree %d)", as.integer(degree)), spline = "Spline", linear = "Multivariate linear", knn = "Multivariate k-nearest neighbors"), 1, 1e-9)
+part4$ranking_cv <- list(part3 = order4$before, tuned = order4$tuned, changed = order4$changed)
 mine$part4.tuning <- part4
 mine$part4.changes <- lapply(part4$summary, function(r) list(cv = r$cv_after - r$cv_before, holdout = r$holdout_after - r$holdout_before))
 mine$part4.map_cost <- c(list(least_squares = mse(fits[[degree]]$predict(train), train)), lapply(part4$polynomial, function(p) p$in_sample_rmse^2))       # C(b) at each lambda (Figure 4.3)
@@ -519,21 +540,25 @@ say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold,
 # Every fold's left-out predictions, for each model.
 cross_validate_classification <- function(part) sapply(names(cls_models), function(m) lapply(part$folds, function(left) fit_classifier(estimation(part, left), m)$predict(left)), simplify = FALSE)
 # Within 1% of the highest accuracy, the fewest parameters, then the highest accuracy, then the lowest model number.
-select_classification <- function(cv, params) { near <- names(cv)[cv >= max(cv) * (1 - tolerance)]; near[order(params[near], -cv[near], match(near, names(cv)))][1] }
+within_1_percent <- function(score) names(score)[100 * score >= 99 * max(score)]
+select_classification <- function(score, params) { near <- within_1_percent(score); near[order(params[near], -score[near], match(near, names(score)))][1] }
+ranked <- function(value) names(value)[order(-value, seq_along(value))]    # from the highest down; a tie goes to the lower model number
 left_out_by <- cross_validate_classification(part)
 rows7 <- lapply(names(cls_models), function(m) {
   left_out <- left_out_by[[m]]
   pooled <- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
   p_in <- fits[[m]]$predict(train); p_ho <- fits[[m]]$predict(hold)
   fold_accuracy <- mapply(accuracy, left_out, part$folds)
-  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) <= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = fold_mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
+  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) <= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
        in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold)))
 })
 cv <- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params <- sapply(fits, function(f) f$params)
-selected <- select_classification(cv, params)
+score <- sapply(left_out_by, function(left_out) fold_score(mapply(accuracy, left_out, part$folds), lengths(part$folds)))
+selected <- select_classification(score, params)
 for (r in rows7) say("  %-28s accuracy: expected in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
                      r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  <- selected" else "")
-mine$part7.benchmark <- list(rows = rows7, selected = selected)
+by_auc <- ranked(setNames(sapply(rows7, `[[`, "cv_auc"), names(cls_models)))
+mine$part7.benchmark <- list(rows = rows7, selected = selected, highest_cv_accuracy = ranked(score)[1], within_tolerance = as.list(within_1_percent(score)), ranking_cv_accuracy = ranked(score), ranking_cv_auc = by_auc, auc_ranks_same = identical(ranked(score), by_auc))
 mine$part7.cv_gaps <- list(within_1_percent = 100 * tolerance * max(cv), gap = as.list(100 * (max(cv) - cv)))      # Figure 7.1's dot plot, in points
 mine$part7.out_of_sample_error <- setNames(lapply(rows7, function(r) 1 - r$holdout_accuracy), names(cls_models))
 at <- if (is.null(page)) threshold else page$results$part7.holdout$threshold
@@ -577,6 +602,9 @@ part8$summary <- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit", "r
   list(tuned_value = cur$tuned_value, part7_value = if (is.na(m[2])) cls_k else 0, tied_settings = length(cur$tied_values), cv_accuracy_before = cur$cv_accuracy[i0], cv_accuracy_after = cur$cv_accuracy[i], holdout_accuracy_before = b$holdout_accuracy,
        holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
 })
+order8 <- tuned_ranking(c("lpm", "lpm", "logit", "logit", "probit", "probit", "knn"), c("ridge", "lasso", "ridge", "lasso", "ridge", "lasso", NA), sapply(part8$summary, `[[`, "cv_accuracy_before"), sapply(part8$summary, `[[`, "cv_accuracy_after"),
+                        as.list(substr(cls_models, 1, 2)), -1, 1e-12)
+part8$ranking_cv_accuracy <- list(part7 = order8$before, tuned = order8$tuned, changed = order8$changed)
 mine$part8.tuning <- part8
 mine$part8.changes <- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
@@ -614,8 +642,8 @@ stability_regression <- function(st) {
     curves = list(ratings = ratings_at, values = values, span = lapply(values, function(v) apply(do.call(rbind, v), 2, function(x) max(x) - min(x))))))
 }
 stability_classification <- function(st) stability(lapply(seed_partitions(nrow(games), st), function(p) {
-  cv <- sapply(cross_validate_classification(p), function(left_out) fold_mean(mapply(accuracy, left_out, p$folds))); f <- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
-  list(selected = select_classification(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
+  fold_accuracy <- lapply(cross_validate_classification(p), function(left_out) mapply(accuracy, left_out, p$folds)); cv <- sapply(fold_accuracy, mean); f <- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
+  list(selected = select_classification(sapply(fold_accuracy, fold_score, sizes = lengths(p$folds)), sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
 }), names(cls_models))
 
 # The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
