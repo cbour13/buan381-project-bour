@@ -42,7 +42,7 @@ TUNE_LOO_K = 10                       # folds for tuning when the benchmark uses
 LAMBDAS = [0.0] + [float(f"{10 ** (j / 10 - 3):.12g}") for j in range(51)]    # 0, then 0.001 to 100
 KNOT_GRID = list(range(6))
 REG_K_GRID = list(range(1, 202, 2))
-CLS_K_GRID = list(range(1, 76, 2))
+CLS_K_GRID = REG_K_GRID
 
 files = {Path(a).suffix: Path(a) for a in sys.argv[1:]}
 PAGE = None
@@ -165,6 +165,12 @@ def setting_averages(x, y):
 def win_rate(won):
     """Games, White wins and White's win rate in one group."""
     return {"n": len(won), "wins": int(won.sum()), "rate": won.mean() if len(won) else None}
+
+
+def fold_mean(v):
+    """The mean of the fold accuracies, added from the first fold to the last as on the page. np.mean and
+    Python's sum round differently, which can separate two models whose accuracies are exactly equal."""
+    return np.add.accumulate(np.asarray(v, float))[-1] / len(v)
 
 
 def least_squares(X, y, w=None):
@@ -360,7 +366,8 @@ def fit_key(rows, columns_of):
     """Least squares on functions of z, White's rating standardized with the rows' mean and SD."""
     m, sd = rating[rows].mean(), rating[rows].std(ddof=1)
     beta = least_squares(columns_of((rating[rows] - m) / sd, m, sd), reg_y[rows])
-    return {"beta": beta, "mean": m, "sd": sd, "params": len(beta), "predict": lambda rs: columns_of((rating[rs] - m) / sd, m, sd) @ beta}
+    return {"beta": beta, "mean": m, "sd": sd, "params": len(beta), "predict": lambda rs: columns_of((rating[rs] - m) / sd, m, sd) @ beta,
+            "curve": lambda ratings: columns_of((np.asarray(ratings, float) - m) / sd, m, sd) @ beta}
 
 
 def fit_poly(rows, degree):
@@ -436,6 +443,9 @@ for i, label, _ in REG_MODELS:                                           # the h
 average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
 baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
 print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.fold_rmse"] = {"folds": len(part["folds"])}                      # Figure 3.1's lower chart; none for leave-one-out
+if len(part["folds"]) <= 10:
+    MINE["part3.fold_rmse"]["rmse"] = {f"deg{d}": np.sqrt(fold_mse[f"deg{d}"]) for d in (1, 2, 3, 4)}
 MINE["part3.cv_gaps"] = {"within_1_percent": TOLERANCE * min(cv.values()), "gap": {i: v - min(cv.values()) for i, v in cv.items()}}     # Figure 3.2's dot plot
 MINE["part2.powers"] = {"largest_z4": np.max(np.abs(fits["spline"]["knots_z"])) ** 4}
 MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
@@ -662,7 +672,7 @@ def select_classification(cv, params):
 
 
 fold_acc, pooled = cross_validate_classification(part)
-cv, rows7, preds = {m: np.mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
+cv, rows7, preds = {m: fold_mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
 for m in CLS_MODELS:
     p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
     preds[m] = p_ho
@@ -741,24 +751,74 @@ part8["summary"] = rows8
 MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero <= 1e-8 else 'FAILS'})")
 
-# ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
-# Parts 3 and 7 say how the selection turns out over seeds 381 to 400, at 70% training rows, K = 5
-# and the default knots and k. The page doesn't compute these counts, so they are checked against the text.
-print("\nSeeds 381 to 400, 70% training rows, K = 5")
-saved = KNOTS, REG_K
-KNOTS, REG_K = 3, 15
-last, picks, cls_picks = 0, [], []
-for seed in range(381, 401):
-    p = make_partition(len(acpl), seed, 70, 5)
-    _, c = cross_validate_regression(p)
-    last += max(c, key=c.get) == "knn"
-    picks.append(select_regression(c, {"deg1": 2, "deg2": 3, "deg3": 4, "deg4": 5, "spline": 5, "linear": 8, "knn": len(p["train"]) / REG_K}))
-    p = make_partition(len(games), seed, 70, 5)
-    c = {m: np.mean(v) for m, v in cross_validate_classification(p)[0].items()}
-    cls_picks.append(select_classification(c, {"lpm": 7, "logit": 7, "probit": 7, "knn": len(p["train"]) / CLS_K}))
-KNOTS, REG_K = saved
-SEEDS = {"knn_last": last, "degree_1_selected": picks.count("deg1"), "classifier_selected": {m: cls_picks.count(m) for m in CLS_MODELS}}
-seeds_agree = last == 20 and SEEDS["degree_1_selected"] == 18 and min(SEEDS["classifier_selected"].values()) >= 1
+# ================================================================ STABILITY ACROSS PARTITIONS
+# The last panels of Parts 3 and 7 repeat the whole benchmark on a run of seeds. The holdout rows only report.
+RATINGS = [500, 1000, 1500, 2000, 2500, 3000]                            # where results.json records each fitted curve
+
+
+def stability_settings(task, key):
+    """The page's settings for the panel, or None if it had not been run; without the page, 20 seeds at this script's settings."""
+    if PAGE:
+        return PAGE["results"].get(key, {}).get("settings")
+    s = SETTINGS[task]
+    if s["k"] == "n":
+        return None
+    own = {"interior_knots": KNOTS, "knn_k": REG_K} if task == "regression" else {"threshold": THRESHOLD, "knn_k": CLS_K}
+    return {"first_seed": s["seed"], "seeds": 20, "train_share": s["share"] / 100, "leave_one_out": False, "k_folds": s["k"], **own}
+
+
+def seed_partitions(n, st):
+    """The partition of each seed, from the first one on (past the largest seed, on from 0)."""
+    return [make_partition(n, (st["first_seed"] + i) % 2 ** 32, round(100 * st["train_share"]), "n" if st["leave_one_out"] else st["k_folds"]) for i in range(st["seeds"])]
+
+
+def stability(runs, models):
+    """How often each model is selected, and its values over the seeds with their median and range."""
+    spread = lambda v: {"median": np.median(v), "lowest": min(v), "highest": max(v)}
+    values = {k: {m: [r[k][m] for r in runs] for m in models} for k in ("cv", "holdout")}
+    picked = [r["selected"] for r in runs]
+    return {"selected_by_seed": picked, "selected": {m: picked.count(m) for m in models}, **values, "summary": {m: {k: spread(values[k][m]) for k in values} for m in models}}
+
+
+def stability_regression(st):
+    global KNOTS, REG_K
+    saved, runs = (KNOTS, REG_K), []
+    KNOTS, REG_K = st["interior_knots"], st["knn_k"]
+    for p in seed_partitions(len(acpl), st):
+        c, f = cross_validate_regression(p)[1], {i: fit(p["train"]) for i, _, fit in REG_MODELS}
+        runs.append({"selected": select_regression(c, {i: f[i]["params"] for i in f}), "cv": c, "holdout": {i: rmse(f[i]["predict"](p["holdout"]), p["holdout"]) for i in f},
+                     "curves": {i: f[i]["curve"](RATINGS) for i in ("deg1", "deg2", "deg3", "deg4", "spline")}})
+    KNOTS, REG_K = saved
+    ids, curves = [i for i, _, _ in REG_MODELS], {i: np.array([r["curves"][i] for r in runs]) for i in runs[0]["curves"]}
+    return {**stability(runs, ids), "highest_cv_error": {i: sum(r["cv"][i] == max(r["cv"].values()) for r in runs) for i in ids},
+            "curves": {"ratings": RATINGS, "values": curves, "span": {i: v.max(axis=0) - v.min(axis=0) for i, v in curves.items()}}}
+
+
+def stability_classification(st):
+    runs = []
+    for p in seed_partitions(len(games), st):
+        c, f = {m: fold_mean(v) for m, v in cross_validate_classification(p)[0].items()}, {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
+        runs.append({"selected": select_classification(c, {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
+    return stability(runs, list(CLS_MODELS))
+
+
+# The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
+QUOTED = {"first_seed": 381, "seeds": 20, "train_share": 0.7, "leave_one_out": False, "k_folds": 5}
+quoted = {}
+for task, key, run, own in (("regression", "part3.stability", stability_regression, {"interior_knots": 3, "knn_k": 15}),
+                            ("classification", "part7.stability", stability_classification, {"threshold": 0.5, "knn_k": 25})):
+    st = stability_settings(task, key)
+    if st:
+        MINE[key] = run(st)
+        print(f"\nStability, {task}, seeds {st['first_seed']} to {(st['first_seed'] + st['seeds'] - 1) % 2 ** 32} (Figure{'s 3.8 and 3.9' if task == 'regression' else ' 7.5'})")
+        for m, s in MINE[key]["summary"].items():
+            print(f"  {m:7s} selected {MINE[key]['selected'][m]:3d} of {st['seeds']}   cross-validated median {s['cv']['median']:.4f} ({s['cv']['lowest']:.4f} to {s['cv']['highest']:.4f})"
+                  f"   holdout median {s['holdout']['median']:.4f} ({s['holdout']['lowest']:.4f} to {s['holdout']['highest']:.4f})")
+    quoted[task] = MINE[key] if st == {**QUOTED, **own} else run({**QUOTED, **own})
+last, picks, cls_picks = quoted["regression"]["highest_cv_error"]["knn"], quoted["regression"]["selected"], quoted["classification"]["selected"]
+SEEDS = {"knn_last": last, "degree_1_selected": picks["deg1"], "classifier_selected": cls_picks}
+seeds_agree = last == 20 and picks["deg1"] == 18 and min(cls_picks.values()) >= 1
+print("\nThe counts that the text quotes, seeds 381 to 400, 70% training rows, K = 5")
 print(f"  k-nearest neighbors last by cross-validated error: {last} of 20 (text: always)")
 print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
@@ -839,6 +899,8 @@ def numbers(value, path):
 
 
 passed = sklearn_agrees and seeds_agree and clocks_agree
+if PAGE and not all(k in PAGE["results"] for k in ("part3.stability", "part7.stability")):
+    print("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.")
 if PAGE:
     other, total, checked = PAGE.get("source", "the page"), 0, set()
     print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")

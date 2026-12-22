@@ -33,7 +33,7 @@ tune_loo_k <- 10                           # folds for tuning when the benchmark
 lambdas <- c(0, signif(10^((0:50) / 10 - 3), 12))                         # 0, then 0.001 to 100
 knot_grid <- 0:5
 reg_k_grid <- seq(1, 201, by = 2)
-cls_k_grid <- seq(1, 75, by = 2)
+cls_k_grid <- reg_k_grid
 
 save_at <- match("--save", args)
 save_to <- if (is.na(save_at)) NULL else args[save_at + 1]
@@ -106,8 +106,8 @@ partitions <- function(n, task) {                                         # the 
     loaded <- list(train = sort(e$row), holdout = setdiff(1:n, e$row), folds = lapply(1:max(e$fold), function(f) sort(e$row[e$fold == f])))
     if (!isTRUE(all.equal(loaded, part))) stop(csv_file[1], ": the ", task, " rows or folds differ from the partition rebuilt from seed ", s$seed)
     part <- loaded
-    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %d", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
-  } else say("Partition, %s: rebuilt from seed %d (no partition.csv)", task, s$seed)
+    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %.0f", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
+  } else say("Partition, %s: rebuilt from seed %.0f (no partition.csv)", task, s$seed)
   list(part = part, tune = if (s$k == "n") make_partition(n, s$seed, s$share, tune_loo_k) else part)
 }
 estimation <- function(part, left) setdiff(part$train, left)              # fold rows left out: estimate on the others
@@ -138,6 +138,9 @@ bin_edges <- function(x, full = FALSE) {
   while (tail(edges, 1) <= q[2]) edges <- c(edges, signif(tail(edges, 1) + step, 12))
   edges
 }
+# The mean of the fold accuracies, added from the first fold to the last as on the page. R's mean()
+# corrects its rounding, which can separate two models whose accuracies are exactly equal.
+fold_mean <- function(v) Reduce(`+`, v) / length(v)
 # Games, White wins and White's win rate in one group.
 win_rate <- function(won) list(n = length(won), wins = sum(won), rate = if (length(won)) mean(won) else NA)
 least_squares <- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
@@ -291,7 +294,8 @@ fit_key <- function(rows, columns_of) {
   m <- mean(rating[rows]); s <- sd(rating[rows])
   X <- function(rs) { z <- (rating[rs] - m) / s; matrix(columns_of(z, m, s), nrow = length(z)) }
   beta <- least_squares(X(rows), reg_y[rows])
-  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta))
+  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta),
+       curve = function(ratings) { z <- (ratings - m) / s; drop(matrix(columns_of(z, m, s), nrow = length(z)) %*% beta) })
 }
 fit_poly <- function(rows, degree) fit_key(rows, function(z, m, s) poly_columns(z, degree))
 # Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped.
@@ -314,7 +318,7 @@ reg_models <- list(deg1 = function(r) fit_poly(r, 1), deg2 = function(r) fit_pol
                    spline = function(r) fit_spline(r, knots), linear = fit_linear, knn = function(r) fit_knn(r, reg_k))
 fits <- lapply(reg_models, function(f) f(train))
 
-say("\nPart 2. Regression: the models (seed %d, %d training games)", settings$regression$seed, length(train))
+say("\nPart 2. Regression: the models (seed %.0f, %d training games)", settings$regression$seed, length(train))
 for (i in names(fits)[1:6]) say("  %-7s %s", i, paste(sprintf("%.4f", fits[[i]]$beta), collapse = " "))
 mine$part2.models <- list(
   estimated_on = list(n_train = length(train)),
@@ -343,6 +347,7 @@ for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-va
 average <- mean(reg_y[train])                                             # the line under the table: the average as every prediction
 baseline <- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
 with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.fold_rmse <- c(list(folds = length(part$folds)), if (length(part$folds) <= 10) list(rmse = lapply(fold_mse[1:4], sqrt)))      # Figure 3.1's lower chart; none for leave-one-out
 mine$part3.cv_gaps <- list(within_1_percent = tolerance * min(cv), gap = as.list(cv - min(cv)))                 # Figure 3.2's dot plot
 mine$part2.powers <- list(largest_z4 = max(abs(fits$spline$knots_z))^4)
 mine$part3.benchmark <- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
@@ -476,7 +481,7 @@ fit_classifier <- function(rows, model) {
 cls_models <- c(lpm = "M1 Linear probability model", logit = "M2 Logit", probit = "M3 Probit", knn = "M4 k-nearest neighbors")
 fits <- sapply(names(cls_models), function(m) fit_classifier(train, m), simplify = FALSE)
 
-say("\nPart 6. Classification: the models (seed %d, %d training games, standardized inputs)", settings$classification$seed, length(train))
+say("\nPart 6. Classification: the models (seed %.0f, %d training games, standardized inputs)", settings$classification$seed, length(train))
 say("  %-18s %9s %9s %9s  M2 / M3", "term", "M1", "M2", "M3")
 term_names <- c("(intercept)", cls_numeric, "bullet", "rapid_classical")
 for (j in 1:7) say("  %-18s %9.4f %9.4f %9.4f  %6.2f", term_names[j], fits$lpm$beta[j], fits$logit$beta[j], fits$probit$beta[j], fits$logit$beta[j] / fits$probit$beta[j])
@@ -521,7 +526,7 @@ rows7 <- lapply(names(cls_models), function(m) {
   pooled <- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
   p_in <- fits[[m]]$predict(train); p_ho <- fits[[m]]$predict(hold)
   fold_accuracy <- mapply(accuracy, left_out, part$folds)
-  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) <= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
+  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) <= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = fold_mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
        in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold)))
 })
 cv <- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params <- sapply(fits, function(f) f$params)
@@ -576,26 +581,65 @@ mine$part8.tuning <- part8
 mine$part8.changes <- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
 
-# ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
-# Parts 3 and 7 say how the selection turns out over seeds 381 to 400, at 70% training rows, K = 5
-# and the default knots and k. The page doesn't compute these counts, so they are checked against the text.
-cat("\nSeeds 381 to 400, 70% training rows, K = 5\n")
-kept <- c(knots, reg_k); knots <- 3; reg_k <- 15
-picks <- lapply(381:400, function(seed) {
-  p <- make_partition(nrow(acpl), seed, 70, 5)
-  cv <- sapply(cross_validate_regression(p), function(v) sqrt(mean(v)))
-  q <- make_partition(nrow(games), seed, 70, 5)
-  acc <- sapply(cross_validate_classification(q), function(left_out) mean(mapply(accuracy, left_out, q$folds)))
-  list(last = names(which.max(cv)), reg = select_regression(cv, c(deg1 = 2, deg2 = 3, deg3 = 4, deg4 = 5, spline = 5, linear = 8, knn = length(p$train) / reg_k)),
-       cls = select_classification(acc, c(lpm = 7, logit = 7, probit = 7, knn = length(q$train) / cls_k)))
-})
-knots <- kept[1]; reg_k <- kept[2]
-classes_picked <- sapply(names(cls_models), function(m) sum(sapply(picks, `[[`, "cls") == m))
-seeds <- list(knn_last = sum(sapply(picks, `[[`, "last") == "knn"), degree_1_selected = sum(sapply(picks, `[[`, "reg") == "deg1"), classifier_selected = as.list(classes_picked))
-seeds_agree <- seeds$knn_last == 20 && seeds$degree_1_selected == 18 && min(classes_picked) >= 1
+# ================================================================ STABILITY ACROSS PARTITIONS
+# The last panels of Parts 3 and 7 repeat the whole benchmark on a run of seeds. The holdout rows only report.
+ratings_at <- c(500, 1000, 1500, 2000, 2500, 3000)                        # where results.json records each fitted curve
+# The page's settings for the panel, or NULL if it had not been run; without the page, 20 seeds at this script's settings.
+stability_settings <- function(task, key) {
+  if (!is.null(page)) return(page$results[[key]]$settings)
+  s <- settings[[task]]
+  if (s$k == "n") return(NULL)
+  c(list(first_seed = s$seed, seeds = 20, train_share = s$share / 100, leave_one_out = FALSE, k_folds = s$k),
+    if (task == "regression") list(interior_knots = knots, knn_k = reg_k) else list(threshold = threshold, knn_k = cls_k))
+}
+# The partition of each seed, from the first one on (past the largest seed, on from 0).
+seed_partitions <- function(n, st) lapply(seq_len(st$seeds) - 1, function(i) make_partition(n, (st$first_seed + i) %% two32, round(100 * st$train_share), if (st$leave_one_out) "n" else st$k_folds))
+# How often each model is selected, and its values over the seeds with their median and range.
+stability <- function(runs, models) {
+  values <- function(k) sapply(models, function(m) sapply(runs, function(r) r[[k]][[m]]), simplify = FALSE)
+  cv <- values("cv"); holdout <- values("holdout"); picked <- sapply(runs, `[[`, "selected")
+  spread <- function(v) list(median = median(v), lowest = min(v), highest = max(v))
+  list(selected_by_seed = picked, selected = sapply(models, function(m) sum(picked == m), simplify = FALSE), cv = cv, holdout = holdout,
+       summary = sapply(models, function(m) list(cv = spread(cv[[m]]), holdout = spread(holdout[[m]])), simplify = FALSE))
+}
+stability_regression <- function(st) {
+  kept <- c(knots, reg_k); knots <<- st$interior_knots; reg_k <<- st$knn_k
+  runs <- lapply(seed_partitions(nrow(acpl), st), function(p) {
+    cv <- sapply(cross_validate_regression(p), function(v) sqrt(mean(v))); f <- lapply(reg_models, function(fit) fit(p$train))
+    list(selected = select_regression(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) rmse(x$predict(p$holdout), p$holdout)), curves = lapply(f[1:5], function(x) x$curve(ratings_at)))
+  })
+  knots <<- kept[1]; reg_k <<- kept[2]
+  values <- sapply(names(reg_models)[1:5], function(m) lapply(runs, function(r) r$curves[[m]]), simplify = FALSE)
+  c(stability(runs, names(reg_models)), list(highest_cv_error = sapply(names(reg_models), function(m) sum(sapply(runs, function(r) r$cv[[m]] == max(r$cv))), simplify = FALSE),
+    curves = list(ratings = ratings_at, values = values, span = lapply(values, function(v) apply(do.call(rbind, v), 2, function(x) max(x) - min(x))))))
+}
+stability_classification <- function(st) stability(lapply(seed_partitions(nrow(games), st), function(p) {
+  cv <- sapply(cross_validate_classification(p), function(left_out) fold_mean(mapply(accuracy, left_out, p$folds))); f <- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
+  list(selected = select_classification(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
+}), names(cls_models))
+
+# The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
+quoted_at <- list(first_seed = 381, seeds = 20, train_share = 0.7, leave_one_out = FALSE, k_folds = 5)
+stability_at <- list()
+stability_check <- function(task, key, run, own, figure) {
+  st <- stability_settings(task, key); want <- c(quoted_at, own)
+  if (!is.null(st)) {
+    mine[[key]] <<- run(st); stability_at[[key]] <<- st
+    say("\nStability, %s, seeds %.0f to %.0f (%s)", task, st$first_seed, (st$first_seed + st$seeds - 1) %% two32, figure)
+    for (m in names(mine[[key]]$summary)) with(mine[[key]]$summary[[m]], say("  %-7s selected %3d of %d   cross-validated median %.4f (%.4f to %.4f)   holdout median %.4f (%.4f to %.4f)", m, mine[[key]]$selected[[m]], as.integer(st$seeds),
+      cv$median, cv$lowest, cv$highest, holdout$median, holdout$lowest, holdout$highest))
+    if (isTRUE(all.equal(unlist(st[names(want)]), unlist(want)))) return(mine[[key]])
+  }
+  run(want)
+}
+quoted_reg <- stability_check("regression", "part3.stability", stability_regression, list(interior_knots = 3, knn_k = 15), "Figures 3.8 and 3.9")
+quoted_cls <- stability_check("classification", "part7.stability", stability_classification, list(threshold = 0.5, knn_k = 25), "Figure 7.5")
+seeds <- list(knn_last = quoted_reg$highest_cv_error$knn, degree_1_selected = quoted_reg$selected$deg1, classifier_selected = quoted_cls$selected)
+seeds_agree <- seeds$knn_last == 20 && seeds$degree_1_selected == 18 && min(unlist(quoted_cls$selected)) >= 1
+cat("\nThe counts that the text quotes, seeds 381 to 400, 70% training rows, K = 5\n")
 say("  k-nearest neighbors last by cross-validated error: %d of 20 (text: always)", seeds$knn_last)
 say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
-say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), classes_picked, collapse = ", "))
+say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), unlist(quoted_cls$selected), collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
 mine$text.seeds_381_to_400 <- seeds
 
@@ -612,6 +656,7 @@ if (!is.null(save_to)) {
   out$part3.gradient_descent$settings <- gd
   for (i in seq_along(maps)) out$part3.gradient_descent$maps[[i]]$start <- starts[[i]]
   out$part7.holdout$threshold <- at
+  for (key in names(stability_at)) out[[key]]$settings <- stability_at[[key]]
   saved <- lapply(settings, function(s) list(seed = s$seed, train_share = s$share / 100, k = s$k, leave_one_out = s$k == "n"))
   jsonlite::write_json(list(source = "scripts/replication.R", settings = saved, results = out), save_to, auto_unbox = TRUE, digits = NA, na = "null", null = "null")
   say("\nSaved to %s", save_to)
@@ -640,6 +685,7 @@ numbers <- function(value, path) {
   if (is.numeric(value)) path
 }
 passed <- seeds_agree && clocks_agree
+if (!is.null(page) && !all(c("part3.stability", "part7.stability") %in% names(page$results))) cat("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.\n")
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
   total <- 0; checked <- NULL

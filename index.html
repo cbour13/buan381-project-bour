@@ -45,6 +45,7 @@
   --coef-6: #e63ca0;
   --coef-7: #4a22cc;
   /* Correlation grid: negative violet, zero gray, positive orange */
+  --fold: #9a9a9a;           /* one fold's values, behind the cross-validated one */
   /* All rows, before any partition: neutral gray */
   --all: #757575;
   --div-neg: #6a4ce2;
@@ -999,6 +1000,18 @@ details.more .table-wrap { margin-top: 0.25rem; }
 @media (min-width: 48rem) { .deg-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .deg-panels > div, .gap-figure .panel-row > div { min-width: 0; }
 .gap-figure { margin-top: 1.5rem; }
+.fold-row { align-items: center; }
+.fold-row > div { min-width: 0; }
+.chart .fold-line { fill: none; stroke-width: 1.25; stroke-linejoin: round; }
+/* Stability across partitions: a dot for each partition, and a faint curve for each */
+.chart .strip-cv { fill: var(--ink); fill-opacity: 0.3; }
+.chart .strip-holdout { fill: var(--holdout); fill-opacity: 0.4; }
+.chart .strip-mid { stroke: var(--ink); stroke-width: 3; }
+.chart .seed-curve { fill: none; stroke-width: 1.25; stroke-opacity: 0.4; stroke-linejoin: round; }
+.st-curve-field { max-width: 17rem; }
+#p3-st-seeds, #p7-st-seeds { margin-bottom: 1rem; }
+.st-table thead th.num { white-space: normal; }
+.st-table td.num, .fold-row tbody th { white-space: nowrap; }
 .chart .gap-dot { fill: var(--ink); }
 .chart .gap-stem { stroke: var(--axis); stroke-width: 1.5; }
 .chart .gap-near { fill: var(--ink); fill-opacity: 0.05; }
@@ -1451,6 +1464,16 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       <figure class="figure">
         <p class="hint deg-hint">Each panel has its own vertical scale: compare the shapes, not the heights.</p>
         <div class="deg-panels" id="p3-deg-panels"></div>
+        <div class="panel-row fold-row" id="p3-folds">
+          <div>
+            <h4 class="mini-title">Cross-validated error, fold by fold</h4>
+            <div id="p3-fold-chart"></div>
+          </div>
+          <div class="table-wrap" role="region" aria-label="Cross-validated error, fold by fold" tabindex="0">
+            <table class="mini-table" id="p3-fold-table"></table>
+          </div>
+        </div>
+        <p class="note" id="p3-folds-none" hidden>With leave-one-out each fold is a single game, so there are no fold values to show.</p>
         <figcaption id="p3-deg-caption"></figcaption>
       </figure>
       <figure class="figure gap-figure">
@@ -1604,6 +1627,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         </figure>
       </div>
     </div>
+
+    <div data-stability-panel="p3"></div>
   </div>
 </section>
 
@@ -2130,6 +2155,16 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <div id="p7-gap-chart"></div>
           </div>
         </div>
+        <div class="panel-row fold-row" id="p7-folds">
+          <div>
+            <h4 class="mini-title">Cross-validated accuracy, fold by fold</h4>
+            <div id="p7-fold-chart"></div>
+          </div>
+          <div class="table-wrap" role="region" aria-label="Cross-validated accuracy, fold by fold" tabindex="0">
+            <table class="mini-table" id="p7-fold-table"></table>
+          </div>
+        </div>
+        <p class="note" id="p7-folds-none" hidden>With leave-one-out each fold is a single game, so there are no fold values to show.</p>
         <figcaption id="p7-bars-caption"></figcaption>
       </figure>
       <p class="status" role="status"></p>
@@ -2267,6 +2302,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       </div>
       <p class="status" role="status"></p>
     </div>
+
+    <div data-stability-panel="p7"></div>
   </div>
 </section>
 
@@ -2308,8 +2345,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             </div>
             <div class="field tune-slider" id="p8-k-field">
               <label class="field-label" for="p8-k"><span>Neighbors <var>k</var></span><output id="p8-k-out" for="p8-k"></output></label>
-              <input type="range" id="p8-k" min="0" max="37" step="1" aria-describedby="p8-hint">
-              <div class="range-ends" aria-hidden="true"><span>1</span><span>75</span></div>
+              <input type="range" id="p8-k" min="0" max="100" step="1" aria-describedby="p8-hint">
+              <div class="range-ends" aria-hidden="true"><span>1</span><span>201</span></div>
             </div>
           </div>
           <p class="hint" id="p8-hint"></p>
@@ -2452,7 +2489,7 @@ tune_loo_k &lt;- 10                           # folds for tuning when the benchm
 lambdas &lt;- c(0, signif(10^((0:50) / 10 - 3), 12))                         # 0, then 0.001 to 100
 knot_grid &lt;- 0:5
 reg_k_grid &lt;- seq(1, 201, by = 2)
-cls_k_grid &lt;- seq(1, 75, by = 2)
+cls_k_grid &lt;- reg_k_grid
 
 save_at &lt;- match("--save", args)
 save_to &lt;- if (is.na(save_at)) NULL else args[save_at + 1]
@@ -2525,8 +2562,8 @@ partitions &lt;- function(n, task) {                                         # t
     loaded &lt;- list(train = sort(e$row), holdout = setdiff(1:n, e$row), folds = lapply(1:max(e$fold), function(f) sort(e$row[e$fold == f])))
     if (!isTRUE(all.equal(loaded, part))) stop(csv_file[1], ": the ", task, " rows or folds differ from the partition rebuilt from seed ", s$seed)
     part &lt;- loaded
-    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %d", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
-  } else say("Partition, %s: rebuilt from seed %d (no partition.csv)", task, s$seed)
+    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %.0f", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
+  } else say("Partition, %s: rebuilt from seed %.0f (no partition.csv)", task, s$seed)
   list(part = part, tune = if (s$k == "n") make_partition(n, s$seed, s$share, tune_loo_k) else part)
 }
 estimation &lt;- function(part, left) setdiff(part$train, left)              # fold rows left out: estimate on the others
@@ -2557,6 +2594,9 @@ bin_edges &lt;- function(x, full = FALSE) {
   while (tail(edges, 1) &lt;= q[2]) edges &lt;- c(edges, signif(tail(edges, 1) + step, 12))
   edges
 }
+# The mean of the fold accuracies, added from the first fold to the last as on the page. R's mean()
+# corrects its rounding, which can separate two models whose accuracies are exactly equal.
+fold_mean &lt;- function(v) Reduce(`+`, v) / length(v)
 # Games, White wins and White's win rate in one group.
 win_rate &lt;- function(won) list(n = length(won), wins = sum(won), rate = if (length(won)) mean(won) else NA)
 least_squares &lt;- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
@@ -2710,7 +2750,8 @@ fit_key &lt;- function(rows, columns_of) {
   m &lt;- mean(rating[rows]); s &lt;- sd(rating[rows])
   X &lt;- function(rs) { z &lt;- (rating[rs] - m) / s; matrix(columns_of(z, m, s), nrow = length(z)) }
   beta &lt;- least_squares(X(rows), reg_y[rows])
-  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta))
+  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta),
+       curve = function(ratings) { z &lt;- (ratings - m) / s; drop(matrix(columns_of(z, m, s), nrow = length(z)) %*% beta) })
 }
 fit_poly &lt;- function(rows, degree) fit_key(rows, function(z, m, s) poly_columns(z, degree))
 # Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped.
@@ -2733,7 +2774,7 @@ reg_models &lt;- list(deg1 = function(r) fit_poly(r, 1), deg2 = function(r) fit_
                    spline = function(r) fit_spline(r, knots), linear = fit_linear, knn = function(r) fit_knn(r, reg_k))
 fits &lt;- lapply(reg_models, function(f) f(train))
 
-say("\nPart 2. Regression: the models (seed %d, %d training games)", settings$regression$seed, length(train))
+say("\nPart 2. Regression: the models (seed %.0f, %d training games)", settings$regression$seed, length(train))
 for (i in names(fits)[1:6]) say("  %-7s %s", i, paste(sprintf("%.4f", fits[[i]]$beta), collapse = " "))
 mine$part2.models &lt;- list(
   estimated_on = list(n_train = length(train)),
@@ -2762,6 +2803,7 @@ for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-va
 average &lt;- mean(reg_y[train])                                             # the line under the table: the average as every prediction
 baseline &lt;- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
 with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.fold_rmse &lt;- c(list(folds = length(part$folds)), if (length(part$folds) &lt;= 10) list(rmse = lapply(fold_mse[1:4], sqrt)))      # Figure 3.1's lower chart; none for leave-one-out
 mine$part3.cv_gaps &lt;- list(within_1_percent = tolerance * min(cv), gap = as.list(cv - min(cv)))                 # Figure 3.2's dot plot
 mine$part2.powers &lt;- list(largest_z4 = max(abs(fits$spline$knots_z))^4)
 mine$part3.benchmark &lt;- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
@@ -2895,7 +2937,7 @@ fit_classifier &lt;- function(rows, model) {
 cls_models &lt;- c(lpm = "M1 Linear probability model", logit = "M2 Logit", probit = "M3 Probit", knn = "M4 k-nearest neighbors")
 fits &lt;- sapply(names(cls_models), function(m) fit_classifier(train, m), simplify = FALSE)
 
-say("\nPart 6. Classification: the models (seed %d, %d training games, standardized inputs)", settings$classification$seed, length(train))
+say("\nPart 6. Classification: the models (seed %.0f, %d training games, standardized inputs)", settings$classification$seed, length(train))
 say("  %-18s %9s %9s %9s  M2 / M3", "term", "M1", "M2", "M3")
 term_names &lt;- c("(intercept)", cls_numeric, "bullet", "rapid_classical")
 for (j in 1:7) say("  %-18s %9.4f %9.4f %9.4f  %6.2f", term_names[j], fits$lpm$beta[j], fits$logit$beta[j], fits$probit$beta[j], fits$logit$beta[j] / fits$probit$beta[j])
@@ -2940,7 +2982,7 @@ rows7 &lt;- lapply(names(cls_models), function(m) {
   pooled &lt;- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
   p_in &lt;- fits[[m]]$predict(train); p_ho &lt;- fits[[m]]$predict(hold)
   fold_accuracy &lt;- mapply(accuracy, left_out, part$folds)
-  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) &lt;= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
+  c(list(id = m), count_of(m, fits[[m]]$params), if (length(part$folds) &lt;= 10) list(fold_accuracy = fold_accuracy), list(in_sample_accuracy = accuracy(p_in, train), cv_accuracy = fold_mean(fold_accuracy), holdout_accuracy = accuracy(p_ho, hold),
        in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold)))
 })
 cv &lt;- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params &lt;- sapply(fits, function(f) f$params)
@@ -2995,26 +3037,65 @@ mine$part8.tuning &lt;- part8
 mine$part8.changes &lt;- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
 
-# ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
-# Parts 3 and 7 say how the selection turns out over seeds 381 to 400, at 70% training rows, K = 5
-# and the default knots and k. The page doesn't compute these counts, so they are checked against the text.
-cat("\nSeeds 381 to 400, 70% training rows, K = 5\n")
-kept &lt;- c(knots, reg_k); knots &lt;- 3; reg_k &lt;- 15
-picks &lt;- lapply(381:400, function(seed) {
-  p &lt;- make_partition(nrow(acpl), seed, 70, 5)
-  cv &lt;- sapply(cross_validate_regression(p), function(v) sqrt(mean(v)))
-  q &lt;- make_partition(nrow(games), seed, 70, 5)
-  acc &lt;- sapply(cross_validate_classification(q), function(left_out) mean(mapply(accuracy, left_out, q$folds)))
-  list(last = names(which.max(cv)), reg = select_regression(cv, c(deg1 = 2, deg2 = 3, deg3 = 4, deg4 = 5, spline = 5, linear = 8, knn = length(p$train) / reg_k)),
-       cls = select_classification(acc, c(lpm = 7, logit = 7, probit = 7, knn = length(q$train) / cls_k)))
-})
-knots &lt;- kept[1]; reg_k &lt;- kept[2]
-classes_picked &lt;- sapply(names(cls_models), function(m) sum(sapply(picks, `[[`, "cls") == m))
-seeds &lt;- list(knn_last = sum(sapply(picks, `[[`, "last") == "knn"), degree_1_selected = sum(sapply(picks, `[[`, "reg") == "deg1"), classifier_selected = as.list(classes_picked))
-seeds_agree &lt;- seeds$knn_last == 20 &amp;&amp; seeds$degree_1_selected == 18 &amp;&amp; min(classes_picked) &gt;= 1
+# ================================================================ STABILITY ACROSS PARTITIONS
+# The last panels of Parts 3 and 7 repeat the whole benchmark on a run of seeds. The holdout rows only report.
+ratings_at &lt;- c(500, 1000, 1500, 2000, 2500, 3000)                        # where results.json records each fitted curve
+# The page's settings for the panel, or NULL if it had not been run; without the page, 20 seeds at this script's settings.
+stability_settings &lt;- function(task, key) {
+  if (!is.null(page)) return(page$results[[key]]$settings)
+  s &lt;- settings[[task]]
+  if (s$k == "n") return(NULL)
+  c(list(first_seed = s$seed, seeds = 20, train_share = s$share / 100, leave_one_out = FALSE, k_folds = s$k),
+    if (task == "regression") list(interior_knots = knots, knn_k = reg_k) else list(threshold = threshold, knn_k = cls_k))
+}
+# The partition of each seed, from the first one on (past the largest seed, on from 0).
+seed_partitions &lt;- function(n, st) lapply(seq_len(st$seeds) - 1, function(i) make_partition(n, (st$first_seed + i) %% two32, round(100 * st$train_share), if (st$leave_one_out) "n" else st$k_folds))
+# How often each model is selected, and its values over the seeds with their median and range.
+stability &lt;- function(runs, models) {
+  values &lt;- function(k) sapply(models, function(m) sapply(runs, function(r) r[[k]][[m]]), simplify = FALSE)
+  cv &lt;- values("cv"); holdout &lt;- values("holdout"); picked &lt;- sapply(runs, `[[`, "selected")
+  spread &lt;- function(v) list(median = median(v), lowest = min(v), highest = max(v))
+  list(selected_by_seed = picked, selected = sapply(models, function(m) sum(picked == m), simplify = FALSE), cv = cv, holdout = holdout,
+       summary = sapply(models, function(m) list(cv = spread(cv[[m]]), holdout = spread(holdout[[m]])), simplify = FALSE))
+}
+stability_regression &lt;- function(st) {
+  kept &lt;- c(knots, reg_k); knots &lt;&lt;- st$interior_knots; reg_k &lt;&lt;- st$knn_k
+  runs &lt;- lapply(seed_partitions(nrow(acpl), st), function(p) {
+    cv &lt;- sapply(cross_validate_regression(p), function(v) sqrt(mean(v))); f &lt;- lapply(reg_models, function(fit) fit(p$train))
+    list(selected = select_regression(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) rmse(x$predict(p$holdout), p$holdout)), curves = lapply(f[1:5], function(x) x$curve(ratings_at)))
+  })
+  knots &lt;&lt;- kept[1]; reg_k &lt;&lt;- kept[2]
+  values &lt;- sapply(names(reg_models)[1:5], function(m) lapply(runs, function(r) r$curves[[m]]), simplify = FALSE)
+  c(stability(runs, names(reg_models)), list(highest_cv_error = sapply(names(reg_models), function(m) sum(sapply(runs, function(r) r$cv[[m]] == max(r$cv))), simplify = FALSE),
+    curves = list(ratings = ratings_at, values = values, span = lapply(values, function(v) apply(do.call(rbind, v), 2, function(x) max(x) - min(x))))))
+}
+stability_classification &lt;- function(st) stability(lapply(seed_partitions(nrow(games), st), function(p) {
+  cv &lt;- sapply(cross_validate_classification(p), function(left_out) fold_mean(mapply(accuracy, left_out, p$folds))); f &lt;- sapply(names(cls_models), function(m) fit_classifier(p$train, m), simplify = FALSE)
+  list(selected = select_classification(cv, sapply(f, function(x) x$params)), cv = cv, holdout = sapply(f, function(x) accuracy(x$predict(p$holdout), p$holdout)))
+}), names(cls_models))
+
+# The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
+quoted_at &lt;- list(first_seed = 381, seeds = 20, train_share = 0.7, leave_one_out = FALSE, k_folds = 5)
+stability_at &lt;- list()
+stability_check &lt;- function(task, key, run, own, figure) {
+  st &lt;- stability_settings(task, key); want &lt;- c(quoted_at, own)
+  if (!is.null(st)) {
+    mine[[key]] &lt;&lt;- run(st); stability_at[[key]] &lt;&lt;- st
+    say("\nStability, %s, seeds %.0f to %.0f (%s)", task, st$first_seed, (st$first_seed + st$seeds - 1) %% two32, figure)
+    for (m in names(mine[[key]]$summary)) with(mine[[key]]$summary[[m]], say("  %-7s selected %3d of %d   cross-validated median %.4f (%.4f to %.4f)   holdout median %.4f (%.4f to %.4f)", m, mine[[key]]$selected[[m]], as.integer(st$seeds),
+      cv$median, cv$lowest, cv$highest, holdout$median, holdout$lowest, holdout$highest))
+    if (isTRUE(all.equal(unlist(st[names(want)]), unlist(want)))) return(mine[[key]])
+  }
+  run(want)
+}
+quoted_reg &lt;- stability_check("regression", "part3.stability", stability_regression, list(interior_knots = 3, knn_k = 15), "Figures 3.8 and 3.9")
+quoted_cls &lt;- stability_check("classification", "part7.stability", stability_classification, list(threshold = 0.5, knn_k = 25), "Figure 7.5")
+seeds &lt;- list(knn_last = quoted_reg$highest_cv_error$knn, degree_1_selected = quoted_reg$selected$deg1, classifier_selected = quoted_cls$selected)
+seeds_agree &lt;- seeds$knn_last == 20 &amp;&amp; seeds$degree_1_selected == 18 &amp;&amp; min(unlist(quoted_cls$selected)) &gt;= 1
+cat("\nThe counts that the text quotes, seeds 381 to 400, 70% training rows, K = 5\n")
 say("  k-nearest neighbors last by cross-validated error: %d of 20 (text: always)", seeds$knn_last)
 say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
-say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), classes_picked, collapse = ", "))
+say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), unlist(quoted_cls$selected), collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
 mine$text.seeds_381_to_400 &lt;- seeds
 
@@ -3031,6 +3112,7 @@ if (!is.null(save_to)) {
   out$part3.gradient_descent$settings &lt;- gd
   for (i in seq_along(maps)) out$part3.gradient_descent$maps[[i]]$start &lt;- starts[[i]]
   out$part7.holdout$threshold &lt;- at
+  for (key in names(stability_at)) out[[key]]$settings &lt;- stability_at[[key]]
   saved &lt;- lapply(settings, function(s) list(seed = s$seed, train_share = s$share / 100, k = s$k, leave_one_out = s$k == "n"))
   jsonlite::write_json(list(source = "scripts/replication.R", settings = saved, results = out), save_to, auto_unbox = TRUE, digits = NA, na = "null", null = "null")
   say("\nSaved to %s", save_to)
@@ -3059,6 +3141,7 @@ numbers &lt;- function(value, path) {
   if (is.numeric(value)) path
 }
 passed &lt;- seeds_agree &amp;&amp; clocks_agree
+if (!is.null(page) &amp;&amp; !all(c("part3.stability", "part7.stability") %in% names(page$results))) cat("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.\n")
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
   total &lt;- 0; checked &lt;- NULL
@@ -3125,7 +3208,7 @@ TUNE_LOO_K = 10                       # folds for tuning when the benchmark uses
 LAMBDAS = [0.0] + [float(f"{10 ** (j / 10 - 3):.12g}") for j in range(51)]    # 0, then 0.001 to 100
 KNOT_GRID = list(range(6))
 REG_K_GRID = list(range(1, 202, 2))
-CLS_K_GRID = list(range(1, 76, 2))
+CLS_K_GRID = REG_K_GRID
 
 files = {Path(a).suffix: Path(a) for a in sys.argv[1:]}
 PAGE = None
@@ -3248,6 +3331,12 @@ def setting_averages(x, y):
 def win_rate(won):
     """Games, White wins and White's win rate in one group."""
     return {"n": len(won), "wins": int(won.sum()), "rate": won.mean() if len(won) else None}
+
+
+def fold_mean(v):
+    """The mean of the fold accuracies, added from the first fold to the last as on the page. np.mean and
+    Python's sum round differently, which can separate two models whose accuracies are exactly equal."""
+    return np.add.accumulate(np.asarray(v, float))[-1] / len(v)
 
 
 def least_squares(X, y, w=None):
@@ -3443,7 +3532,8 @@ def fit_key(rows, columns_of):
     """Least squares on functions of z, White's rating standardized with the rows' mean and SD."""
     m, sd = rating[rows].mean(), rating[rows].std(ddof=1)
     beta = least_squares(columns_of((rating[rows] - m) / sd, m, sd), reg_y[rows])
-    return {"beta": beta, "mean": m, "sd": sd, "params": len(beta), "predict": lambda rs: columns_of((rating[rs] - m) / sd, m, sd) @ beta}
+    return {"beta": beta, "mean": m, "sd": sd, "params": len(beta), "predict": lambda rs: columns_of((rating[rs] - m) / sd, m, sd) @ beta,
+            "curve": lambda ratings: columns_of((np.asarray(ratings, float) - m) / sd, m, sd) @ beta}
 
 
 def fit_poly(rows, degree):
@@ -3519,6 +3609,9 @@ for i, label, _ in REG_MODELS:                                           # the h
 average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
 baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
 print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.fold_rmse"] = {"folds": len(part["folds"])}                      # Figure 3.1's lower chart; none for leave-one-out
+if len(part["folds"]) &lt;= 10:
+    MINE["part3.fold_rmse"]["rmse"] = {f"deg{d}": np.sqrt(fold_mse[f"deg{d}"]) for d in (1, 2, 3, 4)}
 MINE["part3.cv_gaps"] = {"within_1_percent": TOLERANCE * min(cv.values()), "gap": {i: v - min(cv.values()) for i, v in cv.items()}}     # Figure 3.2's dot plot
 MINE["part2.powers"] = {"largest_z4": np.max(np.abs(fits["spline"]["knots_z"])) ** 4}
 MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
@@ -3745,7 +3838,7 @@ def select_classification(cv, params):
 
 
 fold_acc, pooled = cross_validate_classification(part)
-cv, rows7, preds = {m: np.mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
+cv, rows7, preds = {m: fold_mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
 for m in CLS_MODELS:
     p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
     preds[m] = p_ho
@@ -3824,24 +3917,74 @@ part8["summary"] = rows8
 MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
 
-# ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
-# Parts 3 and 7 say how the selection turns out over seeds 381 to 400, at 70% training rows, K = 5
-# and the default knots and k. The page doesn't compute these counts, so they are checked against the text.
-print("\nSeeds 381 to 400, 70% training rows, K = 5")
-saved = KNOTS, REG_K
-KNOTS, REG_K = 3, 15
-last, picks, cls_picks = 0, [], []
-for seed in range(381, 401):
-    p = make_partition(len(acpl), seed, 70, 5)
-    _, c = cross_validate_regression(p)
-    last += max(c, key=c.get) == "knn"
-    picks.append(select_regression(c, {"deg1": 2, "deg2": 3, "deg3": 4, "deg4": 5, "spline": 5, "linear": 8, "knn": len(p["train"]) / REG_K}))
-    p = make_partition(len(games), seed, 70, 5)
-    c = {m: np.mean(v) for m, v in cross_validate_classification(p)[0].items()}
-    cls_picks.append(select_classification(c, {"lpm": 7, "logit": 7, "probit": 7, "knn": len(p["train"]) / CLS_K}))
-KNOTS, REG_K = saved
-SEEDS = {"knn_last": last, "degree_1_selected": picks.count("deg1"), "classifier_selected": {m: cls_picks.count(m) for m in CLS_MODELS}}
-seeds_agree = last == 20 and SEEDS["degree_1_selected"] == 18 and min(SEEDS["classifier_selected"].values()) &gt;= 1
+# ================================================================ STABILITY ACROSS PARTITIONS
+# The last panels of Parts 3 and 7 repeat the whole benchmark on a run of seeds. The holdout rows only report.
+RATINGS = [500, 1000, 1500, 2000, 2500, 3000]                            # where results.json records each fitted curve
+
+
+def stability_settings(task, key):
+    """The page's settings for the panel, or None if it had not been run; without the page, 20 seeds at this script's settings."""
+    if PAGE:
+        return PAGE["results"].get(key, {}).get("settings")
+    s = SETTINGS[task]
+    if s["k"] == "n":
+        return None
+    own = {"interior_knots": KNOTS, "knn_k": REG_K} if task == "regression" else {"threshold": THRESHOLD, "knn_k": CLS_K}
+    return {"first_seed": s["seed"], "seeds": 20, "train_share": s["share"] / 100, "leave_one_out": False, "k_folds": s["k"], **own}
+
+
+def seed_partitions(n, st):
+    """The partition of each seed, from the first one on (past the largest seed, on from 0)."""
+    return [make_partition(n, (st["first_seed"] + i) % 2 ** 32, round(100 * st["train_share"]), "n" if st["leave_one_out"] else st["k_folds"]) for i in range(st["seeds"])]
+
+
+def stability(runs, models):
+    """How often each model is selected, and its values over the seeds with their median and range."""
+    spread = lambda v: {"median": np.median(v), "lowest": min(v), "highest": max(v)}
+    values = {k: {m: [r[k][m] for r in runs] for m in models} for k in ("cv", "holdout")}
+    picked = [r["selected"] for r in runs]
+    return {"selected_by_seed": picked, "selected": {m: picked.count(m) for m in models}, **values, "summary": {m: {k: spread(values[k][m]) for k in values} for m in models}}
+
+
+def stability_regression(st):
+    global KNOTS, REG_K
+    saved, runs = (KNOTS, REG_K), []
+    KNOTS, REG_K = st["interior_knots"], st["knn_k"]
+    for p in seed_partitions(len(acpl), st):
+        c, f = cross_validate_regression(p)[1], {i: fit(p["train"]) for i, _, fit in REG_MODELS}
+        runs.append({"selected": select_regression(c, {i: f[i]["params"] for i in f}), "cv": c, "holdout": {i: rmse(f[i]["predict"](p["holdout"]), p["holdout"]) for i in f},
+                     "curves": {i: f[i]["curve"](RATINGS) for i in ("deg1", "deg2", "deg3", "deg4", "spline")}})
+    KNOTS, REG_K = saved
+    ids, curves = [i for i, _, _ in REG_MODELS], {i: np.array([r["curves"][i] for r in runs]) for i in runs[0]["curves"]}
+    return {**stability(runs, ids), "highest_cv_error": {i: sum(r["cv"][i] == max(r["cv"].values()) for r in runs) for i in ids},
+            "curves": {"ratings": RATINGS, "values": curves, "span": {i: v.max(axis=0) - v.min(axis=0) for i, v in curves.items()}}}
+
+
+def stability_classification(st):
+    runs = []
+    for p in seed_partitions(len(games), st):
+        c, f = {m: fold_mean(v) for m, v in cross_validate_classification(p)[0].items()}, {m: fit_classifier(p["train"], m) for m in CLS_MODELS}
+        runs.append({"selected": select_classification(c, {m: f[m]["params"] for m in f}), "cv": c, "holdout": {m: accuracy(f[m]["predict"](p["holdout"]), p["holdout"]) for m in f}})
+    return stability(runs, list(CLS_MODELS))
+
+
+# The text of Parts 3 and 7 quotes counts over seeds 381 to 400 at the default settings.
+QUOTED = {"first_seed": 381, "seeds": 20, "train_share": 0.7, "leave_one_out": False, "k_folds": 5}
+quoted = {}
+for task, key, run, own in (("regression", "part3.stability", stability_regression, {"interior_knots": 3, "knn_k": 15}),
+                            ("classification", "part7.stability", stability_classification, {"threshold": 0.5, "knn_k": 25})):
+    st = stability_settings(task, key)
+    if st:
+        MINE[key] = run(st)
+        print(f"\nStability, {task}, seeds {st['first_seed']} to {(st['first_seed'] + st['seeds'] - 1) % 2 ** 32} (Figure{'s 3.8 and 3.9' if task == 'regression' else ' 7.5'})")
+        for m, s in MINE[key]["summary"].items():
+            print(f"  {m:7s} selected {MINE[key]['selected'][m]:3d} of {st['seeds']}   cross-validated median {s['cv']['median']:.4f} ({s['cv']['lowest']:.4f} to {s['cv']['highest']:.4f})"
+                  f"   holdout median {s['holdout']['median']:.4f} ({s['holdout']['lowest']:.4f} to {s['holdout']['highest']:.4f})")
+    quoted[task] = MINE[key] if st == {**QUOTED, **own} else run({**QUOTED, **own})
+last, picks, cls_picks = quoted["regression"]["highest_cv_error"]["knn"], quoted["regression"]["selected"], quoted["classification"]["selected"]
+SEEDS = {"knn_last": last, "degree_1_selected": picks["deg1"], "classifier_selected": cls_picks}
+seeds_agree = last == 20 and picks["deg1"] == 18 and min(cls_picks.values()) &gt;= 1
+print("\nThe counts that the text quotes, seeds 381 to 400, 70% training rows, K = 5")
 print(f"  k-nearest neighbors last by cross-validated error: {last} of 20 (text: always)")
 print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
@@ -3922,6 +4065,8 @@ def numbers(value, path):
 
 
 passed = sklearn_agrees and seeds_agree and clocks_agree
+if PAGE and not all(k in PAGE["results"] for k in ("part3.stability", "part7.stability")):
+    print("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.")
 if PAGE:
     other, total, checked = PAGE.get("source", "the page"), 0, set()
     print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")
@@ -8353,6 +8498,7 @@ function runBusy(panel, message, work) {
 //   request(job)  joins a run that has not started, and replaces one that has: nothing of a
 //                 replaced run is shown. panels[0] carries the message.
 //   wait(message) drops the run and marks the panels as waiting for something earlier.
+//   stop()        drops the run and leaves the panels as they were before it.
 const SLICE_MS = 16;
 // The next task, sooner than setTimeout allows and not held back when the tab is hidden.
 const nextTask = (() => {
@@ -8392,6 +8538,8 @@ function makeRunner(panels) {
       return r.promise;
     },
     wait(message) { drop(); mark(message); },
+    stop() { drop(); panels.forEach(p => clearBusy(p, key)); },
+    busy: () => run !== null,
   };
 }
 
@@ -8406,7 +8554,7 @@ function showProgress(run, [done, total]) {
   }
   const bar = run.row.querySelector("progress");
   bar.max = total; bar.value = done;
-  run.row.querySelector(".run-count").textContent = unit ? `${fmtInt(done)} of ${fmtInt(total)} ${unit}` : `${Math.round(100 * done / total)}%`;
+  run.row.querySelector(".run-count").textContent = unit ? `${fmtInt(Math.floor(done))} of ${fmtInt(total)} ${unit}` : `${Math.round(100 * done / total)}%`;
 }
 function hideProgress(run) {
   if (!run || !run.row) return;
@@ -8463,7 +8611,8 @@ function fingerprint(text) {
    heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
    levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
                   region, emphasis, trace, point })
-   mountChart(el, "dots", { rows, x, near, aria }) draws one dot per row from 0 (see renderDots)
+   mountChart(el, "dots", { rows, x, near, max, aria }) draws one dot per row from 0 (see renderDots)
+   mountChart(el, "strips", { rows, x, cls, head, aria }) draws many values per row (see renderStrips)
    mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
    startLabel, a label on the line at its first point (its box edged in the line's color), and a polygons layer fills shapes,
    items: [{ points: [[x, y], …], cls }].
@@ -8789,21 +8938,24 @@ function renderBars(spec, W) {
 }
 
 // --- Renderer: one dot per row on a horizontal axis from 0, with its value printed ---
-//   { rows: [{ label, value, text, strong, tip }], x: { label, format }, near: { to, label }, aria }
+//   { rows: [{ label, value, text, strong, tip }], x: { label, format }, near: { to, label }, max, aria }
+//   near shades a band from 0 and is optional, as is max, the end of the axis.
 
 function renderDots(spec, W) {
   const rows = spec.rows, names = Math.min(W * 0.4, Math.max(...rows.map(r => r.label.length)) * CHART.charW + 8);
   const lines = rows.map(r => wrapText(r.label, names)), rowH = 34, top = 24, left = Math.round(names) + 12, right = 16;
   const bottom = 28 + (spec.x.label ? 22 : 0), H = top + rowH * rows.length + bottom;
   const textW = Math.max(...rows.map(r => r.text.length)) * CHART.charW + 14;             // a column for the values, right of the plot
-  const hi = Math.max(...rows.map(r => r.value), spec.near.to), count = Math.max(2, Math.round((W - left - right) / 80));
+  const near = spec.near, hi = Math.max(...rows.map(r => r.value), near ? near.to : 0, spec.max || 0), count = Math.max(2, Math.round((W - left - right) / 80));
   const x = scaleLinear([0, hi], [left + 6, W - textW - right]), ticks = tickValues(0, hi, count), base = H - bottom;
   const format = spec.x.format || (v => fmtNum(v, ticks.digits));
   let s = svgOpen(W, H, spec.aria);
-  s += `<rect class="gap-near" x="${r1(x(0))}" y="${top - 6}" width="${r1(x(spec.near.to) - x(0))}" height="${base - top + 6}"/>`;
+  if (near) s += `<rect class="gap-near" x="${r1(x(0))}" y="${top - 6}" width="${r1(x(near.to) - x(0))}" height="${base - top + 6}"/>`;
   for (const v of ticks.values) s += `<line class="gridline" x1="${r1(x(v))}" x2="${r1(x(v))}" y1="${top - 6}" y2="${base}"/><text x="${r1(x(v))}" y="${base + 19}" text-anchor="middle">${esc(format(v))}</text>`;
-  const limit = r1(x(spec.near.to));
-  s += `<line class="ref-line" x1="${limit}" x2="${limit}" y1="${top - 6}" y2="${base}"/><text x="${limit}" y="${top - 11}" text-anchor="middle">${esc(spec.near.label)}</text>`;
+  if (near) {
+    const limit = r1(x(near.to));
+    s += `<line class="ref-line" x1="${limit}" x2="${limit}" y1="${top - 6}" y2="${base}"/><text x="${limit}" y="${top - 11}" text-anchor="middle">${esc(near.label)}</text>`;
+  }
   s += `<line class="axis-line" x1="${r1(x(0))}" x2="${r1(x(hi) + 6)}" y1="${base}" y2="${base}"/>`;
   if (spec.x.label) s += `<text class="axis-title" x="${r1((x(0) + x(hi)) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
   const hover = rows.map((r, i) => {
@@ -8812,6 +8964,39 @@ function renderDots(spec, W) {
       `<line class="gap-stem" x1="${r1(x(0))}" x2="${r1(cx)}" y1="${r1(cy)}" y2="${r1(cy)}"/><circle class="gap-dot" cx="${r1(cx)}" cy="${r1(cy)}" r="5"/>` +
       `<text class="${r.strong ? "direct-label" : ""}" x="${W - 2}" y="${r1(cy + 4)}" text-anchor="end">${esc(r.text)}</text>`;
     return { x: cx, y: cy, tip: r.tip };
+  });
+  return { svg: s + "</svg>", hover };
+}
+
+// --- Renderer: many values per row, with their range and median ---
+//   { rows: [{ label, strong, points: [{ x, tip }], lo, mid, hi, text }], x: { label, format }, cls, head, aria }
+
+function renderStrips(spec, W) {
+  const rows = spec.rows, names = Math.min(W * 0.4, Math.max(...rows.map(r => r.label.length)) * CHART.charW + 8);
+  const lines = rows.map(r => wrapText(r.label, names)), rowH = 34, top = 24, left = Math.round(names) + 12, right = 16;
+  const bottom = 28 + (spec.x.label ? 22 : 0), H = top + rowH * rows.length + bottom, base = H - bottom;
+  const textW = Math.max(spec.head.length, ...rows.map(r => r.text.length)) * CHART.charW + 14;
+  const [lo, hi] = extentOf(rows.flatMap(r => [r.lo, r.hi])), x = scaleLinear([lo, hi], [left + 6, W - textW - right]);
+  // As many ticks as fit without their labels touching.
+  let ticks, format;
+  for (let count = 6; count >= 1; count--) {
+    ticks = tickValues(lo, hi, count);
+    format = spec.x.format || (v => fmtNum(v, ticks.digits));
+    const room = ticks.values.length < 2 ? Infinity : x(ticks.values[1]) - x(ticks.values[0]);
+    if (Math.max(0, ...ticks.values.map(v => format(v).length)) * CHART.charW + 10 <= room) break;
+  }
+  let s = svgOpen(W, H, spec.aria);
+  for (const v of ticks.values) s += `<line class="gridline" x1="${r1(x(v))}" x2="${r1(x(v))}" y1="${top - 6}" y2="${base}"/><text x="${r1(x(v))}" y="${base + 19}" text-anchor="middle">${esc(format(v))}</text>`;
+  s += `<line class="axis-line" x1="${left}" x2="${r1(x(hi) + 6)}" y1="${base}" y2="${base}"/><text x="${W - 2}" y="${top - 11}" text-anchor="end">${esc(spec.head)}</text>`;
+  if (spec.x.label) s += `<text class="axis-title" x="${r1((x(lo) + x(hi)) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
+  const hover = [];
+  rows.forEach((r, i) => {
+    const cy = top + rowH * (i + 0.5), n = lines[i].length, y = r1(cy);
+    s += `<text class="${r.strong ? "direct-label" : ""}" x="0" y="${r1(cy + 4 - 7 * (n - 1))}">${lines[i].map((l, k) => `<tspan x="0" dy="${k ? 14 : 0}">${esc(l)}</tspan>`).join("")}</text>` +
+      `<line class="gap-stem" x1="${r1(x(r.lo))}" x2="${r1(x(r.hi))}" y1="${y}" y2="${y}"/>`;
+    for (const p of r.points) { s += `<circle class="${esc(spec.cls)}" cx="${r1(x(p.x))}" cy="${y}" r="4"/>`; hover.push({ x: x(p.x), y: cy, tip: p.tip }); }
+    s += `<line class="strip-mid" x1="${r1(x(r.mid))}" x2="${r1(x(r.mid))}" y1="${r1(cy - 9)}" y2="${r1(cy + 9)}"/>` +
+      `<text class="${r.strong ? "direct-label" : ""}" x="${W - 2}" y="${r1(cy + 4)}" text-anchor="end">${esc(r.text)}</text>`;
   });
   return { svg: s + "</svg>", hover };
 }
@@ -9052,7 +9237,7 @@ function renderLevels(spec, W, id) {
   };
 }
 
-const RENDERERS = { xy: renderXY, bars: renderBars, dots: renderDots, heatmap: renderHeatmap, levels: renderLevels };
+const RENDERERS = { xy: renderXY, bars: renderBars, dots: renderDots, strips: renderStrips, heatmap: renderHeatmap, levels: renderLevels };
 
 // --- The helpers panels call ---
 
@@ -9968,6 +10153,24 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
   update(PARTITIONS.regression, { now: true });
 })();
 
+// Each fold's value behind the cross-validated one, as lines and as a table (Figures 3.1 and 7.1).
+// models: [{ at, name, folds, cv }], with at the model's place on the horizontal axis.
+function showFolds(prefix, { models, K, x, y, word, note }) {
+  const $ = id => document.getElementById(`${prefix}-${id}`), show = Number.isFinite(K);
+  $("folds").hidden = !show; $("folds-none").hidden = show;
+  if (!show) return;
+  const folds = Array.from({ length: K }, (_, f) => f), nameAt = v => models.find(m => m.at === v).name;
+  const line = (name, cls, color, value, label) => ({ type: "line", name, cls, color, label, markers: true, points: models.map(m => [m.at, value(m)]), tip: (vx, vy) => `${name}, ${nameAt(vx)}: ${y.format(vy)}` });
+  mountChart($("fold-chart"), "xy", {
+    x: { ...x, domain: [models[0].at - 0.25, models.at(-1).at + 0.25], ticks: models.map(m => m.at), nice: false }, y: { label: y.label, format: y.axis },
+    layers: [...folds.map(f => line(`Fold ${f + 1}`, "fold-line", "var(--fold)", m => m.folds[f], `Fold ${f + 1}`)), line(word, "line fit-wide", "var(--ink)", m => m.cv, word)],
+    height: W => Math.round(Math.min(340, Math.max(260, W * 0.55))),
+    aria: `Line plot of the ${note} of each of the ${K} folds for ${models.map(m => m.name).join(", ")}, with the ${word.toLowerCase()} on top. The table beside it gives the values.`,
+  });
+  $("fold-table").innerHTML = `<thead><tr><th scope="col">Model</th>${folds.map(f => `<th scope="col" class="num">Fold ${f + 1}</th>`).join("")}<th scope="col" class="num">${esc(word)}</th></tr></thead><tbody>` +
+    models.map(m => `<tr><th scope="row">${esc(m.name)}</th>${folds.map(f => `<td class="num">${y.format(m.folds[f])}</td>`).join("")}<td class="num"><strong>${y.format(m.cv)}</strong></td></tr>`).join("") + "</tbody>";
+}
+
 /* ---------- Part 3: partition, cross-validation and the benchmark ----------
    All seven candidates use one partition and one set of folds (PARTITIONS.regression).
    Selection uses the cross-validated error only; the holdout error is reported. */
@@ -10085,7 +10288,12 @@ function* benchmarkRegression(part, settings) {
       height: () => 220,
       aria: `Line plot of the ${e.name.toLowerCase()} against polynomial degree, on its own scale: ${degrees.map(r => `degree ${r.degree} ${f2(r[e.key])}`).join(", ")}. The lowest cross-validated error is at degree ${optimal.degree}.`,
     });
-    setCaption($("p3-deg-caption"), `<span class="fig-num">Figure 3.1.</span> The three errors of the four polynomials. The dashed line marks degree ${optimal.degree}, the lowest cross-validated error. Hover over a point for its value.`);
+    setCaption($("p3-deg-caption"), `<span class="fig-num">Figure 3.1.</span> The three errors of the four polynomials. The dashed line marks degree ${optimal.degree}, the lowest cross-validated error. Hover over a point for its value. ` +
+      (b.part.k === "n" ? "" : "The lower chart puts each fold's error behind the cross-validated error: a gray line for each fold, and in ink the square root of the mean of the fold MSEs."));
+    showFolds("p3", {
+      models: degrees.map(r => ({ at: r.degree, name: r.label, folds: Array.from(r.foldMSE, Math.sqrt), cv: r.cv })), K: b.part.k === "n" ? NaN : b.part.K,
+      x: { label: "Polynomial degree", format: v => String(v) }, y: { label: "RMSE (centipawns)", format: f2 }, word: "Cross-validated", note: "RMSE",
+    });
     const compared = [optimal, ...rows.filter(r => r.segment > 1)];
     const cats = compared.map(r => (r === optimal ? `${r.label} (optimal polynomial)` : r.label));
     $("p3-bars-legend").innerHTML = errorLegend("bar");
@@ -10192,6 +10400,8 @@ function* benchmarkRegression(part, settings) {
       predict_training_average: { in_sample_rmse: b.baseline.inSample, cv_rmse: b.baseline.cv, holdout_rmse: b.baseline.holdout },
       optimal_degree: optimal.degree, lowest_cv: best.id, selected: selected.id, selection_rule: "lowest cross-validated RMSE; within 1% of it, fewer parameters (k-NN counts n/k)",
     });
+    const deg = rows.filter(r => r.segment === 1);                                             // Figure 3.1's lower chart
+    reportResults("part3.fold_rmse", { folds: part.K, rmse: part.k === "n" ? undefined : Object.fromEntries(deg.map(r => [r.id, Array.from(r.foldMSE, Math.sqrt)])) });
     reportResults("part3.cv_gaps", { unit: "centipawns", within_1_percent: best.cv * SELECTION_TOLERANCE, gap: Object.fromEntries(rows.map(r => [r.id, r.cv - best.cv])) });       // Figure 3.2's dot plot
   }
 
@@ -12347,7 +12557,12 @@ function boundaryPath(g, id, t, box) {
     setCaption($("p7-bars-caption"), `<span class="fig-num">Figure 7.1.</span> The three accuracies of the four models, at the ${fmtNum(b.settings.threshold, 1)} threshold. ` +
       `The selected model's name is in bold. Bars start at 0, so small differences look small; the table gives the values. ` +
       `For scale, always predicting the more common class scores ${pct(P5_BALANCE.accuracy)} on all 2,000 games (Part 5). ` +
-      `The dot plot gives each model's gap from the highest cross-validated accuracy, ${pct(best.cvAcc)}, in percentage points; the shaded band holds the models within 1% of it, where the selection rule prefers fewer parameters.`, /^The dot plot/);
+      `The dot plot gives each model's gap from the highest cross-validated accuracy, ${pct(best.cvAcc)}, in percentage points; the shaded band holds the models within 1% of it, where the selection rule prefers fewer parameters. ` +
+      (b.part.k === "n" ? "" : "The lower chart puts each fold's accuracy behind the cross-validated accuracy: a gray line for each fold, and in ink their mean."), /^The dot plot/);
+    showFolds("p7", {
+      models: rows.map(r => ({ at: r.num, name: r.short, folds: Array.from(r.foldAcc), cv: r.cvAcc })), K: b.part.k === "n" ? NaN : b.part.K,
+      x: { label: "Model", format: v => `M${v}` }, y: { label: "Accuracy", format: pct, axis: v => `${fmtNum(100 * v, 0)}%` }, word: "Cross-validated", note: "accuracy",
+    });
     // Each model's gap from the best cross-validated accuracy, on a scale that shows it.
     const gap = r => 100 * (best.cvAcc - r.cvAcc), points = v => fmtNum(v, 2);
     mountChart($("p7-gap-chart"), "dots", {
@@ -12652,6 +12867,196 @@ function boundaryPath(g, id, t, box) {
   window.P7_READY = recompute({ now: true });
 })();
 
+/* ---------- Stability across partitions: the last panels of Parts 3 and 7 ----------
+   Run repeats the whole benchmark on a number of partitions: the seeds that start at the page's
+   seed, with its training share, K and settings. It works on partitions of its own, so it changes
+   nothing above. Each model is selected by the page's rule, on cross-validated values only. */
+
+const STABILITY_COUNTS = Object.freeze([20, 50, 100]);
+const CURVE_RATINGS = Object.freeze([500, 1000, 1500, 2000, 2500, 3000]);      // where results.json records each fitted curve
+
+function stabilityPanel({ prefix, part, figs, task, models, words, settings, benchmark, curves }) {
+  document.querySelector(`[data-stability-panel="${prefix}"]`).innerHTML = `
+  <div class="panel" id="${prefix}-stability">
+    <div class="panel-head">
+      <h3>Stability across partitions</h3>
+      <button type="button" class="link-button" id="${prefix}-st-restore">Restore defaults</button>
+    </div>
+    <div class="controls inline">
+      <div class="field">
+        <label for="${prefix}-st-count">Number of seeds</label>
+        <select id="${prefix}-st-count">${STABILITY_COUNTS.map(n => `<option value="${n}">${n}</option>`).join("")}</select>
+      </div>
+      <div class="field"><button type="button" class="btn" id="${prefix}-st-run">Run</button></div>
+    </div>
+    <p class="partition-summary" id="${prefix}-st-seeds" aria-live="polite"></p>
+    <div class="panel-output" id="${prefix}-st-output" hidden>
+      <p class="note" id="${prefix}-st-stale" hidden></p>
+      <figure class="figure">
+        <div class="deg-panels">
+          <div><h4 class="mini-title">Times selected</h4><div id="${prefix}-st-selected"></div></div>
+          <div><h4 class="mini-title">Cross-validated ${words.value}</h4><div id="${prefix}-st-cv"></div></div>
+          <div><h4 class="mini-title">Holdout ${words.value}</h4><div id="${prefix}-st-holdout"></div></div>
+        </div>
+        <figcaption id="${prefix}-st-caption"></figcaption>
+      </figure>
+      <details class="more">
+        <summary>The numbers as a table</summary>
+        <div class="table-wrap" role="region" aria-label="Stability across partitions" tabindex="0"><table class="mini-table" id="${prefix}-st-table"></table></div>
+      </details>${curves ? `
+      <figure class="figure">
+        <div class="field st-curve-field">
+          <label for="${prefix}-st-curve">Fitted curve of</label>
+          <select id="${prefix}-st-curve">${curves.models.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join("")}</select>
+        </div>
+        <div id="${prefix}-st-curve-legend"></div>
+        <div id="${prefix}-st-curve-chart"></div>
+        <figcaption id="${prefix}-st-curve-caption"></figcaption>
+      </figure>` : ""}
+    </div>
+    <p class="status" role="status"></p>
+  </div>`;
+  const $ = id => document.getElementById(`${prefix}-st-${id}`), panel = document.getElementById(`${prefix}-stability`);
+  const runner = makeRunner([panel]), DEFAULTS = { count: STABILITY_COUNTS[0], curve: null };
+  const state = { ...DEFAULTS }, f = words.format;
+  let running = false, shown = null;                    // the last finished run
+  const current = () => ({ seed: SETTINGS[task].seed, sharePct: SETTINGS[task].sharePct, k: SETTINGS[task].k, ...settings() });
+  const seedAt = (from, i) => (from + i) % (SEED_MAX + 1);                      // past the largest seed, on from 0, as Re-partition data does
+  const seedsText = (from, n) => `seeds ${from} to ${seedAt(from, n - 1)}`;
+  const foldsText = k => (k === "n" ? "leave-one-out" : `K\u00a0=\u00a0${k}`);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+  function showControls() {
+    const now = current();
+    $("count").value = state.count;
+    $("count").disabled = running;
+    $("run").textContent = running ? "Stop" : "Run";
+    $("seeds").textContent = `S${seedsText(now.seed, state.count).slice(1)} · training share ${now.sharePct}% · ${foldsText(now.k)}${words.extra ? ` · ${words.extra(now)}` : ""}`;
+    if (!shown) return;
+    const stale = !same(shown.from, now) || shown.runs.length !== state.count;
+    $("stale").hidden = !stale;
+    $("stale").textContent = stale ? `These results are for ${seedsText(shown.from.seed, shown.runs.length)}, a ${shown.from.sharePct}% training share${words.extra ? "," : " and"} ${foldsText(shown.from.k)}${words.extra ? ` and ${words.extra(shown.from)}` : ""}. Press Run to use the settings above.` : "";
+  }
+
+  function run() {
+    const from = current(), count = state.count, benchSettings = settings();
+    running = true;
+    showControls();
+    runner.request({
+      message: `Refitting the ${words.count} models on ${count} partitions…`, sliced: true, progress: { label: `${part}, stability:`, unit: "seeds" },
+      steps: function* () {
+        const runs = [];
+        for (let i = 0; i < count; i++) {
+          const seed = seedAt(from.seed, i), bench = benchmark(makePartition(TASKS[task].data.rows.length, { seed, sharePct: from.sharePct, k: from.k }), benchSettings);
+          let step;
+          while (!(step = bench.next()).done) yield [i + step.value[0] / step.value[1], count];
+          const b = step.value, value = key => Object.fromEntries(b.rows.map(r => [r.id, r[words[key]]]));
+          runs.push({ seed, selected: b.selected.id, cv: value("cv"), holdout: value("holdout"), curves: curves ? curves.read(b) : null });
+          yield [i + 1, count];
+        }
+        shown = { from, runs, summary: summarize(runs) };
+        running = false;
+        $("output").hidden = false;
+        render(); showControls(); report();
+      },
+    }).then(() => { if (!runner.busy()) { running = false; showControls(); } });
+  }
+
+  function summarize(runs) {
+    return models.map(m => {
+      const spread = key => { const v = Float64Array.from(runs, r => r[key][m.id]).sort(); return { median: quantile(v, 0.5), lowest: v[0], highest: v.at(-1) }; };
+      return { ...m, selected: runs.filter(r => r.selected === m.id).length, cv: spread("cv"), holdout: spread("holdout"),
+        last: words.last ? runs.filter(r => models.every(o => r.cv[o.id] <= r.cv[m.id])).length : null };
+    });
+  }
+
+  function render() {
+    const { from, runs, summary } = shown, n = runs.length, strong = m => m.id === runs[0].selected;
+    mountChart($("selected"), "dots", {
+      rows: summary.map(m => ({ label: m.label, value: m.selected, text: `${m.selected} of ${n}`, strong: strong(m), tip: `${m.label}\nSelected on ${m.selected} of the ${n} partitions` })),
+      x: { label: "Partitions", format: fmtInt }, max: n,
+      aria: `Dot plot of how often the selection rule picks each model over ${n} partitions: ${summary.map(m => `${m.label} ${m.selected}`).join(", ")}.`,
+    });
+    for (const [key, name, cls] of [["cv", "Cross-validated", "strip-cv"], ["holdout", "Holdout", "strip-holdout"]]) mountChart($(key), "strips", {
+      rows: summary.map(m => ({ label: m.label, strong: strong(m), lo: m[key].lowest, mid: m[key].median, hi: m[key].highest, text: f(m[key].median),
+        points: runs.map(r => ({ x: r[key][m.id], tip: `Seed ${r.seed}\n${m.label}: ${f(r[key][m.id])}` })) })),
+      x: { label: words.axis, format: words.tick }, cls, head: "median",
+      aria: `${name} ${words.value} of each model on ${n} partitions, one dot for each: ${summary.map(m => `${m.label} median ${f(m[key].median)}, from ${f(m[key].lowest)} to ${f(m[key].highest)}`).join("; ")}.`,
+    });
+    setCaption($("caption"), `<span class="fig-num">Figure ${figs[0]}.</span> The ${words.count} models refitted on ${n} partitions, ${seedsText(from.seed, n)}, at a ${from.sharePct}% training share with ${foldsText(from.k)}${words.extra ? ` and ${words.extra(from)}` : ""}: how often the selection rule picks each one, its cross-validated ${words.value} and its holdout ${words.value}. ` +
+      `Each dot is one partition, the upright bar is the median, and the line runs from the lowest value to the highest. The name in bold is the model selected at seed ${from.seed}. The holdout ${words.value} plays no part in the selection. The last two charts have their own scales. Hover over a dot for its seed and value.`);
+    const heads = ["Selected", ...(words.last ? [`Highest cross-validated ${words.value}`] : []), ...["Cross-validated", "Holdout"].flatMap(k => ["median", "lowest", "highest"].map(s => `${k}, ${s}`))];
+    const table = $("table");                            // on a phone it stacks into one block per model
+    table.className = "mini-table stack-table st-table";
+    table.setAttribute("role", "table");
+    table.innerHTML = `<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th>${heads.map(h => `<th scope="col" role="columnheader" class="num">${h}</th>`).join("")}</tr></thead><tbody role="rowgroup">` +
+      summary.map(m => `<tr role="row"><th scope="row" role="rowheader">${esc(m.label)}</th>${[`${m.selected} of ${n}`, ...(words.last ? [`${m.last} of ${n}`] : []), ...["cv", "holdout"].flatMap(k => ["median", "lowest", "highest"].map(s => f(m[k][s])))]
+        .map((v, j) => `<td role="cell" class="num" data-label="${heads[j]}">${v}</td>`).join("")}</tr>`).join("") + "</tbody>";
+    if (curves) renderCurves();
+  }
+
+  // One model's fitted curve from every partition, with the first partition's in front. All the
+  // models share one vertical scale, so switching between them compares like with like.
+  function renderCurves() {
+    const { runs } = shown, id = state.curve || (runs[0].curves[runs[0].selected] ? runs[0].selected : curves.fallback(runs[0])), c = curves.models.find(m => m.id === id), n = runs.length;
+    $("curve").value = id;
+    const all = runs.flatMap(r => curves.models.flatMap(m => Array.from(r.curves[m.id].line))), points = r => curves.grid.map((v, j) => [v, r.curves[id].line[j]]);
+    mountChart($("curve-chart"), "xy", {
+      x: { label: curves.xLabel, domain: extentOf(curves.grid), nice: false }, y: { label: curves.yLabel, domain: niceDomain(...extentOf(all), 6), nice: false },
+      layers: [...runs.slice(1).map(r => ({ type: "line", cls: "seed-curve", color: c.color, points: points(r) })),
+        { type: "line", cls: "casing casing-wide", points: points(runs[0]) }, { type: "line", cls: "fit fit-wide", color: c.color, points: points(runs[0]) }],
+      height: W => Math.round(Math.min(440, Math.max(280, W * 0.42))),
+      aria: `The fitted curve of ${c.label} on each of ${n} partitions against white_rating. ${CURVE_RATINGS.map((v, j) => `At ${v} the curves span ${fmtNum(spanOf(id)[j], 2)} centipawns`).join("; ")}.`,
+    });
+    $("curve-legend").innerHTML = legendHTML([{ key: "line", color: c.color, label: `${c.label}, seed ${runs[0].seed}` }, { key: "line", color: `color-mix(in srgb, ${c.color} 40%, white)`, label: `${c.label}, the other ${n - 1} seeds` }]);
+    const at = v => fmtNum(spanOf(id)[CURVE_RATINGS.indexOf(v)], 1);
+    setCaption($("curve-caption"), `<span class="fig-num">Figure ${figs[1]}.</span> The fitted curve of ${esc(c.noun)} from each of the ${n} partitions, drawn faintly, with the one from seed ${runs[0].seed} in front. ` +
+      `At a rating of 1500 the ${n} curves lie within ${at(1500)} centipawns of each other, at 500 within ${at(500)} and at 3000 within ${at(3000)}. The vertical scale is the same for every model in the list. The two multivariate models have no curve in white_rating alone.`);
+  }
+  const spanOf = id => CURVE_RATINGS.map((_, j) => { const [lo, hi] = extentOf(shown.runs.map(r => r.curves[id].at[j])); return hi - lo; });
+
+  function report() {
+    const { from, runs, summary } = shown, by = value => Object.fromEntries(models.map(m => [m.id, value(m)])), stats = Object.fromEntries(summary.map(m => [m.id, m]));
+    reportResults(`${part.replace("Part ", "part")}.stability`, {
+      settings: { first_seed: from.seed, seeds: runs.length, train_share: from.sharePct / 100, leave_one_out: from.k === "n", k_folds: from.k === "n" ? null : from.k, ...words.report(from) },
+      selected_by_seed: runs.map(r => r.selected), selected: by(m => stats[m.id].selected), highest_cv_error: words.last ? by(m => stats[m.id].last) : undefined,
+      cv: by(m => runs.map(r => r.cv[m.id])), holdout: by(m => runs.map(r => r.holdout[m.id])),
+      summary: by(m => ({ cv: stats[m.id].cv, holdout: stats[m.id].holdout })),
+      curves: curves ? { ratings: CURVE_RATINGS, values: Object.fromEntries(curves.models.map(c => [c.id, runs.map(r => r.curves[c.id].at)])), span: Object.fromEntries(curves.models.map(c => [c.id, spanOf(c.id)])) } : undefined,
+    });
+    console.log(`${part} stability, ${seedsText(from.seed, runs.length)}, ${from.sharePct}%, ${from.k === "n" ? "leave-one-out" : `K = ${from.k}`}: selected ${summary.map(m => `${m.label} ${m.selected}`).join(", ")}`);
+  }
+
+  $("run").addEventListener("click", () => { if (running) { runner.stop(); running = false; showControls(); } else run(); });
+  $("count").addEventListener("change", () => { state.count = Number($("count").value); showControls(); });
+  if (curves) $("curve").addEventListener("change", () => { state.curve = $("curve").value; renderCurves(); });
+  $("restore").addEventListener("click", () => { if (running) runner.stop(); running = false; Object.assign(state, DEFAULTS); showControls(); if (shown && curves) renderCurves(); });
+  onPartitionChange(task, showControls);
+  if (task === "regression") onRegSettingsChange(showControls);
+  showControls();
+}
+
+(function () {
+  const [lo, hi] = extentOf(REG_KEY_X), grid = Array.from({ length: 121 }, (_, j) => lo + ((hi - lo) * j) / 120);
+  const curved = [...REG_DEGREES.map(d => ({ id: `deg${d}`, label: `Degree ${d}`, noun: `the degree-${d} polynomial`, color: `var(--model-${d})` })), { id: "spline", label: "Spline", noun: "the spline", color: "var(--ink)" }];
+  stabilityPanel({
+    prefix: "p3", part: "Part 3", figs: ["3.8", "3.9"], task: "regression", models: REG_CANDIDATES.map(c => ({ id: c.id, label: c.label })),
+    words: { count: "seven", value: "error", cv: "cv", holdout: "holdout", last: true, axis: "RMSE (centipawns)", format: v => fmtNum(v, 2), extra: s => `${s.knots} interior knot${s.knots === 1 ? "" : "s"}`, report: s => ({ interior_knots: s.knots, knn_k: s.k_neighbors }) },
+    settings: () => ({ knots: REG_SETTINGS.knots, k_neighbors: REG_SETTINGS.k }),
+    benchmark: (part, s) => benchmarkRegression(part, { knots: s.knots, k: s.k_neighbors }),
+    curves: { models: curved, grid, xLabel: axisLabel(REG_KEY), yLabel: axisLabel(REG_OUTPUT),
+      read: b => Object.fromEntries(curved.map(c => { const fit = b.rows.find(r => r.id === c.id).fit; return [c.id, { line: Float64Array.from(grid, v => fit.at(v)), at: CURVE_RATINGS.map(v => fit.at(v)) }]; })),
+      fallback: () => "deg2" },
+  });
+  const pct = v => `${fmtNum(100 * v, 2)}%`;
+  stabilityPanel({
+    prefix: "p7", part: "Part 7", figs: ["7.5"], task: "classification", models: CLS_CANDIDATES.map(c => ({ id: c.id, label: c.label })),
+    words: { count: "four", value: "accuracy", cv: "cvAcc", holdout: "hoAcc", last: false, axis: "Accuracy", format: pct, tick: v => `${fmtNum(100 * v, 0)}%`, report: s => ({ threshold: s.threshold, knn_k: s.k_neighbors }) },
+    settings: () => ({ threshold: CLS_SETTINGS.threshold, k_neighbors: CLS_SETTINGS.k }),
+    benchmark: (part, s) => benchmarkClassification(part, { threshold: s.threshold, k: s.k_neighbors }),
+  });
+})();
+
 /* ---------- Part 8: tuning each classifier ----------
    Every model is tuned on the folds of Part 7's partition (design decision 1), or, when
    Part 7 uses leave-one-out, on K = 10 folds dealt from the same seed (design decision 2).
@@ -12659,8 +13064,8 @@ function boundaryPath(g, id, t, box) {
    to the larger λ or the larger k. Only then are the holdout rows predicted; their values at
    the other settings are reported beside the slider and plotted nowhere. */
 
-// λ runs over Part 4's grid (LAMBDA_GRID). k: the odd numbers 1 to 75.
-const CLS_K_GRID = Object.freeze(Array.from({ length: 38 }, (_, j) => 2 * j + 1));
+// λ and k run over Part 4's grids (LAMBDA_GRID, K_GRID): k is the odd numbers 1 to 201.
+const CLS_K_GRID = K_GRID;
 const CLS_PENALIZED = Object.freeze(["lpm", "logit", "probit"]);
 const TIE_TOL = 1e-12;              // accuracies this close are equal: a mean of fold accuracies carries rounding error
 const COST_SLACK = 1e-12;           // a Newton–Raphson step may raise Cλ(β) by no more than this
@@ -12929,7 +13334,7 @@ function* tuneClassification(part, threshold) {
     $("p8-hint").innerHTML = m === "lpm"
       ? `Ridge minimizes ${Cl} = (1/<var>n</var>) Σ (<var>y</var> − ${ph})² + <var>λ</var> Σ ${bj}², the mean squared error plus the penalty; lasso adds <var>λ</var> Σ |${bj}| instead and is solved by coordinate descent, as in Part 4. ${common}`
       : m === "knn"
-        ? "<var>k</var> runs over the odd numbers from 1 to 75, and the slider steps through them. Distances use the six inputs standardized with the training statistics, as in Part 7."
+        ? "<var>k</var> runs over the odd numbers from 1 to 201, and the slider steps through them. Distances use the six inputs standardized with the training statistics, as in Part 7."
         : `Ridge minimizes ${Cl} = ${C} + <var>λ</var> Σ ${bj}², where ${C} = −(1/<var>n</var>) Σ [<var>y</var> log ${ph} + (1 − <var>y</var>) log(1 − ${ph})] is the cross-entropy error of Part 6${m === "probit" ? `, with ${ph} = Φ(<var>s</var>)` : ""}; lasso adds <var>λ</var> Σ |${bj}| instead. ` +
           `Both are solved by Newton–Raphson, as in Part 6${m === "probit" ? ", the same optimizer as M2" : ""}: each step is a penalized weighted least squares, by coordinate descent for lasso. ${common}`;
   }
@@ -12956,7 +13361,7 @@ function* tuneClassification(part, threshold) {
     const yd = state.zoom ? tunedWindow(best, r.inSample[r.tuned]) : niceDomain(Math.min(...vals), Math.max(...vals), 5);
     $("p8-zoom").checked = state.zoom;
     const xAxis = pen ? LAMBDA_AXIS
-      : { label: "k, the number of neighbors", domain: [-1.5, 77.5], ticks: [1, 15, 25, 35, 45, 55, 65, 75], format: v => String(v), nice: false };
+      : { label: "k, the number of neighbors", domain: [-5, 207], ticks: [1, 51, 101, 151, 201], format: v => String(v), nice: false };
     const ERRS = [{ key: "inSample", name: "Expected in-sample accuracy", color: "var(--train)" }, { key: "cv", name: "Cross-validated accuracy", color: "var(--holdout)" }];
     const name = i => settingText(m, r.grid[i]);
     const tipAt = i => `${name(i)}\nExpected in-sample accuracy: ${pct(r.inSample[i])}\nCross-validated accuracy: ${pct(r.cv[i])}`;
@@ -12987,7 +13392,7 @@ function* tuneClassification(part, threshold) {
       ? `Expected in-sample accuracy (blue) and cross-validated accuracy (red) of ${esc(NOUN[m])}, with a ${state.penalty} penalty, at each λ on the grid, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
         `λ = 0 is Part 6's fit; the axis breaks between it and 0.001. A larger λ shrinks the coefficients more, until every game gets nearly the same predicted probability and one class is predicted for all of them. ${steps} ${tunedText}` +
         (showCurrent ? " The solid gray line is the λ set by the slider." : "")
-      : `Expected in-sample accuracy (blue) and cross-validated accuracy (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 75, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
+      : `Expected in-sample accuracy (blue) and cross-validated accuracy (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 201, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
         `A larger <var>k</var> averages more games, so the fit is smoother and the expected in-sample accuracy falls; it is highest at <var>k</var> = 1, where each training game is its own nearest neighbor. ${steps} ${tunedText}` +
         (showCurrent ? " The solid gray line is the <var>k</var> set by the slider." : "");
     setCaption($("p8-err-caption"), `<span class="fig-num">Figure 8.1.</span> ${text}${offText} Hover for the values.`, /^The dashed line marks/);

@@ -44,7 +44,7 @@ git clone https://github.com/cbour13/buan381-project.git
 cd buan381-project
 ```
 
-Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings:
+Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings, after pressing Run in the two "Stability across partitions" panels:
 
 - `data/check/partition.csv`: the training rows and folds of both tasks.
 - `data/check/results.json`: every value the page reports.
@@ -81,11 +81,11 @@ Partition, classification: 1400 training rows in 5 folds loaded from partition.c
 
 Parts 4 and 8 each end with a line that starts `lambda = 0 check` and ends `(passes)`.
 
-Then it repeats the selection for seeds 381 to 400 and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`. One more line checks the clock settings that Part 6's text counts, and ends the same way.
+Then it repeats the whole benchmark for seeds 381 to 400, as the "Stability across partitions" panels do, and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`. One more line checks the clock settings that Part 6's text counts, and ends the same way.
 
 The Python script then compares the penalized linear and logit fits with scikit-learn. All six lines end in `agrees`.
 
-Last comes the comparison: 34 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
+Last comes the comparison: 37 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
 
 ```
   part4.tuning              3718 values  8.3e-12  agrees
@@ -96,20 +96,20 @@ Two lines then say what is not compared: settings, tuning grids, solver diagnost
 The final line gives the number of values compared. Against the page:
 
 ```
-All 12,618 values compared agree with the page to three significant digits.
+All 14,595 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-All 12,626 values compared agree with scripts/replication.R to three significant digits.
+All 14,603 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.
 
 ### Other settings
 
-To check the page at other settings, change them on the page, download both files with the buttons at the end of the page, and give both to the script:
+To check the page at other settings, change them on the page, press Run in the two Stability panels if you want them checked too, download both files with the buttons at the end of the page, and give both to the script:
 
 ```
 python3 scripts/replication.py partition.csv results.json

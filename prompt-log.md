@@ -745,3 +745,19 @@ Remove the "Works best in Chrome." note from the footer and from README.md, and 
 ````text
 I've looked at the page. Push all waiting commits, then confirm the live page matches index.html and loads with a clean console.
 ````
+
+## 2026-12-22
+
+````text
+Context: index.html is published and Prompts 21 and 22 are live. Read CLAUDE.md first. The ranking and the selected model change with the seed. My text already quotes counts over seeds 381 to 400, and the scripts check them, but the page doesn't show them. I want the reader to see this directly.
+
+Ask: Add these.
+- A "Stability across partitions" panel at the end of Part 3 and of Part 7. A Run button refits every candidate over a chosen number of seeds [20 by default, with 50 and 100 as options], starting at the current seed, with the current training share and K. It shows: how often each candidate is selected under the page's selection rule; the spread of each candidate's cross-validated error or accuracy; and the spread of its holdout value. Use the method that keeps the page responsive, with the progress box.
+- In the Part 3 panel, a model selector that overlays that model's fitted curve from each of those partitions, drawn faintly.
+- Fold-by-fold values: show each fold's error behind the cross-validated average in Figure 3.1, and each fold's accuracy the same way in Part 7, wherever it reads best. Tell me where you put them.
+- Widen the classification neighbors grid to the odd numbers 1 to 201, as in Part 4, but only if the tuned k at the default settings stays 69. If it would change, stop and tell me first, because my text quotes it.
+
+Constraints: The panel explores; it never changes the model selected at the page's own seed. Seeds are visible, and the results are the same on every run. The holdout plays no part in any selection. Give each new display a caption only, with no introduction, so no draft label is needed. None of my text in page-text.md may change. No existing computed number may change. No libraries. Commit when the checks pass, but don't push until I say so.
+
+Verify: At the default settings, the panel must reproduce the counts my text quotes: degree 1 selected 18 times in 20, and M1 8, M2 7, M3 2, M4 3. Add every new value to results.json and to both replication scripts, and rerun them. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Take screenshots of the new panels at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word.
+````
