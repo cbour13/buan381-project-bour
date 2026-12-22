@@ -681,3 +681,9 @@ Constraints: Targeted edits only; don't rewrite the file. No libraries. Keep eve
 
 Verify: results.json must be identical before and after, at the default settings and at two other seeds. Rerun both replication scripts. Take screenshots of each changed panel at 1280 px and 390 px and look at them. Reload offline and confirm no console errors. Tell me which items you skipped as already fixed.
 ````
+
+## 2026-12-22
+
+````text
+Everything works in other browsers, only more slowly, so no fix is needed. Add a small note to the page footer and to README.md: "Works best in Chrome." Commit, then push both commits. Confirm the live page shows the changes and loads with no console errors.
+````

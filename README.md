@@ -12,7 +12,7 @@ For each question, the page shows the data, compares the models on one partition
 
 Cross-validation selects the models, and the holdout games only report. Readers can change the seed, the training share, the number of folds and the tuning settings, and the page recomputes the results.
 
-To open the page, download the repository and open `index.html` in a browser. It is one self-contained file and needs no network connection. The replication scripts reproduce its results in R and Python.
+To open the page, download the repository and open `index.html` in a browser. It is one self-contained file and needs no network connection. Works best in Chrome. The replication scripts reproduce its results in R and Python.
 
 ## Data
 
