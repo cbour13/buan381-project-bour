@@ -81,28 +81,28 @@ Partition, classification: 1400 training rows in 5 folds loaded from partition.c
 
 Parts 4 and 8 each end with a line that starts `lambda = 0 check` and ends `(passes)`.
 
-Then it repeats the selection for seeds 381 to 400 and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`.
+Then it repeats the selection for seeds 381 to 400 and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`. One more line checks the clock settings that Part 6's text counts, and ends the same way.
 
 The Python script then compares the penalized linear and logit fits with scikit-learn. All six lines end in `agrees`.
 
-Last comes the comparison: 16 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has a 17th line, for the 20 seeds. For example, from the Python script:
+Last comes the comparison: 34 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
 
 ```
   part4.tuning              3718 values  8.3e-12  agrees
 ```
 
-Two lines then say what is not compared: settings, tuning grids, solver diagnostics and repeats of what is on screen, and the values that `results.json` does not hold (histogram bar heights, and the tooltips of single games and curve points).
+Two lines then say what is not compared: settings, tuning grids, solver diagnostics and repeats of what is on screen, and the values that `results.json` does not hold (the tooltips of single games and curve points, the axis limits in captions, and the counts from the full download in the data cards).
 
 The final line gives the number of values compared. Against the page:
 
 ```
-All 11,564 values compared agree with the page to three significant digits.
+All 12,618 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-All 11,570 values compared agree with scripts/replication.R to three significant digits.
+All 12,626 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.

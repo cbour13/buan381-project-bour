@@ -2247,6 +2247,13 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label class="check"><input type="checkbox" id="p7-bd-probit"> M3 · Probit</label>
               <label class="check"><input type="checkbox" id="p7-bd-knn"> M4 · k-nearest neighbors</label>
             </fieldset>
+            <fieldset class="field">
+              <legend>Color games by</legend>
+              <div class="segmented">
+                <input type="radio" id="p7-bd-color-partition" name="p7-bd-color" value="partition"><label for="p7-bd-color-partition">Partition</label>
+                <input type="radio" id="p7-bd-color-class" name="p7-bd-color" value="class"><label for="p7-bd-color-class">Class</label>
+              </div>
+            </fieldset>
           </div>
           <p class="hint">The boundaries follow the threshold of the two panels above. The seed, the training share and K are set at the top of this Part.</p>
         </div>
@@ -2526,15 +2533,23 @@ estimation &lt;- function(part, left) setdiff(part$train, left)              # f
 
 # ---------------------------------------------------------------- shared tools
 summarize &lt;- function(x) list(n = length(x), mean = mean(x), median = median(x), sd = sd(x), min = min(x), max = max(x))
+# Values in each bin: [a, b), with the last one closed. Values beyond the edges are left out.
+bin_counts &lt;- function(x, edges) tabulate(findInterval(x[x &gt;= edges[1] &amp; x &lt;= tail(edges, 1)], edges, rightmost.closed = TRUE), length(edges) - 1)
+# The mean of y at each value of x, and how many values hold fewer than 20 games (Figure 1.3, the clock inputs).
+setting_averages &lt;- function(x, y) {
+  rows &lt;- lapply(sort(unique(x)), function(v) list(setting = v, n = sum(x == v), mean = mean(y[x == v])))
+  n &lt;- sapply(rows, `[[`, "n")
+  list(settings = rows, rare_settings = sum(n &lt; 20), rare_games = sum(n[n &lt; 20]))
+}
 # The mean of y in k equal-width bands of x (Figure 1.3).
 band_averages &lt;- function(x, y, k = 10) {
   lo &lt;- min(x); w &lt;- (max(x) - lo) / k
   band &lt;- pmin(k - 1, floor((x - lo) / w + 1e-9))
   lapply(0:(k - 1), function(b) list(from = lo + b * w, to = lo + (b + 1) * w, n = sum(band == b), mean = if (any(band == b)) mean(y[band == b]) else NA))
 }
-# The page's histogram bins over the 1st to 99th percentiles: a step of 1, 2 or 5 times a power of ten.
-bin_edges &lt;- function(x) {
-  q &lt;- unname(quantile(x, c(0.01, 0.99), type = 7))
+# The page's histogram bins over the 1st to 99th percentiles, or over the full range: a step of 1, 2 or 5 times a power of ten.
+bin_edges &lt;- function(x, full = FALSE) {
+  q &lt;- if (full) range(x) else unname(quantile(x, c(0.01, 0.99), type = 7))
   raw &lt;- (q[2] - q[1]) / min(30, max(8, ceiling(log2(length(x)) + 1)))
   power &lt;- 10^floor(log10(raw)); m &lt;- raw / power
   step &lt;- power * (if (m &gt;= 7.5) 10 else if (m &gt;= 3.5) 5 else if (m &gt;= 1.5) 2 else 1)
@@ -2668,10 +2683,18 @@ mine$part1.summary &lt;- lapply(acpl[columns], summarize)
 strongest &lt;- function(r) r[which.max(abs(r))]
 mine$part1.correlation &lt;- list(matrix = lapply(1:6, function(i) corr[i, ]), key_input_r = strongest(corr[1, -1]))
 mine$part1.band_averages &lt;- lapply(acpl[reg_numeric], band_averages, y = reg_y)
+mine$part1.time_class_counts &lt;- lapply(c(bullet = "bullet", blitz = "blitz", rapid_classical = "rapid_classical"), function(c) sum(acpl$time_class == c))
+mine$part1.distinct_values &lt;- lapply(acpl[columns], function(x) length(unique(x)))
+mine$part1.histograms &lt;- lapply(acpl[columns], function(x) { edges &lt;- bin_edges(x, full = TRUE); list(edges = edges, counts = bin_counts(x, edges)) })     # Figure 1.1
+mine$part1.clock_averages &lt;- lapply(acpl[c("base_seconds", "increment_seconds")], setting_averages, y = reg_y)
 for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
 
 one_line &lt;- function(values, format) paste(ifelse(is.na(values), "none", sprintf(format, values)), collapse = ", ")
 say("  white_acpl by band of white_rating (Figure 1.3): %s", one_line(sapply(mine$part1.band_averages$white_rating, `[[`, "mean"), "%.2f"))
+for (c in names(mine$part1.clock_averages)) {
+  common &lt;- Filter(function(b) b$n &gt;= 20, mine$part1.clock_averages[[c]]$settings)
+  say("  white_acpl by %s (Figure 1.3, settings with 20 games or more): %s", c, paste(sapply(common, function(b) sprintf("%.0f: %.2f", b$setting, b$mean)), collapse = ", "))
+}
 
 # ---------------------------------------------------------------- the models of Part 2
 poly_columns &lt;- function(z, degree) outer(z, 0:degree, "^")
@@ -2739,6 +2762,8 @@ for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-va
 average &lt;- mean(reg_y[train])                                             # the line under the table: the average as every prediction
 baseline &lt;- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
 with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.cv_gaps &lt;- list(within_1_percent = tolerance * min(cv), gap = as.list(cv - min(cv)))                 # Figure 3.2's dot plot
+mine$part2.powers &lt;- list(largest_z4 = max(abs(fits$spline$knots_z))^4)
 mine$part3.benchmark &lt;- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
 
 # b &lt;- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
@@ -2770,6 +2795,13 @@ if (degree &gt;= 2) maps[[2]] &lt;- list(d = degree, free = 2:3)                
 mine$part3.gradient_descent &lt;- list(maps = lapply(seq_along(maps), function(i) gradient_descent(maps[[i]]$d, maps[[i]]$free, starts[[i]], gd$eta, gd$tolerance, gd$max_steps)))
 for (i in seq_along(maps)) with(mine$part3.gradient_descent$maps[[i]], say("  Gradient descent, degree %d, (b%d, b%d): %s after %d steps at (%.4f, %.4f); least squares (%.4f, %.4f)",
   as.integer(maps[[i]]$d), maps[[i]]$free[1] - 1L, maps[[i]]$free[2] - 1L, status, as.integer(steps), stop[1], stop[2], least_squares[1], least_squares[2]))
+
+# Figure 3.5's caption; no map when degree 1 is optimal.
+mine$part3.map_shape &lt;- if (degree &gt;= 2) {
+  z &lt;- (rating[train] - mean(rating[train])) / sd(rating[train])
+  tilt &lt;- abs(0.5 * atan2(2 * mean(z^3), mean(z^2) - mean(z^4)) * 180 / pi) %% 90
+  list(mean_z2 = mean(z^2), mean_z3 = mean(z^3), mean_z4 = mean(z^4), tilt_degrees = min(tilt, 90 - tilt))
+} else list(mean_z2 = NA, mean_z3 = NA, mean_z4 = NA, tilt_degrees = NA)
 
 # ---------------------------------------------------------------- Part 4
 # z, z^2, ..., z^degree, with z standardized on the estimation rows and not standardized again.
@@ -2807,6 +2839,8 @@ part4$summary &lt;- lapply(list(c("polynomial", "ridge", best_poly), c("polynomi
   list(tuned_value = cur$tuned_value, part3_value = if (!is.na(m[2])) 0 else if (m[1] == "spline") knots else reg_k, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
 })
 mine$part4.tuning &lt;- part4
+mine$part4.changes &lt;- lapply(part4$summary, function(r) list(cv = r$cv_after - r$cv_before, holdout = r$holdout_after - r$holdout_before))
+mine$part4.map_cost &lt;- c(list(least_squares = mse(fits[[degree]]$predict(train), train)), lapply(part4$polynomial, function(p) p$in_sample_rmse^2))       # C(b) at each lambda (Figure 4.3)
 say("  lambda = 0 check: largest difference from least squares %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
 
 # ================================================================ CLASSIFICATION
@@ -2838,6 +2872,12 @@ mine$part5.win_rate &lt;- c(lapply(games[cls_numeric], function(x) {
   lapply(1:nb, function(b) c(list(from = edges[b], to = edges[b + 1], mean = if (any(band == b)) mean(x[band == b]) else NA), win_rate(cls_y[band == b])))
 }), list(time_class = lapply(c("bullet", "blitz", "rapid_classical"), function(c) c(list(class = c), win_rate(cls_y[games$time_class == c])))))
 mine$part5.by_class &lt;- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
+mine$part5.distinct_values &lt;- lapply(games[cls_numeric], function(x) length(unique(x)))
+mine$part5.histograms &lt;- lapply(games[cls_numeric], function(x) {         # Figures 5.1 and 5.3, over both ranges
+  groups &lt;- list(games = x, white_wins = x[cls_y == 1], other_results = x[cls_y == 0])
+  over &lt;- function(edges) { counts &lt;- lapply(groups, bin_counts, edges = edges); list(edges = edges, counts = counts, beyond = mapply(function(g, n) length(g) - sum(n), groups, counts, SIMPLIFY = FALSE)) }
+  list(middle_98_percent = over(bin_edges(x)), full_range = over(bin_edges(x, full = TRUE)))
+})
 say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
 say("  Draws %.2f%%, so both players have equal chances when White wins with probability %.3f", 100 * draws$share, equal_chances)
 for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
@@ -2885,6 +2925,8 @@ grid &lt;- seq(floor(diffs[1] / 100) * 100, ceiling(diffs[2] / 100) * 100, lengt
 mine$part6.models$typical_game &lt;- list(avg_rating = mean_rating, base_seconds = clocks$base_seconds, increment_seconds = clocks$increment_seconds, time_class = "blitz", clock_games = clocks$games, blitz_games = nrow(blitz))
 mine$part6.models$curves &lt;- list(rating_diff_at_half = list(lpm = (0.5 - line$lpm[1]) / line$lpm[2], logit = -line$logit[1] / line$logit[2], probit = -line$probit[1] / line$probit[2]),
   max_gap_logit_probit = max(abs(plogis(line$logit[1] + line$logit[2] * grid) - pnorm(line$probit[1] + line$probit[2] * grid))), rise_per_100_at_0 = rise)
+mine$part6.coefficient_ratios &lt;- with(mine$part6.models, list(standardized = logit$beta_standardized / probit$beta_standardized, original_units = logit$beta_original_units / probit$beta_original_units))
+mine$part6.m1_line &lt;- with(list(a = unname(line$lpm[1]), b = unname(line$lpm[2])), list(intercept = a, slope = b, rating_diff_at_0 = -a / b, rating_diff_at_1 = (1 - a) / b))     # Figure 6.1
 say("  Rise per 100 rating points at rating_diff = 0: logit %.4f, probit %.4f, Elo expected score %.4f", rise$logit, rise$probit, rise$elo)
 
 say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold, length(part$folds))
@@ -2906,10 +2948,16 @@ selected &lt;- select_classification(cv, params)
 for (r in rows7) say("  %-28s accuracy: expected in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
                      r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  &lt;- selected" else "")
 mine$part7.benchmark &lt;- list(rows = rows7, selected = selected)
+mine$part7.cv_gaps &lt;- list(within_1_percent = 100 * tolerance * max(cv), gap = as.list(100 * (max(cv) - cv)))      # Figure 7.1's dot plot, in points
+mine$part7.out_of_sample_error &lt;- setNames(lapply(rows7, function(r) 1 - r$holdout_accuracy), names(cls_models))
 at &lt;- if (is.null(page)) threshold else page$results$part7.holdout$threshold
 win &lt;- cls_y[hold] == 1
 mine$part7.holdout &lt;- list(confusion = lapply(fits, function(f) { p &lt;- f$predict(hold); cm &lt;- list(tn = sum(!win &amp; p &lt; at), fp = sum(!win &amp; p &gt;= at), fn = sum(win &amp; p &lt; at), tp = sum(win &amp; p &gt;= at))
   c(cm, list(n = length(hold), accuracy = (cm$tn + cm$tp) / length(hold), sensitivity = cm$tp / (cm$tp + cm$fn), specificity = cm$tn / (cm$tn + cm$fp))) }))
+mine$part7.holdout_totals &lt;- lapply(mine$part7.holdout$confusion, function(cm) list(actual_other = cm$tn + cm$fp, actual_white_win = cm$fn + cm$tp, predicted_other = cm$tn + cm$fn, predicted_white_win = cm$fp + cm$tp))
+# The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
+cut &lt;- list(lpm = at, logit = qlogis(at), probit = qnorm(at))
+mine$part7.region_cutoffs &lt;- lapply(c(lpm = "lpm", logit = "logit", probit = "probit"), function(m) if (is.finite(cut[[m]])) unname((cut[[m]] - line[[m]][1]) / line[[m]][2]) else NA)
 for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
 
 # ---------------------------------------------------------------- Part 8
@@ -2944,6 +2992,7 @@ part8$summary &lt;- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit",
        holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
 })
 mine$part8.tuning &lt;- part8
+mine$part8.changes &lt;- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
 
 # ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
@@ -2968,6 +3017,12 @@ say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
 say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), classes_picked, collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
 mine$text.seeds_381_to_400 &lt;- seeds
+
+# Part 6's text also counts the clock settings, which the page doesn't compute.
+clock_counts &lt;- table(paste(games$base_seconds, games$increment_seconds))
+mine$text.clock_settings &lt;- list(settings = length(clock_counts), under_10_games = sum(clock_counts &lt; 10))
+clocks_agree &lt;- length(clock_counts) == 53 &amp;&amp; sum(clock_counts &lt; 10) == 42
+say("\nClock settings in the classification data: %d, of which %d have fewer than 10 games (text: 53 and 42): %s the text", length(clock_counts), sum(clock_counts &lt; 10), if (clocks_agree) "agrees with" else "DIFFERS from")
 
 # ================================================================ SAVE, AND CHECK AGAINST THE PAGE
 if (!is.null(save_to)) {
@@ -3003,7 +3058,7 @@ numbers &lt;- function(value, path) {
   }
   if (is.numeric(value)) path
 }
-passed &lt;- seeds_agree
+passed &lt;- seeds_agree &amp;&amp; clocks_agree
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
   total &lt;- 0; checked &lt;- NULL
@@ -3018,7 +3073,7 @@ if (!is.null(page)) {
   }
   rest &lt;- setdiff(substring(numbers(page$results, ""), 2), checked)
   if (length(rest)) say("  Not compared: %s numbers in the file that are settings, tuning grids, solver diagnostics or repeats of what is on screen.", format(length(rest), big.mark = ","))
-  cat("  Not in the file, so not compared: histogram bar heights, and the tooltips of single games and curve points.\n")
+  cat("  Not in the file, so not compared: the tooltips of single games and curve points, the axis limits in captions, and the data cards' counts from the full download.\n")
   cat(if (passed) sprintf("All %s values compared agree with the page to three significant digits.\n", format(total, big.mark = ",")) else "Some values DIFFER from the page or from the text.\n")
 }
 quit(status = if (passed) 0 else 1)
@@ -3053,7 +3108,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.special import log_ndtr, ndtr
+from scipy.special import log_ndtr, ndtr, ndtri
 from scipy.stats import rankdata
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -3166,9 +3221,9 @@ def band_averages(x, y, k=10):
     return [{"from": lo + b * w, "to": lo + (b + 1) * w, "n": int((band == b).sum()), "mean": y[band == b].mean() if (band == b).any() else None} for b in range(k)]
 
 
-def bin_edges(x):
-    """The page's histogram bins over the 1st to 99th percentiles: a step of 1, 2 or 5 times a power of ten."""
-    lo, hi = np.quantile(x, [0.01, 0.99])
+def bin_edges(x, full=False):
+    """The page's histogram bins over the 1st to 99th percentiles, or over the full range: a step of 1, 2 or 5 times a power of ten."""
+    lo, hi = (x.min(), x.max()) if full else np.quantile(x, [0.01, 0.99])
     raw = (hi - lo) / min(30, max(8, np.ceil(np.log2(len(x)) + 1)))
     power = 10 ** np.floor(np.log10(raw))
     step = power * (10 if raw / power &gt;= 7.5 else 5 if raw / power &gt;= 3.5 else 2 if raw / power &gt;= 1.5 else 1)
@@ -3176,6 +3231,18 @@ def bin_edges(x):
     while edges[-1] &lt;= hi:
         edges.append(float(f"{edges[-1] + step:.12g}"))
     return np.array(edges)
+
+
+def bin_counts(x, edges):
+    """Values in each bin: [a, b), with the last one closed. Values beyond the edges are left out."""
+    return np.histogram(x, edges)[0]
+
+
+def setting_averages(x, y):
+    """The mean of y at each value of x, and how many values hold fewer than 20 games (Figure 1.3, the clock inputs)."""
+    rows = [{"setting": v, "n": int((x == v).sum()), "mean": y[x == v].mean()} for v in np.unique(x)]
+    rare = [r["n"] for r in rows if r["n"] &lt; 20]
+    return {"settings": rows, "rare_settings": len(rare), "rare_games": sum(rare)}
 
 
 def win_rate(won):
@@ -3345,10 +3412,19 @@ corr = np.corrcoef(acpl[columns].to_numpy(float).T)
 MINE["part1.summary"] = {c: summary(acpl[c]) for c in columns}
 MINE["part1.correlation"] = {"matrix": corr, "key_input_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
 MINE["part1.band_averages"] = {c: band_averages(acpl[c].to_numpy(float), reg_y) for c in REG_NUMERIC}
+MINE["part1.time_class_counts"] = {c: int((acpl["time_class"] == c).sum()) for c in ("bullet", "blitz", "rapid_classical")}
+MINE["part1.distinct_values"] = {c: acpl[c].nunique() for c in columns}
+MINE["part1.histograms"] = {}
+for c in columns:                                                        # Figure 1.1
+    x = acpl[c].to_numpy(float)
+    MINE["part1.histograms"][c] = {"edges": bin_edges(x, full=True), "counts": bin_counts(x, bin_edges(x, full=True))}
+MINE["part1.clock_averages"] = {c: setting_averages(acpl[c].to_numpy(float), reg_y) for c in ("base_seconds", "increment_seconds")}
 for c, r in zip(columns, corr[0]):
     s = MINE["part1.summary"][c]
     print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
 print("  white_acpl by band of white_rating (Figure 1.3):", ", ".join("none" if b["mean"] is None else f"{b['mean']:.2f}" for b in MINE["part1.band_averages"]["white_rating"]))
+for c, a in MINE["part1.clock_averages"].items():
+    print(f"  white_acpl by {c} (Figure 1.3, settings with 20 games or more):", ", ".join(f"{b['setting']:.0f}: {b['mean']:.2f}" for b in a["settings"] if b["n"] &gt;= 20))
 
 
 # ---------------------------------------------------------------- the models of Part 2
@@ -3443,6 +3519,8 @@ for i, label, _ in REG_MODELS:                                           # the h
 average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
 baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
 print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.cv_gaps"] = {"within_1_percent": TOLERANCE * min(cv.values()), "gap": {i: v - min(cv.values()) for i, v in cv.items()}}     # Figure 3.2's dot plot
+MINE["part2.powers"] = {"largest_z4": np.max(np.abs(fits["spline"]["knots_z"])) ** 4}
 MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
 
 
@@ -3482,6 +3560,14 @@ maps = [(1, [0, 1])] + ([(degree, [1, 2])] if degree &gt;= 2 else [])       # no
 MINE["part3.gradient_descent"] = {"maps": [gradient_descent(d, free, st, gd["eta"], gd["tolerance"], gd["max_steps"]) for (d, free), st in zip(maps, starts)]}
 for (d, free), m in zip(maps, MINE["part3.gradient_descent"]["maps"]):
     print(f"  Gradient descent, degree {d}, (b{free[0]}, b{free[1]}): {m['status']} after {m['steps']} steps at ({m['stop'][0]:.4f}, {m['stop'][1]:.4f}); least squares ({m['least_squares'][0]:.4f}, {m['least_squares'][1]:.4f})")
+
+shape = dict.fromkeys(("mean_z2", "mean_z3", "mean_z4", "tilt_degrees"))          # Figure 3.5's caption; no map when degree 1 is optimal
+if degree &gt;= 2:
+    z = (rating[train] - rating[train].mean()) / rating[train].std(ddof=1)
+    z2, z3, z4 = (np.mean(z ** p) for p in (2, 3, 4))
+    tilt = abs(np.degrees(0.5 * np.arctan2(2 * z3, z2 - z4))) % 90
+    shape = {"mean_z2": z2, "mean_z3": z3, "mean_z4": z4, "tilt_degrees": min(tilt, 90 - tilt)}
+MINE["part3.map_shape"] = shape
 
 
 # ---------------------------------------------------------------- Part 4
@@ -3527,6 +3613,9 @@ for model, penalty, before in TUNED4:
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
 part4["summary"] = rows4
+MINE["part4.changes"] = [{k: r[f"{k}_after"] - r[f"{k}_before"] for k in ("cv", "holdout")} for r in rows4]
+map_cost = {p: np.asarray(part4["polynomial"][p]["in_sample_rmse"]) ** 2 for p in ("ridge", "lasso")}                  # C(b) at each lambda (Figure 4.3)
+MINE["part4.map_cost"] = {"least_squares": np.mean((fits[f"deg{degree}"]["predict"](train) - reg_y[train]) ** 2), **map_cost}
 print(f"  lambda = 0 check: largest difference from least squares {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
 
 # ================================================================ CLASSIFICATION
@@ -3563,6 +3652,16 @@ for c in CLS_NUMERIC:                                                    # Figur
     band = np.searchsorted(edges[1:-1], x, side="right")
     MINE["part5.win_rate"][c] = [{"from": edges[b], "to": edges[b + 1], "mean": x[band == b].mean() if (band == b).any() else None, **win_rate(cls_y[band == b])} for b in range(len(edges) - 1)]
 MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
+MINE["part5.distinct_values"] = {c: games[c].nunique() for c in CLS_NUMERIC}
+MINE["part5.histograms"] = {}
+for c in CLS_NUMERIC:                                                    # Figures 5.1 and 5.3, over both ranges
+    x = games[c].to_numpy(float)
+    groups, ranges = {"games": x, "white_wins": x[cls_y == 1], "other_results": x[cls_y == 0]}, {}
+    for name, full in (("middle_98_percent", False), ("full_range", True)):
+        edges = bin_edges(x, full)
+        counts = {g: bin_counts(v, edges) for g, v in groups.items()}
+        ranges[name] = {"edges": edges, "counts": counts, "beyond": {g: len(v) - int(counts[g].sum()) for g, v in groups.items()}}
+    MINE["part5.histograms"][c] = ranges
 print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
 print(f"  Draws {100 * draws['share']:.2f}%, so both players have equal chances when White wins with probability {equal_chances:.3f}")
 for c, r in zip(CLS_NUMERIC, corr[0][1:]):
@@ -3621,6 +3720,9 @@ diff = games.loc[train, "rating_diff"]
 grid = np.linspace(np.floor(diff.min() / 100) * 100, np.ceil(diff.max() / 100) * 100, 401)     # Figure 6.2's axis
 gap = np.max(np.abs(probability("logit", line["logit"][0] + line["logit"][1] * grid) - probability("probit", line["probit"][0] + line["probit"][1] * grid)))
 MINE["part6.models"]["curves"] = {"rating_diff_at_half": {m: ((0.5 if m == "lpm" else 0) - a) / b for m, (a, b) in line.items()}, "max_gap_logit_probit": gap, "rise_per_100_at_0": rise}
+MINE["part6.coefficient_ratios"] = {name: np.asarray(MINE["part6.models"]["logit"][key]) / np.asarray(MINE["part6.models"]["probit"][key]) for name, key in (("standardized", "beta_standardized"), ("original_units", "beta_original_units"))}
+a, b = line["lpm"]                                                       # M1's line in Figure 6.1
+MINE["part6.m1_line"] = {"intercept": a, "slope": b, "rating_diff_at_0": -a / b, "rating_diff_at_1": (1 - a) / b}
 print(f"  Rise per 100 rating points at rating_diff = 0: logit {rise['logit']:.4f}, probit {rise['probit']:.4f}, Elo expected score {rise['elo']:.4f}")
 
 print(f"\nPart 7. Classification: the benchmark (threshold {THRESHOLD}, K = {len(part['folds'])})")
@@ -3656,6 +3758,9 @@ for r in rows7:
     print(f"  {CLS_MODELS[r['id']]:28s} accuracy: expected in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
           f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  &lt;- selected' if r['id'] == selected else ''}")
 MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
+best_cv = max(cv.values())
+MINE["part7.cv_gaps"] = {"within_1_percent": 100 * TOLERANCE * best_cv, "gap": {m: 100 * (best_cv - v) for m, v in cv.items()}}      # Figure 7.1's dot plot, in points
+MINE["part7.out_of_sample_error"] = {r["id"]: 1 - r["holdout_accuracy"] for r in rows7}
 at = PAGE["results"]["part7.holdout"]["threshold"] if PAGE else THRESHOLD
 MINE["part7.holdout"] = {"confusion": {}}
 win = cls_y[hold] == 1
@@ -3663,6 +3768,11 @@ for m, p in preds.items():
     c = {"tn": int((~win &amp; (p &lt; at)).sum()), "fp": int((~win &amp; (p &gt;= at)).sum()), "fn": int((win &amp; (p &lt; at)).sum()), "tp": int((win &amp; (p &gt;= at)).sum())}
     MINE["part7.holdout"]["confusion"][m] = {**c, "n": len(hold), "accuracy": (c["tn"] + c["tp"]) / len(hold), "sensitivity": c["tp"] / (c["tp"] + c["fn"]), "specificity": c["tn"] / (c["tn"] + c["fp"])}
     print(f"  Holdout confusion matrix at {at}, {CLS_MODELS[m]:28s}", c)
+MINE["part7.holdout_totals"] = {m: {"actual_other": c["tn"] + c["fp"], "actual_white_win": c["fn"] + c["tp"], "predicted_other": c["tn"] + c["fn"], "predicted_white_win": c["fp"] + c["tp"]}
+                                for m, c in MINE["part7.holdout"]["confusion"].items()}
+# The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
+cut = {"lpm": at, "logit": np.log(at / (1 - at)), "probit": ndtri(at)} if 0 &lt; at &lt; 1 else {"lpm": at}
+MINE["part7.region_cutoffs"] = {m: (cut[m] - line[m][0]) / line[m][1] if m in cut else None for m in line}
 
 
 # ---------------------------------------------------------------- Part 8
@@ -3711,6 +3821,7 @@ for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge",
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
 part8["summary"] = rows8
+MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
 
 # ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
@@ -3736,6 +3847,13 @@ print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
 print(f"  {'agrees' if seeds_agree else 'DIFFERS from'} {'with ' if seeds_agree else ''}the text")
 MINE["text.seeds_381_to_400"] = SEEDS
+
+# Part 6's text also counts the clock settings, which the page doesn't compute.
+clock_counts = games.groupby(["base_seconds", "increment_seconds"]).size()
+CLOCKS = {"settings": len(clock_counts), "under_10_games": int((clock_counts &lt; 10).sum())}
+clocks_agree = CLOCKS == {"settings": 53, "under_10_games": 42}
+print(f"\nClock settings in the classification data: {CLOCKS['settings']}, of which {CLOCKS['under_10_games']} have fewer than 10 games (text: 53 and 42): {'agrees with' if clocks_agree else 'DIFFERS from'} the text")
+MINE["text.clock_settings"] = CLOCKS
 
 # ================================================================ CHECK AGAINST SCIKIT-LEARN
 from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression, Ridge
@@ -3803,7 +3921,7 @@ def numbers(value, path):
     return [path] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
 
 
-passed = sklearn_agrees and seeds_agree
+passed = sklearn_agrees and seeds_agree and clocks_agree
 if PAGE:
     other, total, checked = PAGE.get("source", "the page"), 0, set()
     print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")
@@ -3823,7 +3941,7 @@ if PAGE:
     if rest:
         print(f"  Not compared: {len(rest):,} numbers in the file that are settings, tuning grids, solver diagnostics or repeats of what is on screen.")
     if other == "the page":
-        print("  Not in the file, so not compared: histogram bar heights, and the tooltips of single games and curve points.")
+        print("  Not in the file, so not compared: the tooltips of single games and curve points, the axis limits in captions, and the data cards' counts from the full download.")
     print(f"All {total:,} values compared agree with {other} to three significant digits." if passed else f"Some values DIFFER from {other}, from the text or from scikit-learn.")
 sys.exit(0 if passed else 1)
 </code></pre>
@@ -8963,6 +9081,18 @@ function binEdges(lo, hi, n, bins) {
   return edges;
 }
 
+// How many values fall in each bin: [a, b), with the last one closed. Values beyond the edges are left out.
+function binCounts(values, edges) {
+  const nb = edges.length - 1, counts = new Array(nb).fill(0);
+  for (const v of values) {
+    if (v < edges[0] || v > edges[nb]) continue;
+    let lo = 0, hi = nb - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (edges[mid] <= v) lo = mid; else hi = mid - 1; }
+    counts[lo]++;
+  }
+  return counts;
+}
+
 // One variable (values) or several (series: [{ name, values, cls, scale, hollow }]). Several sit
 // side by side within each bin, so no two colors overlap; with overlay: true each spans the whole
 // bin, in order, so a filled series goes first and hollow ones are drawn over it on a ring of the
@@ -8976,18 +9106,7 @@ function histogram(el, { values, series, edges, bins, x = {}, y = { label: "Rows
     for (const g of groups) for (const v of g.values) { lo = Math.min(lo, v); hi = Math.max(hi, v); n++; }
     edges = binEdges(lo, hi, n, bins);
   }
-  const nb = edges.length - 1;
-  const binOf = v => {
-    if (v < edges[0] || v > edges[nb]) return -1;
-    let lo = 0, hi = nb - 1;
-    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (edges[mid] <= v) lo = mid; else hi = mid - 1; }
-    return lo;
-  };
-  const counts = groups.map(g => {
-    const c = new Array(nb).fill(0);
-    for (const v of g.values) { const b = binOf(v); if (b >= 0) c[b]++; }
-    return c;
-  });
+  const nb = edges.length - 1, counts = groups.map(g => binCounts(g.values, edges));
   const layers = [], ns = groups.length;
   if (!overlay) {
     const items = [];
@@ -9321,7 +9440,21 @@ function settingAverages(x, y) {
   x.forEach((v, i) => { const g = groups.get(v) || { n: 0, sum: 0 }; g.n++; g.sum += y[i]; groups.set(v, g); });
   return [...groups].sort((a, b) => a[0] - b[0]).map(([v, g], b) => ({ band: b + 1, from: v, to: v, mid: v, n: g.n, mean: g.sum / g.n }));
 }
-// results.json keeps the equal-width bands of all five inputs.
+const CLOCK_BANDS = Object.fromEntries(CLOCK_INPUTS.map(name => {
+  const settings = settingAverages(P1.cols[name], P1.cols[ACPL_OUTPUT]), rare = settings.filter(b => b.n < CLOCK_BAND_MIN);
+  return [name, { settings, rare, rareGames: rare.reduce((s, b) => s + b.n, 0) }];
+}));
+reportResults("part1.time_class_counts", Object.fromEntries(TIME_CLASSES.map((c, i) => [c, P1.classCounts[i]])));
+reportResults("part1.distinct_values", P1.distinct);
+reportResults("part1.histograms", Object.fromEntries(ACPL_NUMERIC.map(name => {                                   // Figure 1.1
+  const edges = binEdges(...extentOf(P1.cols[name]), P1.n);
+  return [name, { edges, counts: binCounts(P1.cols[name], edges) }];
+})));
+reportResults("part1.clock_averages", Object.fromEntries(CLOCK_INPUTS.map(name => [name, {                        // Figure 1.3, by clock setting
+  settings: CLOCK_BANDS[name].settings.map(b => ({ setting: b.from, n: b.n, mean: b.mean })),
+  rare_settings: CLOCK_BANDS[name].rare.length, rare_games: CLOCK_BANDS[name].rareGames,
+}])));
+// Figure 1.3 shows the equal-width bands of the other three inputs; results.json keeps all five.
 reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name => [name, bandAverages(P1.cols[name], P1.cols[ACPL_OUTPUT], P1_BANDS).map(b => ({ from: b.from, to: b.to, n: b.n, mean: b.n ? b.mean : null }))])));   // Figure 1.3
 
 (function () {
@@ -9357,8 +9490,8 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
       cls: state.color ? `pt-tc pt-tc-${tc[i]}` : "pt-all",
       tip: `Row ${i + 1}\n${name}: ${fmtValue(v)}\n${ACPL_OUTPUT}: ${fy(y[i])}\ntime_class: ${tc[i]}`,
     }));
-    const bySetting = CLOCK_INPUTS.includes(name), bandRows = bySetting ? settingAverages(x, y) : bandAverages(x, y, P1_BANDS);
-    const width = bySetting ? 1 : bandRows[0].to - bandRows[0].from, rare = bySetting ? bandRows.filter(b => b.n < CLOCK_BAND_MIN) : [];
+    const bySetting = CLOCK_INPUTS.includes(name), bandRows = bySetting ? CLOCK_BANDS[name].settings : bandAverages(x, y, P1_BANDS);
+    const width = bySetting ? 1 : bandRows[0].to - bandRows[0].from, rare = bySetting ? CLOCK_BANDS[name].rare : [];
     const bandWords = bySetting ? `at each ${name} setting` : `in ${P1_BANDS} equal-width bands`;
     $("bands-label").textContent = `Average ${ACPL_OUTPUT} ${bandWords}`;
     const fx = v => fmtNum(v, width >= 100 ? 0 : 1);   // band edges: whole numbers once bands are 100 wide
@@ -9397,7 +9530,7 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
     const empty = bandRows.filter(b => b.n === 0).length;
     const bandText = state.bands && bySetting
       ? ` The ink line joins the average ${ACPL_OUTPUT} at each ${name} setting with at least ${CLOCK_BAND_MIN} games.` +
-        ` The other ${rare.length} settings hold ${fmtInt(rare.reduce((s, b) => s + b.n, 0))} games between them, too few for an average to mean much, so only the table below lists them. Hover over a marker for its count.`
+        ` The other ${rare.length} settings hold ${fmtInt(CLOCK_BANDS[name].rareGames)} games between them, too few for an average to mean much, so only the table below lists them. Hover over a marker for its count.`
       : state.bands
       ? ` The ink line joins the average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name}, each ${fx(width)} ${info.axis} wide, at the middle of each band` +
         (empty ? `; ${empty === 1 ? "one band holds" : `${empty} bands hold`} no games and ${empty === 1 ? "is" : "are"} skipped` : "") +
@@ -9790,6 +9923,7 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
 
   function report(part, fits) {
     const { polynomials, spline, linear, knn } = fits;
+    reportResults("part2.powers", { largest_z4: Math.max(...spline.knotsZ.map(Math.abs)) ** 4 });                    // why the polynomials use z and not the raw rating
     reportResults("part2.models", {
       estimated_on: { task: "regression", seed: part.seed, train_share: part.sharePct / 100, n_train: part.train.length },
       key_input: { name: REG_KEY, mean: spline.std.mean, sd: spline.std.sd },
@@ -10059,6 +10193,7 @@ function* benchmarkRegression(part, settings) {
       predict_training_average: { in_sample_rmse: b.baseline.inSample, cv_rmse: b.baseline.cv, holdout_rmse: b.baseline.holdout },
       optimal_degree: optimal.degree, lowest_cv: best.id, selected: selected.id, selection_rule: "lowest cross-validated RMSE; within 1% of it, fewer parameters (k-NN counts n/k)",
     });
+    reportResults("part3.cv_gaps", { unit: "centipawns", within_1_percent: best.cv * SELECTION_TOLERANCE, gap: Object.fromEntries(rows.map(r => [r.id, r.cv - best.cv])) });       // Figure 3.2's dot plot
   }
 
   // Verify: all 21 error values, and the baseline's three.
@@ -10264,6 +10399,12 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
     });
   }
 
+  // The angle, in degrees, between the ellipses' axes and the map's.
+  function tiltOf([g11, g12, g22]) {
+    const tilt = Math.abs((0.5 * Math.atan2(2 * g12, g11 - g22) * 180) / Math.PI) % 90;
+    return Math.min(tilt, 90 - tilt);
+  }
+
   // The stopping rule, with the tolerance now chosen, so each caption states it.
   function stopRule() {
     return `The search stops when ‖∇<var>C</var>(<var>β</var>)‖ falls below the tolerance, now ${String(state.tol)}, or after ${GD_MAX_STEPS.toLocaleString("en-US")} steps. ` +
@@ -10278,7 +10419,7 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
         `On this map gradient descent converges for η below ${limit}. ${stopRule()} Hover for <var>C</var>(<var>β</var>) at any point.`;
     }
     const [g11, g12, g22] = pr.G2, steep = g22 > g11 ? 2 : 1;
-    const tilt = Math.abs((0.5 * Math.atan2(2 * g12, g11 - g22) * 180) / Math.PI) % 90, angle = Math.min(tilt, 90 - tilt);
+    const angle = tiltOf(pr.G2);
     return `<span class="fig-num">Figure 3.5.</span> The optimal polynomial, degree ${pr.degree}: level curves of <var>C</var>(<var>β</var>) over ${bhtml(1)} and ${bhtml(2)}, with ${m.heldHTML} held at ${m.heldPlural ? "their" : "its"} least-squares ${m.heldPlural ? "values" : "value"}. Both axes use the same scale. ` +
       `The mean of <var>z</var><sup>2</sup> is ${fmtNum(g11, 2)} and the mean of <var>z</var><sup>4</sup> is ${fmtNum(g22, 2)}, so <var>C</var>(<var>β</var>) is steeper along ${bhtml(steep)}; ` +
       `the mean of <var>z</var><sup>3</sup>, ${fmtNum(g12, 2)}, tilts the ellipses ${angle < 1 ? "by less than 1°" : `by about ${fmtNum(angle, 0)}°`}. ` +
@@ -10326,6 +10467,8 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
         least_squares: m.problem.solution, cost_min: m.problem.cmin, distance_from_least_squares: run.distance, eta_limit: m.problem.etaLimit,
       })),
     });
+    const m2 = maps[1], [g11, g12, g22] = m2 ? m2.problem.G2 : [null, null, null];                     // Figure 3.5's caption; no map when degree 1 is optimal
+    reportResults("part3.map_shape", { mean_z2: g11, mean_z3: g12, mean_z4: g22, tilt_degrees: m2 ? tiltOf(m2.problem.G2) : null });
   }
 
   // Verify: where gradient descent stops and how far that is from least squares.
@@ -11038,6 +11181,9 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
         in_sample_rmse: curve().inSample[shownIndex()], cv_rmse: curve().cv[shownIndex()], holdout_rmse: curve().holdoutBy[shownIndex()],
         coefficients: cur ? [cur.b0, ...cur.beta] : null },
     });
+    reportResults("part4.changes", rows.map(r => ({ cv: r.cvAfter - r.cvBefore, holdout: r.holdoutAfter - r.holdoutBefore })));                                  // the summary table's last column
+    const mse = r => r.inSample.map(v => v * v);                        // C(β) of the optimal polynomial at each λ (Figure 4.3)
+    reportResults("part4.map_cost", { least_squares: tuned.penalized.polynomial.ridge.inSample[0] ** 2, ridge: mse(tuned.penalized.polynomial.ridge), lasso: mse(tuned.penalized.polynomial.lasso) });
   }
 
   // Verify: each row of the summary table, the λ = 0 check, and any tuned value at a grid edge.
@@ -11180,6 +11326,13 @@ reportResults("part5.class_balance", {
 reportResults("part5.summary", Object.fromEntries(P5.numeric.map(name => [name, P5.summary[name]])));
 reportResults("part5.correlation", { variables: P5.numeric, matrix: P5.corr, most_correlated_input: P5.top, most_correlated_r: P5.ranked[0].r });
 reportResults("part5.by_class", P5_BY_CLASS);
+reportResults("part5.distinct_values", Object.fromEntries(P5.inputs.map(name => [name, P5.distinct[name]])));                 // Figure 5.4's caption
+reportResults("part5.histograms", Object.fromEntries(P5.inputs.map(name => {                                                   // Figures 5.1 and 5.3, over both ranges
+  const values = P5.cols[name], of = won => values.filter((_, i) => (P5.cols[GAMES_OUTPUT][i] === 1) === won);
+  const groups = [["games", values], ["white_wins", of(true)], ["other_results", of(false)]];
+  const over = edges => ({ edges, counts: Object.fromEntries(groups.map(([k, v]) => [k, binCounts(v, edges)])), beyond: Object.fromEntries(groups.map(([k, v]) => [k, beyondEdges(v, edges)])) });
+  return [name, { middle_98_percent: over(centralEdges(values)), full_range: over(binEdges(...extentOf(values), P5.n)) }];
+})));
 
 fillDataTables({ fill: "games-n", shapeId: "p5-shape", bodyId: "p5-vars-body", D: P5 });
 
@@ -11871,6 +12024,10 @@ const clockWords = game => {
       curves: { rating_diff_at_half: { lpm: facts.crossLPM, logit: facts.crossLogit, probit: facts.crossProbit }, max_gap_logit_probit: facts.gap,
         rise_per_100_at_0: { logit: facts.riseLogit, probit: facts.riseProbit, elo: facts.riseElo } },
     });
+    const over = key => Array.from(logit[key], (v, j) => v / probit[key][j]);
+    reportResults("part6.coefficient_ratios", { standardized: over("beta"), original_units: over("original") });          // the logit ÷ probit column
+    const at0 = lpm.at({ ...typ, rating_diff: 0 }), slope = lpm.original[lpm.names.indexOf(RD) + 1];                          // M1's line in Figure 6.1
+    reportResults("part6.m1_line", { intercept: at0, slope, rating_diff_at_0: -at0 / slope, rating_diff_at_1: (1 - at0) / slope });
   }
 
   // Verify: every coefficient, the iteration counts and M1's fitted values outside [0, 1].
@@ -12273,6 +12430,17 @@ function boundaryPath(g, id, t, box) {
       `M4's ${ph} takes only ${b.settings.k + 1} values, the shares 0/${b.settings.k} to ${b.settings.k}/${b.settings.k}, so its curve moves in fewer, longer steps. Hover over a curve for its threshold.`, /^The dots mark/);
   }
 
+  // The games of Figures 7.3 and 7.4, colored by partition or, with Part 5's colors, by class. The
+  // shape always tells the partition, and hollow a White win.
+  const gameClass = (byClass, train, won) => `${byClass ? "" : train ? "pt-train " : "pt-holdout "}${won ? "pt-win" : "pt-nowin"}`;
+  const gameKeys = byClass => (byClass ? [
+    { key: "win", label: "White wins" }, { key: "nowin", label: "Any other result" },
+    { key: "all", label: "Circle: training row" }, { key: "all-tri", label: "Triangle: holdout row" },
+  ] : [
+    { key: "ring", color: "var(--train)", label: "Training, White wins" }, { key: "train", label: "Training, any other result" },
+    { key: "holdout-win", label: "Holdout, White wins" }, { key: "holdout", label: "Holdout, any other result" },
+  ]);
+
   /* Figure 7.3: the predicted regions */
   function renderRegions(b) { for (const _ of renderRegionsInTurn(b)); }
   // The four maps one by one, with a pause after each for a sliced run.
@@ -12290,7 +12458,7 @@ function boundaryPath(g, id, t, box) {
       const point = (i, pred, train) => {
         const won = CLS_Y[i] === 1;
         return {
-          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: `${byClass ? "" : train ? "pt-train " : "pt-holdout "}${won ? "pt-win" : "pt-nowin"}`,
+          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, won),
           tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${won ? "White wins" : "any other result"}\n${gameText(i)}\n` +
             `${r.short}'s predicted probability for this game: ${fmtNum(pred, 3)}, so it predicts ${pred >= t ? "a White win" : "any other result"}`,
         };
@@ -12311,22 +12479,9 @@ function boundaryPath(g, id, t, box) {
     $("p7-regions-legend").innerHTML = legendHTML([
       { key: "region-win", label: "Predicted: White win" },
       { key: "region-nowin", label: "Predicted: any other result" },
-      ...(byClass ? [
-        { key: "win", label: "White wins" },
-        { key: "nowin", label: "Any other result" },
-        { key: "all", label: "Circle: training row" },
-        { key: "all-tri", label: "Triangle: holdout row" },
-      ] : [
-        { key: "ring", color: "var(--train)", label: "Training, White wins" },
-        { key: "train", label: "Training, any other result" },
-        { key: "holdout-win", label: "Holdout, White wins" },
-        { key: "holdout", label: "Holdout, any other result" },
-      ]),
+      ...gameKeys(byClass),
     ]);
-    const lin = rows.filter(r => maps[r.id].kind === "half").map(r => {
-      const g = maps[r.id], c = ETA_CUT[r.id](t);
-      return { r, at: Number.isFinite(c) && g.bx !== 0 ? (c - g.a - g.by * typ.avg_rating) / g.bx : null };
-    });
+    const lin = Object.values(cutoffs(b, t)).map(at => ({ at }));
     const where = lin.every(l => l.at !== null)
       ? ` At the training mean of ${AVG}, ${fmtNum(typ.avg_rating, 0)}, M1, M2 and M3 predict a White win from ${RD} = ${lin.map(l => fmtInt(l.at)).join(", ")} up.` : "";
     setCaption($("p7-regions-caption"), `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set by the slider: ` +
@@ -12341,11 +12496,14 @@ function boundaryPath(g, id, t, box) {
   /* Figure 7.4: the partition, and each model's decision boundary over it */
   const BD_DEFAULTS = Object.freeze({ lpm: true, logit: true, probit: true, knn: true });
   const bdState = { ...BD_DEFAULTS };
+  let bdColor = "partition";
   function renderBoundaries(b) {
     if (!b) return;
     const { part, rows, maps, typ, box } = b, t = hoState.threshold, cols = P5.cols;
     for (const r of rows) $(`p7-bd-${r.id}`).checked = bdState[r.id];
-    const point = train => i => ({ x: cols[RD][i], y: cols[AVG][i], shape: train ? "circle" : "triangle", cls: `${train ? "pt-train" : "pt-holdout"} ${CLS_Y[i] === 1 ? "pt-win" : "pt-nowin"}`,
+    for (const el of document.querySelectorAll('input[name="p7-bd-color"]')) el.checked = el.value === bdColor;
+    const byClass = bdColor === "class";
+    const point = train => i => ({ x: cols[RD][i], y: cols[AVG][i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, CLS_Y[i] === 1),
       tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${CLS_Y[i] === 1 ? "White wins" : "any other result"}\n${RD}: ${fmtValue(cols[RD][i])}, ${AVG}: ${fmtValue(cols[AVG][i])}` });
     const on = rows.filter(r => bdState[r.id]);
     const lines = on.toReversed().flatMap(r => { const points = boundaryPath(maps[r.id], r.id, t, box); return [{ points, cls: "casing" }, { points, cls: `fit m${r.num}` }]; });   // M1 on top
@@ -12355,11 +12513,12 @@ function boundaryPath(g, id, t, box) {
       aria: `Scatter of ${part.train.length} training and ${part.holdout.length} holdout games over ${RD} and ${AVG}, with the decision ${on.length === 1 ? "boundary" : "boundaries"} of ${on.map(r => r.short).join(", ") || "no model"} at threshold ${fmtT(t)}.`,
     });
     $("p7-bd-legend").innerHTML = legendHTML([
-      { key: "ring", color: "var(--train)", label: "Training, White wins" }, { key: "train", label: "Training, any other result" },
-      { key: "holdout-win", label: "Holdout, White wins" }, { key: "holdout", label: "Holdout, any other result" },
+      ...gameKeys(byClass),
       ...on.map(r => ({ key: "line", color: `var(--model-${r.num})`, label: `${r.label}, boundary` })),
     ]);
-    setCaption($("p7-bd-caption"), `<span class="fig-num">Figure 7.4.</span> The ${fmtInt(part.train.length)} training games (blue dots) and ${fmtInt(part.holdout.length)} holdout games (red triangles); hollow marks a White win. ` +
+    setCaption($("p7-bd-caption"), `<span class="fig-num">Figure 7.4.</span> ${byClass
+      ? `The ${fmtInt(part.train.length)} training games (circles) and ${fmtInt(part.holdout.length)} holdout games (triangles), in the class colors of Part 5: hollow green for a White win and filled amber for any other result. `
+      : `The ${fmtInt(part.train.length)} training games (blue dots) and ${fmtInt(part.holdout.length)} holdout games (red triangles); hollow marks a White win. `}` +
       `Each line is where a model's predicted probability crosses the threshold ${fmtT(t)}, with the other inputs held at the clock of Figure 7.3, ${clockText(typ)} blitz. M1, M2 and M3 predict a White win to the right of their lines. ` +
       `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath.`);
   }
@@ -12379,9 +12538,23 @@ function boundaryPath(g, id, t, box) {
       ranking_cv_accuracy: b.byAcc.map(r => r.id), ranking_cv_auc: b.byAUC.map(r => r.id), auc_ranks_same: b.byAcc.every((r, i) => r === b.byAUC[i]),
       unconverged_fits: b.unconverged,
     });
+    reportResults("part7.cv_gaps", { unit: "percentage points", within_1_percent: 100 * best.cvAcc * SELECTION_TOLERANCE, gap: Object.fromEntries(rows.map(r => [r.id, 100 * (best.cvAcc - r.cvAcc)])) });   // Figure 7.1's dot plot
+    reportResults("part7.out_of_sample_error", Object.fromEntries(rows.map(r => [r.id, 1 - r.hoAcc])));
+  }
+  // The rating_diff from which M1, M2 and M3 predict a White win at the typical clock and the mean avg_rating.
+  function cutoffs(b, t) {
+    return Object.fromEntries(b.rows.filter(r => b.maps[r.id].kind === "half").map(r => {
+      const g = b.maps[r.id], c = ETA_CUT[r.id](t);
+      return [r.id, Number.isFinite(c) && g.bx !== 0 ? (c - g.a - g.by * b.typ.avg_rating) / g.bx : null];
+    }));
   }
   function reportHoldout(b) {
     const t = hoState.threshold;
+    reportResults("part7.region_cutoffs", cutoffs(b, t));                                                         // Figure 7.3's caption
+    reportResults("part7.holdout_totals", Object.fromEntries(b.rows.map(r => {                                     // the confusion matrix's margins
+      const c = confusionOf(r.hoPred, b.part.holdout, t);
+      return [r.id, { actual_other: c.tn + c.fp, actual_white_win: c.fn + c.tp, predicted_other: c.tn + c.fn, predicted_white_win: c.fp + c.tp }];
+    })));
     reportResults("part7.holdout", {
       threshold: t, matrix_shown: shownModel(b).id, positive_class: "white_win = 1",
       confusion: Object.fromEntries(b.rows.map(r => [r.id, confusionOf(r.hoPred, b.part.holdout, t)])),
@@ -12472,7 +12645,8 @@ function boundaryPath(g, id, t, box) {
 
   // Which boundaries the partition scatter draws.
   for (const id of Object.keys(BD_DEFAULTS)) $(`p7-bd-${id}`).addEventListener("change", e => { bdState[id] = e.target.checked; renderBoundaries(last); });
-  $("p7-bd-restore").addEventListener("click", () => { Object.assign(bdState, BD_DEFAULTS); renderBoundaries(last); });
+  for (const el of document.querySelectorAll('input[name="p7-bd-color"]')) el.addEventListener("change", () => { if (el.checked) { bdColor = el.value; renderBoundaries(last); } });
+  $("p7-bd-restore").addEventListener("click", () => { Object.assign(bdState, BD_DEFAULTS); bdColor = "partition"; renderBoundaries(last); });
 
   onPartitionChange("classification", () => recompute());
   showHoControls();
@@ -13021,6 +13195,7 @@ function* tuneClassification(part, threshold) {
         in_sample_auc: shown.inAUC[si], cv_auc: shown.cvAUC[si], holdout_auc: shown.hoAUCBy[si],
         coefficients: cur ? [cur.b0, ...cur.beta] : null },
     });
+    reportResults("part8.changes", { one_training_game_points: 100 / part.train.length, rows: rows.map(r => ({ accuracy: r.accAfter - r.accBefore, auc: r.aucAfter - r.aucBefore })) });     // the summary table's last column
   }
 
   // Verify: each row of the summary table, the λ = 0 check, and any tuned value at a grid edge.

@@ -114,15 +114,23 @@ estimation <- function(part, left) setdiff(part$train, left)              # fold
 
 # ---------------------------------------------------------------- shared tools
 summarize <- function(x) list(n = length(x), mean = mean(x), median = median(x), sd = sd(x), min = min(x), max = max(x))
+# Values in each bin: [a, b), with the last one closed. Values beyond the edges are left out.
+bin_counts <- function(x, edges) tabulate(findInterval(x[x >= edges[1] & x <= tail(edges, 1)], edges, rightmost.closed = TRUE), length(edges) - 1)
+# The mean of y at each value of x, and how many values hold fewer than 20 games (Figure 1.3, the clock inputs).
+setting_averages <- function(x, y) {
+  rows <- lapply(sort(unique(x)), function(v) list(setting = v, n = sum(x == v), mean = mean(y[x == v])))
+  n <- sapply(rows, `[[`, "n")
+  list(settings = rows, rare_settings = sum(n < 20), rare_games = sum(n[n < 20]))
+}
 # The mean of y in k equal-width bands of x (Figure 1.3).
 band_averages <- function(x, y, k = 10) {
   lo <- min(x); w <- (max(x) - lo) / k
   band <- pmin(k - 1, floor((x - lo) / w + 1e-9))
   lapply(0:(k - 1), function(b) list(from = lo + b * w, to = lo + (b + 1) * w, n = sum(band == b), mean = if (any(band == b)) mean(y[band == b]) else NA))
 }
-# The page's histogram bins over the 1st to 99th percentiles: a step of 1, 2 or 5 times a power of ten.
-bin_edges <- function(x) {
-  q <- unname(quantile(x, c(0.01, 0.99), type = 7))
+# The page's histogram bins over the 1st to 99th percentiles, or over the full range: a step of 1, 2 or 5 times a power of ten.
+bin_edges <- function(x, full = FALSE) {
+  q <- if (full) range(x) else unname(quantile(x, c(0.01, 0.99), type = 7))
   raw <- (q[2] - q[1]) / min(30, max(8, ceiling(log2(length(x)) + 1)))
   power <- 10^floor(log10(raw)); m <- raw / power
   step <- power * (if (m >= 7.5) 10 else if (m >= 3.5) 5 else if (m >= 1.5) 2 else 1)
@@ -256,10 +264,18 @@ mine$part1.summary <- lapply(acpl[columns], summarize)
 strongest <- function(r) r[which.max(abs(r))]
 mine$part1.correlation <- list(matrix = lapply(1:6, function(i) corr[i, ]), key_input_r = strongest(corr[1, -1]))
 mine$part1.band_averages <- lapply(acpl[reg_numeric], band_averages, y = reg_y)
+mine$part1.time_class_counts <- lapply(c(bullet = "bullet", blitz = "blitz", rapid_classical = "rapid_classical"), function(c) sum(acpl$time_class == c))
+mine$part1.distinct_values <- lapply(acpl[columns], function(x) length(unique(x)))
+mine$part1.histograms <- lapply(acpl[columns], function(x) { edges <- bin_edges(x, full = TRUE); list(edges = edges, counts = bin_counts(x, edges)) })     # Figure 1.1
+mine$part1.clock_averages <- lapply(acpl[c("base_seconds", "increment_seconds")], setting_averages, y = reg_y)
 for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
 
 one_line <- function(values, format) paste(ifelse(is.na(values), "none", sprintf(format, values)), collapse = ", ")
 say("  white_acpl by band of white_rating (Figure 1.3): %s", one_line(sapply(mine$part1.band_averages$white_rating, `[[`, "mean"), "%.2f"))
+for (c in names(mine$part1.clock_averages)) {
+  common <- Filter(function(b) b$n >= 20, mine$part1.clock_averages[[c]]$settings)
+  say("  white_acpl by %s (Figure 1.3, settings with 20 games or more): %s", c, paste(sapply(common, function(b) sprintf("%.0f: %.2f", b$setting, b$mean)), collapse = ", "))
+}
 
 # ---------------------------------------------------------------- the models of Part 2
 poly_columns <- function(z, degree) outer(z, 0:degree, "^")
@@ -327,6 +343,8 @@ for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-va
 average <- mean(reg_y[train])                                             # the line under the table: the average as every prediction
 baseline <- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
 with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.cv_gaps <- list(within_1_percent = tolerance * min(cv), gap = as.list(cv - min(cv)))                 # Figure 3.2's dot plot
+mine$part2.powers <- list(largest_z4 = max(abs(fits$spline$knots_z))^4)
 mine$part3.benchmark <- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
 
 # b <- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
@@ -358,6 +376,13 @@ if (degree >= 2) maps[[2]] <- list(d = degree, free = 2:3)                # b1 a
 mine$part3.gradient_descent <- list(maps = lapply(seq_along(maps), function(i) gradient_descent(maps[[i]]$d, maps[[i]]$free, starts[[i]], gd$eta, gd$tolerance, gd$max_steps)))
 for (i in seq_along(maps)) with(mine$part3.gradient_descent$maps[[i]], say("  Gradient descent, degree %d, (b%d, b%d): %s after %d steps at (%.4f, %.4f); least squares (%.4f, %.4f)",
   as.integer(maps[[i]]$d), maps[[i]]$free[1] - 1L, maps[[i]]$free[2] - 1L, status, as.integer(steps), stop[1], stop[2], least_squares[1], least_squares[2]))
+
+# Figure 3.5's caption; no map when degree 1 is optimal.
+mine$part3.map_shape <- if (degree >= 2) {
+  z <- (rating[train] - mean(rating[train])) / sd(rating[train])
+  tilt <- abs(0.5 * atan2(2 * mean(z^3), mean(z^2) - mean(z^4)) * 180 / pi) %% 90
+  list(mean_z2 = mean(z^2), mean_z3 = mean(z^3), mean_z4 = mean(z^4), tilt_degrees = min(tilt, 90 - tilt))
+} else list(mean_z2 = NA, mean_z3 = NA, mean_z4 = NA, tilt_degrees = NA)
 
 # ---------------------------------------------------------------- Part 4
 # z, z^2, ..., z^degree, with z standardized on the estimation rows and not standardized again.
@@ -395,6 +420,8 @@ part4$summary <- lapply(list(c("polynomial", "ridge", best_poly), c("polynomial"
   list(tuned_value = cur$tuned_value, part3_value = if (!is.na(m[2])) 0 else if (m[1] == "spline") knots else reg_k, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
 })
 mine$part4.tuning <- part4
+mine$part4.changes <- lapply(part4$summary, function(r) list(cv = r$cv_after - r$cv_before, holdout = r$holdout_after - r$holdout_before))
+mine$part4.map_cost <- c(list(least_squares = mse(fits[[degree]]$predict(train), train)), lapply(part4$polynomial, function(p) p$in_sample_rmse^2))       # C(b) at each lambda (Figure 4.3)
 say("  lambda = 0 check: largest difference from least squares %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
 
 # ================================================================ CLASSIFICATION
@@ -426,6 +453,12 @@ mine$part5.win_rate <- c(lapply(games[cls_numeric], function(x) {
   lapply(1:nb, function(b) c(list(from = edges[b], to = edges[b + 1], mean = if (any(band == b)) mean(x[band == b]) else NA), win_rate(cls_y[band == b])))
 }), list(time_class = lapply(c("bullet", "blitz", "rapid_classical"), function(c) c(list(class = c), win_rate(cls_y[games$time_class == c])))))
 mine$part5.by_class <- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
+mine$part5.distinct_values <- lapply(games[cls_numeric], function(x) length(unique(x)))
+mine$part5.histograms <- lapply(games[cls_numeric], function(x) {         # Figures 5.1 and 5.3, over both ranges
+  groups <- list(games = x, white_wins = x[cls_y == 1], other_results = x[cls_y == 0])
+  over <- function(edges) { counts <- lapply(groups, bin_counts, edges = edges); list(edges = edges, counts = counts, beyond = mapply(function(g, n) length(g) - sum(n), groups, counts, SIMPLIFY = FALSE)) }
+  list(middle_98_percent = over(bin_edges(x)), full_range = over(bin_edges(x, full = TRUE)))
+})
 say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
 say("  Draws %.2f%%, so both players have equal chances when White wins with probability %.3f", 100 * draws$share, equal_chances)
 for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
@@ -473,6 +506,8 @@ grid <- seq(floor(diffs[1] / 100) * 100, ceiling(diffs[2] / 100) * 100, length.o
 mine$part6.models$typical_game <- list(avg_rating = mean_rating, base_seconds = clocks$base_seconds, increment_seconds = clocks$increment_seconds, time_class = "blitz", clock_games = clocks$games, blitz_games = nrow(blitz))
 mine$part6.models$curves <- list(rating_diff_at_half = list(lpm = (0.5 - line$lpm[1]) / line$lpm[2], logit = -line$logit[1] / line$logit[2], probit = -line$probit[1] / line$probit[2]),
   max_gap_logit_probit = max(abs(plogis(line$logit[1] + line$logit[2] * grid) - pnorm(line$probit[1] + line$probit[2] * grid))), rise_per_100_at_0 = rise)
+mine$part6.coefficient_ratios <- with(mine$part6.models, list(standardized = logit$beta_standardized / probit$beta_standardized, original_units = logit$beta_original_units / probit$beta_original_units))
+mine$part6.m1_line <- with(list(a = unname(line$lpm[1]), b = unname(line$lpm[2])), list(intercept = a, slope = b, rating_diff_at_0 = -a / b, rating_diff_at_1 = (1 - a) / b))     # Figure 6.1
 say("  Rise per 100 rating points at rating_diff = 0: logit %.4f, probit %.4f, Elo expected score %.4f", rise$logit, rise$probit, rise$elo)
 
 say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold, length(part$folds))
@@ -494,10 +529,16 @@ selected <- select_classification(cv, params)
 for (r in rows7) say("  %-28s accuracy: expected in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
                      r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  <- selected" else "")
 mine$part7.benchmark <- list(rows = rows7, selected = selected)
+mine$part7.cv_gaps <- list(within_1_percent = 100 * tolerance * max(cv), gap = as.list(100 * (max(cv) - cv)))      # Figure 7.1's dot plot, in points
+mine$part7.out_of_sample_error <- setNames(lapply(rows7, function(r) 1 - r$holdout_accuracy), names(cls_models))
 at <- if (is.null(page)) threshold else page$results$part7.holdout$threshold
 win <- cls_y[hold] == 1
 mine$part7.holdout <- list(confusion = lapply(fits, function(f) { p <- f$predict(hold); cm <- list(tn = sum(!win & p < at), fp = sum(!win & p >= at), fn = sum(win & p < at), tp = sum(win & p >= at))
   c(cm, list(n = length(hold), accuracy = (cm$tn + cm$tp) / length(hold), sensitivity = cm$tp / (cm$tp + cm$fn), specificity = cm$tn / (cm$tn + cm$fp))) }))
+mine$part7.holdout_totals <- lapply(mine$part7.holdout$confusion, function(cm) list(actual_other = cm$tn + cm$fp, actual_white_win = cm$fn + cm$tp, predicted_other = cm$tn + cm$fn, predicted_white_win = cm$fp + cm$tp))
+# The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
+cut <- list(lpm = at, logit = qlogis(at), probit = qnorm(at))
+mine$part7.region_cutoffs <- lapply(c(lpm = "lpm", logit = "logit", probit = "probit"), function(m) if (is.finite(cut[[m]])) unname((cut[[m]] - line[[m]][1]) / line[[m]][2]) else NA)
 for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
 
 # ---------------------------------------------------------------- Part 8
@@ -532,6 +573,7 @@ part8$summary <- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit", "r
        holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
 })
 mine$part8.tuning <- part8
+mine$part8.changes <- list(one_training_game_points = 100 / length(train), rows = lapply(part8$summary, function(r) list(accuracy = r$holdout_accuracy_after - r$holdout_accuracy_before, auc = r$holdout_auc_after - r$holdout_auc_before)))
 say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
 
 # ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
@@ -556,6 +598,12 @@ say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
 say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), classes_picked, collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
 mine$text.seeds_381_to_400 <- seeds
+
+# Part 6's text also counts the clock settings, which the page doesn't compute.
+clock_counts <- table(paste(games$base_seconds, games$increment_seconds))
+mine$text.clock_settings <- list(settings = length(clock_counts), under_10_games = sum(clock_counts < 10))
+clocks_agree <- length(clock_counts) == 53 && sum(clock_counts < 10) == 42
+say("\nClock settings in the classification data: %d, of which %d have fewer than 10 games (text: 53 and 42): %s the text", length(clock_counts), sum(clock_counts < 10), if (clocks_agree) "agrees with" else "DIFFERS from")
 
 # ================================================================ SAVE, AND CHECK AGAINST THE PAGE
 if (!is.null(save_to)) {
@@ -591,7 +639,7 @@ numbers <- function(value, path) {
   }
   if (is.numeric(value)) path
 }
-passed <- seeds_agree
+passed <- seeds_agree && clocks_agree
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
   total <- 0; checked <- NULL
@@ -606,7 +654,7 @@ if (!is.null(page)) {
   }
   rest <- setdiff(substring(numbers(page$results, ""), 2), checked)
   if (length(rest)) say("  Not compared: %s numbers in the file that are settings, tuning grids, solver diagnostics or repeats of what is on screen.", format(length(rest), big.mark = ","))
-  cat("  Not in the file, so not compared: histogram bar heights, and the tooltips of single games and curve points.\n")
+  cat("  Not in the file, so not compared: the tooltips of single games and curve points, the axis limits in captions, and the data cards' counts from the full download.\n")
   cat(if (passed) sprintf("All %s values compared agree with the page to three significant digits.\n", format(total, big.mark = ",")) else "Some values DIFFER from the page or from the text.\n")
 }
 quit(status = if (passed) 0 else 1)

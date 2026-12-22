@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.special import log_ndtr, ndtr
+from scipy.special import log_ndtr, ndtr, ndtri
 from scipy.stats import rankdata
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -138,9 +138,9 @@ def band_averages(x, y, k=10):
     return [{"from": lo + b * w, "to": lo + (b + 1) * w, "n": int((band == b).sum()), "mean": y[band == b].mean() if (band == b).any() else None} for b in range(k)]
 
 
-def bin_edges(x):
-    """The page's histogram bins over the 1st to 99th percentiles: a step of 1, 2 or 5 times a power of ten."""
-    lo, hi = np.quantile(x, [0.01, 0.99])
+def bin_edges(x, full=False):
+    """The page's histogram bins over the 1st to 99th percentiles, or over the full range: a step of 1, 2 or 5 times a power of ten."""
+    lo, hi = (x.min(), x.max()) if full else np.quantile(x, [0.01, 0.99])
     raw = (hi - lo) / min(30, max(8, np.ceil(np.log2(len(x)) + 1)))
     power = 10 ** np.floor(np.log10(raw))
     step = power * (10 if raw / power >= 7.5 else 5 if raw / power >= 3.5 else 2 if raw / power >= 1.5 else 1)
@@ -148,6 +148,18 @@ def bin_edges(x):
     while edges[-1] <= hi:
         edges.append(float(f"{edges[-1] + step:.12g}"))
     return np.array(edges)
+
+
+def bin_counts(x, edges):
+    """Values in each bin: [a, b), with the last one closed. Values beyond the edges are left out."""
+    return np.histogram(x, edges)[0]
+
+
+def setting_averages(x, y):
+    """The mean of y at each value of x, and how many values hold fewer than 20 games (Figure 1.3, the clock inputs)."""
+    rows = [{"setting": v, "n": int((x == v).sum()), "mean": y[x == v].mean()} for v in np.unique(x)]
+    rare = [r["n"] for r in rows if r["n"] < 20]
+    return {"settings": rows, "rare_settings": len(rare), "rare_games": sum(rare)}
 
 
 def win_rate(won):
@@ -317,10 +329,19 @@ corr = np.corrcoef(acpl[columns].to_numpy(float).T)
 MINE["part1.summary"] = {c: summary(acpl[c]) for c in columns}
 MINE["part1.correlation"] = {"matrix": corr, "key_input_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
 MINE["part1.band_averages"] = {c: band_averages(acpl[c].to_numpy(float), reg_y) for c in REG_NUMERIC}
+MINE["part1.time_class_counts"] = {c: int((acpl["time_class"] == c).sum()) for c in ("bullet", "blitz", "rapid_classical")}
+MINE["part1.distinct_values"] = {c: acpl[c].nunique() for c in columns}
+MINE["part1.histograms"] = {}
+for c in columns:                                                        # Figure 1.1
+    x = acpl[c].to_numpy(float)
+    MINE["part1.histograms"][c] = {"edges": bin_edges(x, full=True), "counts": bin_counts(x, bin_edges(x, full=True))}
+MINE["part1.clock_averages"] = {c: setting_averages(acpl[c].to_numpy(float), reg_y) for c in ("base_seconds", "increment_seconds")}
 for c, r in zip(columns, corr[0]):
     s = MINE["part1.summary"][c]
     print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
 print("  white_acpl by band of white_rating (Figure 1.3):", ", ".join("none" if b["mean"] is None else f"{b['mean']:.2f}" for b in MINE["part1.band_averages"]["white_rating"]))
+for c, a in MINE["part1.clock_averages"].items():
+    print(f"  white_acpl by {c} (Figure 1.3, settings with 20 games or more):", ", ".join(f"{b['setting']:.0f}: {b['mean']:.2f}" for b in a["settings"] if b["n"] >= 20))
 
 
 # ---------------------------------------------------------------- the models of Part 2
@@ -415,6 +436,8 @@ for i, label, _ in REG_MODELS:                                           # the h
 average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
 baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
 print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.cv_gaps"] = {"within_1_percent": TOLERANCE * min(cv.values()), "gap": {i: v - min(cv.values()) for i, v in cv.items()}}     # Figure 3.2's dot plot
+MINE["part2.powers"] = {"largest_z4": np.max(np.abs(fits["spline"]["knots_z"])) ** 4}
 MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
 
 
@@ -454,6 +477,14 @@ maps = [(1, [0, 1])] + ([(degree, [1, 2])] if degree >= 2 else [])       # no se
 MINE["part3.gradient_descent"] = {"maps": [gradient_descent(d, free, st, gd["eta"], gd["tolerance"], gd["max_steps"]) for (d, free), st in zip(maps, starts)]}
 for (d, free), m in zip(maps, MINE["part3.gradient_descent"]["maps"]):
     print(f"  Gradient descent, degree {d}, (b{free[0]}, b{free[1]}): {m['status']} after {m['steps']} steps at ({m['stop'][0]:.4f}, {m['stop'][1]:.4f}); least squares ({m['least_squares'][0]:.4f}, {m['least_squares'][1]:.4f})")
+
+shape = dict.fromkeys(("mean_z2", "mean_z3", "mean_z4", "tilt_degrees"))          # Figure 3.5's caption; no map when degree 1 is optimal
+if degree >= 2:
+    z = (rating[train] - rating[train].mean()) / rating[train].std(ddof=1)
+    z2, z3, z4 = (np.mean(z ** p) for p in (2, 3, 4))
+    tilt = abs(np.degrees(0.5 * np.arctan2(2 * z3, z2 - z4))) % 90
+    shape = {"mean_z2": z2, "mean_z3": z3, "mean_z4": z4, "tilt_degrees": min(tilt, 90 - tilt)}
+MINE["part3.map_shape"] = shape
 
 
 # ---------------------------------------------------------------- Part 4
@@ -499,6 +530,9 @@ for model, penalty, before in TUNED4:
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
 part4["summary"] = rows4
+MINE["part4.changes"] = [{k: r[f"{k}_after"] - r[f"{k}_before"] for k in ("cv", "holdout")} for r in rows4]
+map_cost = {p: np.asarray(part4["polynomial"][p]["in_sample_rmse"]) ** 2 for p in ("ridge", "lasso")}                  # C(b) at each lambda (Figure 4.3)
+MINE["part4.map_cost"] = {"least_squares": np.mean((fits[f"deg{degree}"]["predict"](train) - reg_y[train]) ** 2), **map_cost}
 print(f"  lambda = 0 check: largest difference from least squares {zero:.1e} ({'passes' if zero <= 1e-8 else 'FAILS'})")
 
 # ================================================================ CLASSIFICATION
@@ -535,6 +569,16 @@ for c in CLS_NUMERIC:                                                    # Figur
     band = np.searchsorted(edges[1:-1], x, side="right")
     MINE["part5.win_rate"][c] = [{"from": edges[b], "to": edges[b + 1], "mean": x[band == b].mean() if (band == b).any() else None, **win_rate(cls_y[band == b])} for b in range(len(edges) - 1)]
 MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
+MINE["part5.distinct_values"] = {c: games[c].nunique() for c in CLS_NUMERIC}
+MINE["part5.histograms"] = {}
+for c in CLS_NUMERIC:                                                    # Figures 5.1 and 5.3, over both ranges
+    x = games[c].to_numpy(float)
+    groups, ranges = {"games": x, "white_wins": x[cls_y == 1], "other_results": x[cls_y == 0]}, {}
+    for name, full in (("middle_98_percent", False), ("full_range", True)):
+        edges = bin_edges(x, full)
+        counts = {g: bin_counts(v, edges) for g, v in groups.items()}
+        ranges[name] = {"edges": edges, "counts": counts, "beyond": {g: len(v) - int(counts[g].sum()) for g, v in groups.items()}}
+    MINE["part5.histograms"][c] = ranges
 print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
 print(f"  Draws {100 * draws['share']:.2f}%, so both players have equal chances when White wins with probability {equal_chances:.3f}")
 for c, r in zip(CLS_NUMERIC, corr[0][1:]):
@@ -593,6 +637,9 @@ diff = games.loc[train, "rating_diff"]
 grid = np.linspace(np.floor(diff.min() / 100) * 100, np.ceil(diff.max() / 100) * 100, 401)     # Figure 6.2's axis
 gap = np.max(np.abs(probability("logit", line["logit"][0] + line["logit"][1] * grid) - probability("probit", line["probit"][0] + line["probit"][1] * grid)))
 MINE["part6.models"]["curves"] = {"rating_diff_at_half": {m: ((0.5 if m == "lpm" else 0) - a) / b for m, (a, b) in line.items()}, "max_gap_logit_probit": gap, "rise_per_100_at_0": rise}
+MINE["part6.coefficient_ratios"] = {name: np.asarray(MINE["part6.models"]["logit"][key]) / np.asarray(MINE["part6.models"]["probit"][key]) for name, key in (("standardized", "beta_standardized"), ("original_units", "beta_original_units"))}
+a, b = line["lpm"]                                                       # M1's line in Figure 6.1
+MINE["part6.m1_line"] = {"intercept": a, "slope": b, "rating_diff_at_0": -a / b, "rating_diff_at_1": (1 - a) / b}
 print(f"  Rise per 100 rating points at rating_diff = 0: logit {rise['logit']:.4f}, probit {rise['probit']:.4f}, Elo expected score {rise['elo']:.4f}")
 
 print(f"\nPart 7. Classification: the benchmark (threshold {THRESHOLD}, K = {len(part['folds'])})")
@@ -628,6 +675,9 @@ for r in rows7:
     print(f"  {CLS_MODELS[r['id']]:28s} accuracy: expected in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
           f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  <- selected' if r['id'] == selected else ''}")
 MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
+best_cv = max(cv.values())
+MINE["part7.cv_gaps"] = {"within_1_percent": 100 * TOLERANCE * best_cv, "gap": {m: 100 * (best_cv - v) for m, v in cv.items()}}      # Figure 7.1's dot plot, in points
+MINE["part7.out_of_sample_error"] = {r["id"]: 1 - r["holdout_accuracy"] for r in rows7}
 at = PAGE["results"]["part7.holdout"]["threshold"] if PAGE else THRESHOLD
 MINE["part7.holdout"] = {"confusion": {}}
 win = cls_y[hold] == 1
@@ -635,6 +685,11 @@ for m, p in preds.items():
     c = {"tn": int((~win & (p < at)).sum()), "fp": int((~win & (p >= at)).sum()), "fn": int((win & (p < at)).sum()), "tp": int((win & (p >= at)).sum())}
     MINE["part7.holdout"]["confusion"][m] = {**c, "n": len(hold), "accuracy": (c["tn"] + c["tp"]) / len(hold), "sensitivity": c["tp"] / (c["tp"] + c["fn"]), "specificity": c["tn"] / (c["tn"] + c["fp"])}
     print(f"  Holdout confusion matrix at {at}, {CLS_MODELS[m]:28s}", c)
+MINE["part7.holdout_totals"] = {m: {"actual_other": c["tn"] + c["fp"], "actual_white_win": c["fn"] + c["tp"], "predicted_other": c["tn"] + c["fn"], "predicted_white_win": c["fp"] + c["tp"]}
+                                for m, c in MINE["part7.holdout"]["confusion"].items()}
+# The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
+cut = {"lpm": at, "logit": np.log(at / (1 - at)), "probit": ndtri(at)} if 0 < at < 1 else {"lpm": at}
+MINE["part7.region_cutoffs"] = {m: (cut[m] - line[m][0]) / line[m][1] if m in cut else None for m in line}
 
 
 # ---------------------------------------------------------------- Part 8
@@ -683,6 +738,7 @@ for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge",
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
 part8["summary"] = rows8
+MINE["part8.changes"] = {"one_training_game_points": 100 / len(train), "rows": [{"accuracy": r["holdout_accuracy_after"] - r["holdout_accuracy_before"], "auc": r["holdout_auc_after"] - r["holdout_auc_before"]} for r in rows8]}
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero <= 1e-8 else 'FAILS'})")
 
 # ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
@@ -708,6 +764,13 @@ print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
 print(f"  {'agrees' if seeds_agree else 'DIFFERS from'} {'with ' if seeds_agree else ''}the text")
 MINE["text.seeds_381_to_400"] = SEEDS
+
+# Part 6's text also counts the clock settings, which the page doesn't compute.
+clock_counts = games.groupby(["base_seconds", "increment_seconds"]).size()
+CLOCKS = {"settings": len(clock_counts), "under_10_games": int((clock_counts < 10).sum())}
+clocks_agree = CLOCKS == {"settings": 53, "under_10_games": 42}
+print(f"\nClock settings in the classification data: {CLOCKS['settings']}, of which {CLOCKS['under_10_games']} have fewer than 10 games (text: 53 and 42): {'agrees with' if clocks_agree else 'DIFFERS from'} the text")
+MINE["text.clock_settings"] = CLOCKS
 
 # ================================================================ CHECK AGAINST SCIKIT-LEARN
 from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression, Ridge
@@ -775,7 +838,7 @@ def numbers(value, path):
     return [path] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
 
 
-passed = sklearn_agrees and seeds_agree
+passed = sklearn_agrees and seeds_agree and clocks_agree
 if PAGE:
     other, total, checked = PAGE.get("source", "the page"), 0, set()
     print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")
@@ -795,6 +858,6 @@ if PAGE:
     if rest:
         print(f"  Not compared: {len(rest):,} numbers in the file that are settings, tuning grids, solver diagnostics or repeats of what is on screen.")
     if other == "the page":
-        print("  Not in the file, so not compared: histogram bar heights, and the tooltips of single games and curve points.")
+        print("  Not in the file, so not compared: the tooltips of single games and curve points, the axis limits in captions, and the data cards' counts from the full download.")
     print(f"All {total:,} values compared agree with {other} to three significant digits." if passed else f"Some values DIFFER from {other}, from the text or from scikit-learn.")
 sys.exit(0 if passed else 1)

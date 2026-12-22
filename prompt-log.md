@@ -722,3 +722,14 @@ Yes. Add the icon line to index.html, commit and push. Then reload the live page
 ````text
 Yes, start on the display changes from that message now, with all of its constraints and checks. Commit when the checks pass, and don't push until I say so. Also close the six leftover Chrome windows from your page checks, if you can confirm they are the ones you started.
 ````
+
+## 2026-12-22
+
+````text
+Don't push yet. Three follow-ups first:
+1. Add the averages by clock setting to results.json and to both replication scripts. Existing values must stay the same, but new ones are fine. The scripts have to cover every number the page shows.
+2. Give Figure 7.4 the same "Color games by" choice as Figure 7.3.
+3. Open the file from disk in WebKit and Firefox as well as Chrome, and confirm no console errors in any of them.
+
+Rerun both scripts, re-export data/check/results.json, and commit. Don't push until I've looked at the page.
+````
