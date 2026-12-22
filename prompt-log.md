@@ -349,3 +349,29 @@ Verify: Print every coefficient, the iteration counts and the number of LPM fitt
 ````text
 All nine decisions confirmed. For decision 8: yes, label the coded-variables note "DRAFT placeholder", and extend rule 9 in CLAUDE.md to cover explanatory notes like it and the note on inputs in Part 2. Add the Part 6 conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+## 2026-12-21
+
+````text
+Context: The four classification models estimate correctly.
+
+Ask: Build Part 7 with the same seed, re-partition, training share and K controls as Part 3.
+- A benchmark table with rows M1–M4 and columns for parameters (M4's k) and for accuracy and AUC in-sample, cross-validated and on the holdout partition.
+- Grouped bars of the three accuracies by model.
+- On the holdout rows: a confusion matrix with true negatives, false positives, false negatives and true positives labeled, row and column totals, accuracy, sensitivity and specificity, and a selector for the four models.
+- The four holdout ROC curves overlaid, with the random-ranking diagonal, each AUC in the legend and a marker at the current threshold.
+- A threshold slider that updates the matrix and moves the markers.
+- On a scatter of [rating_diff and avg_rating], each model's predicted regions shaded blue and red, with the other inputs held at their training means and most common category (say so in the caption).
+
+Constraints: Select on cross-validated accuracy, then state whether AUC ranks the models the same way. Use the same tie rule as Part 3: when a candidate with fewer parameters is within [1%] of the best cross-validated accuracy, prefer it. M1, M2 and M3 have the same number of parameters, so among them take the highest cross-validated accuracy, and if that is exactly equal, the lowest model number. The holdout partition plays no part in selection.
+
+Verify: At the default settings, print every value in the benchmark table and each model's holdout confusion matrix.
+````
+
+## 2026-12-21
+
+````text
+All eight decisions confirmed. One addition to decision 6: use the same distance calculation in the regression k-nearest neighbors, so both tasks share one rule. If any Part 3 or Part 4 number changes at the default settings, stop and show me the differences before committing.
+
+Otherwise add the Part 7 conventions to CLAUDE.md and commit index.html, CLAUDE.md and prompt-log.md.
+````

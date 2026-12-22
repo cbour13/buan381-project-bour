@@ -917,6 +917,45 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .key-region-out::before { border-radius: 2px; background: rgba(25, 25, 25, 0.07); box-shadow: inset 0 0 0 1px var(--hairline); }
 .key-fitted-out::before { width: 0.6rem; height: 0.6rem; margin-inline: 0.075rem; border-radius: 1px; transform: rotate(45deg); background: var(--ink); }
 .key-threshold::before { width: 1.25rem; height: 0; border-top: 1px dashed var(--ink-2); }
+/* Part 7: the benchmark's two column groups, the confusion matrix, the ROC curves and the
+   maps of predicted class */
+.p7-table .group-head { text-align: center; }
+.p7-table .group-start { border-left: 1px solid var(--grid); }
+.p7-bars { margin-top: 1.25rem; }
+.roc-figure { max-width: 46rem; }
+.cm-block { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
+.cm-title { margin: 0; }
+.cm-wrap { width: fit-content; max-width: 100%; }
+.cm-table { width: auto; }
+.cm-table th, .cm-table td { vertical-align: middle; }
+.cm-table thead th { text-align: center; }
+.cm-table td.cm-cell { min-width: 8.5rem; text-align: center; border: 1px solid var(--grid); }
+.cm-table td.cm-correct { background: var(--surface-2); }
+.cm-label { display: block; font-size: 0.8125rem; color: var(--ink-2); }
+.cm-count { display: block; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cm-table .cm-total { text-align: center; color: var(--ink-2); }
+.cm-table tr.cm-foot > * { border-top: 1px solid var(--rule); }
+.chart .roc-shown { stroke-width: 3; }
+.chart .roc-marker { stroke: var(--surface); stroke-width: 1.5; }
+.chart .roc-marker.m1 { fill: var(--model-1); }
+.chart .roc-marker.m2 { fill: var(--model-2); }
+.chart .roc-marker.m3 { fill: var(--model-3); }
+.chart .roc-marker.m4 { fill: var(--model-4); }
+.chart .roc-marker-shown { stroke: var(--ink); stroke-width: 2; }
+.chart rect.region-win, .chart rect.region-nowin { shape-rendering: crispEdges; }
+.key-holdout-win::before { background: var(--holdout); clip-path: polygon(evenodd, 50% 0, 100% 100%, 0 100%, 50% 0, 50% 30%, 20% 86%, 80% 86%, 50% 30%); }
+.map-controls { margin-bottom: 1rem; }
+.check-row { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.map-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); margin-top: 0.25rem; }
+.map-cell { min-width: 0; }
+@media (max-width: 40rem) {
+  .p7-table td.group-start { border-left: 0; }
+  .cm-table th, .cm-table td { padding: 0.375rem 0.4rem; }
+  .cm-table td.cm-cell { min-width: 5.75rem; }
+  .cm-table thead th, .cm-table tbody th { font-size: 0.75rem; }
+  .cm-label { font-size: 0.75rem; }
+  .cm-stats { grid-template-columns: minmax(0, 1fr); }
+}
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -1787,8 +1826,117 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-7" aria-labelledby="part-7-title">
   <div class="wrap">
     <h2 id="part-7-title"><span class="part-kicker">Part 7 · Classification</span>Partitioning, cross-validation and the benchmark table</h2>
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 7 benchmarks the four candidates for white_win on one partition and one set of folds. The metrics are accuracy, the share of games whose result is predicted correctly at the 0.5 threshold, and AUC, the chance that a White win gets a higher predicted probability than a game White did not win. Each model is estimated on the training rows; cross-validation re-estimates it K times, each time leaving one fold out, and selects the model on cross-validated accuracy; the holdout rows only report how the models do on games they never saw.</p>
+      <p>Set the seed, the training share and K in the first panel, and the threshold beside the confusion matrix. Look for:</p>
+      <ul>
+        <li>how far each model's in-sample accuracy sits above its cross-validated accuracy;</li>
+        <li>whether AUC ranks the models the way accuracy does;</li>
+        <li>how moving the threshold trades sensitivity for specificity, in the matrix and along the ROC curves;</li>
+        <li>the straight boundaries of M1–M3 beside the irregular one of k-nearest neighbors.</li>
+      </ul>
+    </div>
     <div data-partition-panel="classification"></div>
-    <!-- Part 7 content -->
+
+    <div class="panel" id="p7-bench">
+      <div class="panel-head">
+        <h3 id="p7-bench-title">Benchmark table</h3>
+        <p class="panel-sub" id="p7-bench-sub"></p>
+      </div>
+      <div class="bench-layout">
+        <div class="table-wrap" role="region" aria-labelledby="p7-bench-title" tabindex="0">
+          <table id="p7-table" aria-labelledby="p7-bench-title"></table>
+        </div>
+        <dl class="bench-defs">
+          <div><dt>Accuracy</dt><dd>The share of games whose result is predicted correctly: a White win when <var>p̂</var> ≥ 0.5, any other result below it.</dd></div>
+          <div><dt>AUC</dt><dd>The area under the ROC curve: the chance that a White win gets a higher <var>p̂</var> than a game White did not win, a tie counting half.</dd></div>
+          <div><dt>In-sample</dt><dd>On the training rows, for the model estimated on all of them.</dd></div>
+          <div><dt>Cross-validated</dt><dd>Accuracy is the mean of the <var>K</var> fold accuracies; AUC is computed once, on all the out-of-fold predictions pooled.</dd></div>
+          <div><dt>Holdout</dt><dd>On the holdout rows, for the model estimated on all training rows. It plays no part in selection.</dd></div>
+          <div><dt>Selection rule</dt><dd>Highest cross-validated accuracy, preferring the candidate with fewer parameters when it is within 1%. Among M1–M3, which have the same number, the highest cross-validated accuracy, then the lowest model number.</dd></div>
+        </dl>
+      </div>
+      <p class="selection-note" id="p7-selection" aria-live="polite"></p>
+      <p class="key-statement" id="p7-auc-statement"></p>
+      <figure class="figure p7-bars">
+        <div id="p7-bars-legend"></div>
+        <div id="p7-bars-chart"></div>
+        <figcaption id="p7-bars-caption"></figcaption>
+      </figure>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p7-holdout">
+      <div class="panel-head">
+        <h3 id="p7-ho-title">The holdout rows: confusion matrix and ROC curves</h3>
+        <button type="button" class="link-button" id="p7-ho-restore">Restore defaults</button>
+        <p class="panel-sub" id="p7-ho-sub"></p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <div class="field">
+              <label class="field-label" for="p7-threshold"><span>Threshold</span><output id="p7-threshold-out" for="p7-threshold"></output></label>
+              <input type="range" id="p7-threshold" min="0" max="1" step="0.01" aria-describedby="p7-threshold-hint">
+            </div>
+            <fieldset class="field">
+              <legend>Confusion matrix for</legend>
+              <div class="segmented">
+                <input type="radio" id="p7-model-lpm" name="p7-model" value="lpm"><label for="p7-model-lpm">M1<span class="vh">, linear probability model</span></label>
+                <input type="radio" id="p7-model-logit" name="p7-model" value="logit"><label for="p7-model-logit">M2<span class="vh">, logit</span></label>
+                <input type="radio" id="p7-model-probit" name="p7-model" value="probit"><label for="p7-model-probit">M3<span class="vh">, probit</span></label>
+                <input type="radio" id="p7-model-knn" name="p7-model" value="knn"><label for="p7-model-knn">M4<span class="vh">, k-nearest neighbors</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <p class="hint" id="p7-threshold-hint">Predict a White win when <var>p̂</var> is at or above the threshold. The threshold moves the confusion matrix, the dots on the ROC curves and the predicted regions below; the benchmark table keeps 0.5. The matrix opens on the selected model.</p>
+        </div>
+        <div class="panel-output">
+          <div class="cm-block">
+            <h4 class="cm-title" id="p7-cm-title"></h4>
+            <div class="table-wrap cm-wrap" role="region" aria-labelledby="p7-cm-title" tabindex="0">
+              <table class="cm-table" id="p7-cm" aria-labelledby="p7-cm-title"></table>
+            </div>
+            <dl class="stat-list cm-stats" id="p7-cm-stats" aria-live="polite"></dl>
+          </div>
+          <figure class="figure roc-figure">
+            <div id="p7-roc-legend"></div>
+            <div id="p7-roc-chart"></div>
+            <figcaption id="p7-roc-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p7-regions">
+      <div class="panel-head">
+        <h3>Predicted regions</h3>
+        <button type="button" class="link-button" id="p7-reg-restore">Restore defaults</button>
+        <p class="panel-sub">Where each model predicts a White win, over rating_diff and avg_rating, with the clock held at one setting.</p>
+      </div>
+      <div class="controls map-controls">
+        <fieldset class="field">
+          <legend>Games shown</legend>
+          <div class="check-row">
+            <label class="check"><input type="checkbox" id="p7-show-train"> Training rows</label>
+            <label class="check"><input type="checkbox" id="p7-show-holdout"> Holdout rows</label>
+          </div>
+        </fieldset>
+      </div>
+      <figure class="figure">
+        <div id="p7-regions-legend"></div>
+        <div class="panel-row map-grid">
+          <div class="map-cell"><h4 class="map-title" id="p7-map-lpm-title"></h4><div id="p7-map-lpm"></div></div>
+          <div class="map-cell"><h4 class="map-title" id="p7-map-logit-title"></h4><div id="p7-map-logit"></div></div>
+          <div class="map-cell"><h4 class="map-title" id="p7-map-probit-title"></h4><div id="p7-map-probit"></div></div>
+          <div class="map-cell"><h4 class="map-title" id="p7-map-knn-title"></h4><div id="p7-map-knn"></div></div>
+        </div>
+        <figcaption id="p7-regions-caption"></figcaption>
+      </figure>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -6246,7 +6394,8 @@ function fingerprint(text) {
    levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
                   region, emphasis, trace, point })
    mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
-   startLabel, a label on the line at its first point.
+   startLabel, a label on the line at its first point, and a polygons layer fills shapes,
+   items: [{ points: [[x, y], …], cls }].
    x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
    chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
 
@@ -6383,6 +6532,7 @@ function renderXY(spec, W, id) {
     if (L.type === "points") for (const p of L.items) { xs.push(p.x); ys.push(p.y); }
     else if (L.type === "line") for (const [x, y] of L.points) { xs.push(x); ys.push(y); }
     else if (L.type === "rects") for (const r of L.items) { xs.push(r.x0, r.x1); ys.push(r.y0, r.y1); }
+    else if (L.type === "polygons") for (const p of L.items) for (const [x, y] of p.points) { xs.push(x); ys.push(y); }
     else if (L.type === "vline") xs.push(L.x);
     else if (L.type === "hline") ys.push(L.y);
   }
@@ -6434,6 +6584,14 @@ function renderXY(spec, W, id) {
       for (const r of L.items) {
         const x0 = x(Math.min(r.x0, r.x1)), x1 = x(Math.max(r.x0, r.x1)), y0 = y(r.y0), y1 = y(r.y1);
         s += `<rect class="${esc(r.cls || L.cls || "")}" x="${r1(x0 + gap / 2)}" y="${r1(Math.min(y0, y1))}" width="${r1(Math.max(0, x1 - x0 - gap))}" height="${r1(Math.abs(y1 - y0))}"${styleAttr("fill", r.color || L.color)}${tipAttr(r.tip)}/>`;
+      }
+      s += "</g>";
+    } else if (L.type === "polygons") {
+      s += `<g clip-path="url(#${clip})">`;
+      for (const p of L.items) {
+        if (p.points.length < 3) continue;
+        const d = p.points.map(([vx, vy], i) => (i ? "L" : "M") + r1(x(vx)) + "," + r1(y(vy))).join("") + "Z";
+        s += `<path class="${esc(p.cls || L.cls || "")}" d="${d}"${tipAttr(p.tip)}/>`;
       }
       s += "</g>";
     } else if (L.type === "vline" || L.type === "hline") {
@@ -7470,15 +7628,20 @@ function fitLinear(rows) {
   return { kind: "linear", names, std, beta, original, params: beta.length, predict };
 }
 
-// Segment 4: the average output of the k estimation rows nearest to q in Euclidean distance on
-// the standardized inputs. A tie in distance goes to the row that comes first in the data
-// (design decision 14). An estimation row predicted in-sample is its own nearest neighbor.
-function nearestAverage(q, Z, y, ids, k) {
+// k-nearest neighbors, both tasks (segment 4 and M4): the average output of the k estimation
+// rows nearest to q in Euclidean distance on the inputs standardized with the estimation rows.
+// A tie in distance goes to the row that comes first in the data (design decision 14), and an
+// estimation row predicted in-sample is its own nearest neighbor. The distance
+// Σ ((x_j − q_j) / s_j)² is computed from the raw differences, with inv[j] = 1 / s_j. It equals
+// the distance between standardized values, but two rows equally far from q in the data (10
+// rating points above and 10 below, say) tie exactly, where standardizing first could split
+// them by rounding. The inputs are whole numbers, halves and indicators, so such ties are common.
+function nearestAverage(q, X, inv, y, ids, k) {
   const bestD = new Float64Array(k).fill(Infinity), bestId = new Int32Array(k).fill(2147483647), bestY = new Float64Array(k);
-  for (let t = 0; t < Z.length; t++) {
-    const zt = Z[t];
+  for (let t = 0; t < X.length; t++) {
+    const xt = X[t];
     let d = 0;
-    for (let j = 0; j < zt.length; j++) { const u = zt[j] - q[j]; d += u * u; }
+    for (let j = 0; j < xt.length; j++) { const u = (xt[j] - q[j]) * inv[j]; d += u * u; }
     const id = ids[t];
     if (d > bestD[k - 1] || (d === bestD[k - 1] && id > bestId[k - 1])) continue;
     let p = k - 1;                                        // insert, keeping (distance, row) order
@@ -7493,9 +7656,9 @@ function nearestAverage(q, Z, y, ids, k) {
 }
 function fitKNN(rows, k) {
   const { names, X } = inputMatrix(ACPL, REG_INPUTS, rows);
-  const std = fitStandardizer(X, names), Z = std.apply(X), y = outputOf(rows);
+  const std = fitStandardizer(X, names), inv = Float64Array.from(std.sd, s => 1 / s), y = outputOf(rows);
   const kk = Math.min(k, rows.length);
-  const predict = rs => Float64Array.from(std.apply(inputMatrix(ACPL, REG_INPUTS, rs).X), q => nearestAverage(q, Z, y, rows, kk));
+  const predict = rs => Float64Array.from(inputMatrix(ACPL, REG_INPUTS, rs).X, q => nearestAverage(q, X, inv, y, rows, kk));
   return { kind: "knn", k: kk, names, std, params: null, effective: rows.length / kk, predict };
 }
 
@@ -8268,23 +8431,23 @@ function penalizedPath(D, penalty) {
 }
 const predictPenalized = (sol, F) => Float64Array.from(F, r => sol.b0 + dot(sol.beta, r));
 
-// k-nearest-neighbor predictions for every k in ks at once: the rule of fitKNN (squared
-// Euclidean distance on the inputs standardized with the estimation rows, ties to the row that
+// k-nearest-neighbor predictions for every k in ks at once: the rule of nearestAverage (squared
+// Euclidean distance on the standardized inputs, from the raw differences; ties to the row that
 // comes first), keeping each query's nearest max(ks) rows in order and averaging the first k.
 function knnGridPredictions(estRows, queryRows, ks) {
   const { names, X } = inputMatrix(ACPL, REG_INPUTS, estRows);
-  const std = fitStandardizer(X, names), Z = std.apply(X), y = outputOf(estRows);
-  const Q = std.apply(inputMatrix(ACPL, REG_INPUTS, queryRows).X);
-  const n = Z.length, p = Z[0].length, kmax = Math.min(ks[ks.length - 1], n);
+  const std = fitStandardizer(X, names), inv = Float64Array.from(std.sd, s => 1 / s), y = outputOf(estRows);
+  const Q = inputMatrix(ACPL, REG_INPUTS, queryRows).X;
+  const n = X.length, p = X[0].length, kmax = Math.min(ks[ks.length - 1], n);
   const flat = new Float64Array(n * p);
-  Z.forEach((r, t) => flat.set(r, t * p));
+  X.forEach((r, t) => flat.set(r, t * p));
   const ids = Int32Array.from(estRows), out = ks.map(() => new Float64Array(Q.length));
   const bestD = new Float64Array(kmax), bestId = new Int32Array(kmax), bestY = new Float64Array(kmax);
   Q.forEach((q, t) => {
     bestD.fill(Infinity); bestId.fill(2147483647);
     for (let r = 0; r < n; r++) {
       let d = 0;
-      for (let j = 0, o = r * p; j < p; j++) { const u = flat[o + j] - q[j]; d += u * u; }
+      for (let j = 0, o = r * p; j < p; j++) { const u = (flat[o + j] - q[j]) * inv[j]; d += u * u; }
       const id = ids[r];
       if (d > bestD[kmax - 1] || (d === bestD[kmax - 1] && id > bestId[kmax - 1])) continue;
       let pos = kmax - 1;                                    // insert, keeping (distance, row) order
@@ -9148,12 +9311,19 @@ function fitBinary(rows, link) {
 }
 
 // M4: p̂ is the share of White wins among the k estimation rows nearest in Euclidean distance on
-// the standardized inputs. A tie in distance goes to the row that comes first in the data (design
-// decision 14), and an estimation row predicted in-sample is its own nearest neighbor.
+// the standardized inputs, by segment 4's rule (nearestAverage): distances from the raw
+// differences, a tie to the row that comes first in the data (design decision 14), and an
+// estimation row predicted in-sample its own nearest neighbor.
 function fitClsKNN(rows, k) {
-  const inp = clsInputs(rows), y = clsOutputOf(rows), kk = Math.min(k, rows.length);
-  const predict = rs => Float64Array.from(inp.std.apply(inputMatrix(GAMES, CLS_INPUTS, rs).X), q => nearestAverage(q, inp.Z, y, rows, kk));
-  return { kind: "knn", k: kk, names: inp.names, std: inp.std, params: null, effective: rows.length / kk, predict };
+  const { names, X } = inputMatrix(GAMES, CLS_INPUTS, rows), std = fitStandardizer(X, names);
+  const inv = Float64Array.from(std.sd, s => 1 / s), y = clsOutputOf(rows), kk = Math.min(k, rows.length);
+  const share = q => nearestAverage(q, X, inv, y, rows, kk);
+  const raw = game => Float64Array.from(names, nm => (TIME_CLASSES.includes(nm) ? (game.time_class === nm ? 1 : 0) : game[nm]));
+  return {
+    kind: "knn", k: kk, names, std, params: null, effective: rows.length / kk,
+    predict: rs => Float64Array.from(inputMatrix(GAMES, CLS_INPUTS, rs).X, share),
+    at: game => share(raw(game)),
+  };
 }
 
 // All four candidates on the given rows.
@@ -9187,6 +9357,13 @@ function typicalGame(rows) {
   };
 }
 
+// A clock as Lichess writes it, minutes + seconds per move ("3+0"), and in words.
+const clockText = game => `${fmtAuto(game.base_seconds / 60)}+${game.increment_seconds}`;
+const clockWords = game => {
+  const m = game.base_seconds / 60, s = game.increment_seconds;
+  return `${fmtAuto(m)} minute${m === 1 ? "" : "s"}${s ? ` plus ${fmtAuto(s)} second${s === 1 ? "" : "s"} per move` : ", no increment"}`;
+};
+
 /* ---------- Part 6: the classification models ----------
    Estimated on Part 7's training partition (design decision 7), again whenever it changes.
    Figures 6.1 and 6.2 follow one typical training game along rating_diff. */
@@ -9200,11 +9377,6 @@ function typicalGame(rows) {
   const g = v => v.toPrecision(8);
   // v with d significant digits, without powers of ten: 0.0003947, −0.2810.
   const fmtSig = (v, d) => (v === 0 ? "0" : fmtNum(v, Math.min(10, Math.max(0, d - 1 - Math.floor(Math.log10(Math.abs(v)))))));
-  const clockText = game => `${fmtAuto(game.base_seconds / 60)}+${game.increment_seconds}`;   // minutes + seconds per move, as Lichess writes it
-  const clockWords = game => {
-    const m = game.base_seconds / 60, s = game.increment_seconds;
-    return `${fmtAuto(m)} minute${m === 1 ? "" : "s"}${s ? ` plus ${fmtAuto(s)} second${s === 1 ? "" : "s"} per move` : ", no increment"}`;
-  };
   const tolHTML = `10<sup>${MINUS}${Math.round(-Math.log10(NEWTON_TOL))}</sup>`;
 
   // Facts from Part 5 that the justifications cite.
@@ -9534,6 +9706,476 @@ function typicalGame(rows) {
   document.getElementById("p6-est-restore").addEventListener("click", () => { Object.assign(est, EST_DEFAULTS); renderEstimates(current.fits); });
   onPartitionChange("classification", part => update(part));
   update(PARTITIONS.classification, { now: true });
+})();
+
+/* ---------- Part 7: partition, cross-validation and the benchmark ----------
+   The four candidates use one partition and one set of folds (PARTITIONS.classification).
+   Selection uses the cross-validated accuracy only; the holdout rows are predicted after it. */
+
+const CLS_CANDIDATES = [
+  { id: "lpm", num: 1, short: "M1", label: "M1 · Linear probability model", fit: rows => fitLPM(rows) },
+  { id: "logit", num: 2, short: "M2", label: "M2 · Logit", fit: rows => fitBinary(rows, "logit") },
+  { id: "probit", num: 3, short: "M3", label: "M3 · Probit", fit: rows => fitBinary(rows, "probit") },
+  { id: "knn", num: 4, short: "M4", label: "M4 · k-nearest neighbors", fit: (rows, s) => fitClsKNN(rows, s.k) },
+];
+const REGION_GRID = Object.freeze({ nx: 120, ny: 90 });   // M4's regions are evaluated at the centers of this grid's cells
+const clsBenchmarkListeners = [];
+function onClsBenchmark(fn) { clsBenchmarkListeners.push(fn); }
+
+// pred[i] is p̂ for rows[i]; a White win is predicted when p̂ ≥ t.
+function accuracyOf(pred, rows, t) {
+  let right = 0;
+  for (let i = 0; i < rows.length; i++) if ((pred[i] >= t ? 1 : 0) === CLS_Y[rows[i]]) right++;
+  return right / rows.length;
+}
+function confusionOf(pred, rows, t) {
+  let tn = 0, fp = 0, fn = 0, tp = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const call = pred[i] >= t;
+    if (CLS_Y[rows[i]] === 1) { if (call) tp++; else fn++; } else if (call) fp++; else tn++;
+  }
+  const n = rows.length;
+  return { tn, fp, fn, tp, n, accuracy: (tn + tp) / n, sensitivity: tp / (tp + fn), specificity: tn / (tn + fp) };
+}
+// AUC: the chance that a White win gets a higher p̂ than a game White did not win, a tie counting
+// half. This is the Mann–Whitney statistic, with tied p̂ given their mean rank.
+function aucOf(pred, rows) {
+  const order = Array.from(pred.keys()).sort((a, b) => pred[a] - pred[b]);
+  let rankSum = 0, nWin = 0;
+  for (let s = 0; s < order.length;) {
+    let e = s;
+    while (e + 1 < order.length && pred[order[e + 1]] === pred[order[s]]) e++;
+    const rank = (s + e + 2) / 2;                   // the mean of ranks s + 1 … e + 1
+    for (let q = s; q <= e; q++) if (CLS_Y[rows[order[q]]] === 1) { rankSum += rank; nWin++; }
+    s = e + 1;
+  }
+  const nOther = order.length - nWin;
+  return (rankSum - (nWin * (nWin + 1)) / 2) / (nWin * nOther);
+}
+// The ROC curve: (false positive rate, true positive rate) as the threshold falls past each
+// distinct p̂, from (0, 0) to (1, 1). Games with the same p̂ move together, so a tie between a
+// White win and another result is a diagonal step. Each vertex keeps the p̂ that reaches it.
+function rocOf(pred, rows) {
+  const order = Array.from(pred.keys()).sort((a, b) => pred[b] - pred[a]);
+  let wins = 0;
+  for (const r of rows) wins += CLS_Y[r];
+  const others = rows.length - wins, pts = [{ fpr: 0, tpr: 0, p: Infinity }];
+  let tp = 0, fp = 0;
+  for (let s = 0; s < order.length;) {
+    const v = pred[order[s]];
+    while (s < order.length && pred[order[s]] === v) { if (CLS_Y[rows[order[s]]] === 1) tp++; else fp++; s++; }
+    pts.push({ fpr: fp / others, tpr: tp / wins, p: v });
+  }
+  return pts;
+}
+
+// Final fits on the training rows; K-fold cross-validation on the partition's folds, with the
+// cross-validated accuracy the mean of the fold accuracies and the cross-validated AUC that of
+// the pooled out-of-fold predictions (design decision 8); and the holdout metrics. The holdout
+// rows are only predicted after selection is fixed.
+function benchmarkClassification(part, settings) {
+  const K = part.K, t = settings.threshold, n = part.train.length;
+  const at = new Int32Array(part.n);                  // a training row's position in part.train
+  part.train.forEach((r, i) => { at[r] = i; });
+  const foldAcc = CLS_CANDIDATES.map(() => new Float64Array(K)), oof = CLS_CANDIDATES.map(() => new Float64Array(n));
+  let unconverged = 0;
+  for (let f = 0; f < K; f++) {
+    const { estimation, left } = foldSplit(part, f);
+    CLS_CANDIDATES.forEach((c, m) => {
+      const fit = c.fit(estimation, settings), p = fit.predict(left);
+      if (fit.converged === false) unconverged++;
+      foldAcc[m][f] = accuracyOf(p, left, t);
+      left.forEach((r, j) => { oof[m][at[r]] = p[j]; });
+    });
+  }
+  const rows = CLS_CANDIDATES.map((c, m) => {
+    const fit = c.fit(part.train, settings), inPred = fit.predict(part.train);
+    if (fit.converged === false) unconverged++;
+    return {
+      ...c, fit, inPred, foldAcc: foldAcc[m], oof: oof[m],
+      complexity: fit.params ?? fit.effective,
+      paramsText: fit.kind === "knn" ? `k = ${fit.k} (N/k = ${fmtNum(fit.effective, Number.isInteger(fit.effective) ? 0 : 1)})` : String(fit.params),
+      inAcc: accuracyOf(inPred, part.train, t), cvAcc: mean(foldAcc[m]),
+      inAUC: aucOf(inPred, part.train), cvAUC: aucOf(oof[m], part.train),
+    };
+  });
+  // The first of equal maxima is the lower model number.
+  const best = rows.reduce((a, b) => (b.cvAcc > a.cvAcc ? b : a));
+  const near = rows.filter(r => r.cvAcc >= best.cvAcc * (1 - SELECTION_TOLERANCE));
+  const selected = near.reduce((a, b) => (b.complexity < a.complexity || (b.complexity === a.complexity && b.cvAcc > a.cvAcc) ? b : a));
+  // Selection is fixed; only now are the holdout rows predicted.
+  for (const r of rows) {
+    r.hoPred = r.fit.predict(part.holdout);
+    r.hoAcc = accuracyOf(r.hoPred, part.holdout, t);
+    r.hoAUC = aucOf(r.hoPred, part.holdout);
+    r.roc = rocOf(r.hoPred, part.holdout);
+  }
+  const rank = key => [...rows].sort((a, b) => b[key] - a[key] || a.num - b.num);
+  return { part, settings: { ...settings }, rows, best, near, selected, byAcc: rank("cvAcc"), byAUC: rank("cvAUC"), unconverged };
+}
+
+// The predicted regions over rating_diff × avg_rating, the other inputs held at the typical game
+// (design decision 9). M1–M3 predict a White win where η ≥ c(t), with c(t) = t, logit(t) or
+// Φ⁻¹(t): a half-plane, since η is linear in both inputs. M4's p̂ is evaluated on a grid.
+function normalQuantile(t) {                       // Φ⁻¹ by bisection; exact enough for drawing
+  if (t <= 0) return -Infinity;
+  if (t >= 1) return Infinity;
+  let lo = -40, hi = 40;
+  for (let s = 0; s < 200 && hi - lo > 1e-12; s++) { const mid = (lo + hi) / 2; if (normalCDFBoth(mid)[0] < t) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+const ETA_CUT = {
+  lpm: t => t,
+  logit: t => (t <= 0 ? -Infinity : t >= 1 ? Infinity : Math.log(t / (1 - t))),
+  probit: normalQuantile,
+};
+function regionModels(fits, typ, box) {
+  const out = {};
+  for (const id of ["lpm", "logit", "probit"]) {
+    const f = fits[id], eta = (rd, avg) => (id === "lpm" ? f.at : f.etaAt)({ ...typ, rating_diff: rd, avg_rating: avg });
+    const a = eta(0, 0);
+    out[id] = { kind: "half", a, bx: eta(1, 0) - a, by: eta(0, 1) - a };
+  }
+  const { nx, ny } = REGION_GRID, dx = (box.x[1] - box.x[0]) / nx, dy = (box.y[1] - box.y[0]) / ny;
+  const p = new Float64Array(nx * ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    p[j * nx + i] = fits.knn.at({ ...typ, rating_diff: box.x[0] + (i + 0.5) * dx, avg_rating: box.y[0] + (j + 0.5) * dy });
+  }
+  out.knn = { kind: "grid", nx, ny, dx, dy, p };
+  return out;
+}
+// The part of a polygon where f ≥ 0 (one step of Sutherland–Hodgman clipping).
+function clipToHalf(poly, f) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const P = poly[i], Q = poly[(i + 1) % poly.length], fp = f(P), fq = f(Q);
+    if (fp >= 0) out.push(P);
+    if ((fp >= 0) !== (fq >= 0)) { const s = fp / (fp - fq); out.push([P[0] + s * (Q[0] - P[0]), P[1] + s * (Q[1] - P[1])]); }
+  }
+  return out;
+}
+
+(function () {
+  const benchPanel = document.getElementById("p7-bench"), hoPanel = document.getElementById("p7-holdout"), regPanel = document.getElementById("p7-regions");
+  const $ = id => document.getElementById(id);
+  const ph = "<var>p̂</var>", RD = "rating_diff", AVG = "avg_rating";
+  const pct = v => `${fmtNum(100 * v, 2)}%`, a3 = v => fmtNum(v, 3), a4 = v => fmtNum(v, 4);
+  const MET = [
+    { key: "in", name: "In-sample", color: "var(--train)", bar: "bar-train" },
+    { key: "cv", name: "Cross-validated", color: "var(--ink)", bar: "bar-cv" },
+    { key: "ho", name: "Holdout", color: "var(--holdout)", bar: "bar-holdout" },
+  ];
+  const HO_DEFAULTS = Object.freeze({ threshold: CLS_DEFAULTS.threshold, model: null });   // null: the selected model
+  const hoState = { ...HO_DEFAULTS };
+  const REG_DEFAULTS_P7 = Object.freeze({ train: true, holdout: true });
+  const regState = { ...REG_DEFAULTS_P7 };
+  let last = null;
+  const fmtT = t => fmtNum(t, 2);
+  const shownModel = b => b.rows.find(r => r.id === (hoState.model || b.selected.id));
+  const order = list => list.map(r => r.short).join(" > ");
+
+  /* The benchmark table, the selection and Figure 7.1 */
+  function renderTable(b) {
+    const { part, rows, best, near, selected } = b, t = b.settings.threshold;
+    $("p7-bench-sub").textContent = `Accuracy at the ${fmtNum(t, 1)} threshold, and AUC. Seed ${part.seed}, training share ${part.sharePct}% (${fmtInt(part.train.length)} games), ` +
+      `${part.k === "n" ? `K = n = ${fmtInt(part.K)} (leave one out)` : `K = ${part.K}`}, M4's k = ${b.settings.k}.`;
+    // On a phone the table stacks into one block per model (.stack-table); the roles keep it a table.
+    const COLS = ["Parameters", ...["accuracy", "AUC"].flatMap(m => MET.map(e => `${e.name} ${m}`))];
+    const cell = (j, v, extra = "") => `<td role="cell" class="num${extra}" data-label="${COLS[j]}">${v}</td>`;
+    const tbl = $("p7-table");
+    tbl.className = "bench-table stack-table p7-table";
+    tbl.setAttribute("role", "table");
+    tbl.innerHTML = `<thead role="rowgroup">` +
+      `<tr role="row"><th scope="col" rowspan="2" role="columnheader">Model</th><th scope="col" rowspan="2" role="columnheader" class="num">Parameters</th>` +
+      `<th scope="colgroup" colspan="3" role="columnheader" class="group-head">Accuracy</th><th scope="colgroup" colspan="3" role="columnheader" class="group-head">AUC</th></tr>` +
+      `<tr role="row">${[0, 1].map(() => MET.map((e, j) => `<th scope="col" role="columnheader" class="num${j ? "" : " group-start"}">${e.name}</th>`).join("")).join("")}</tr>` +
+      `</thead><tbody role="rowgroup">` +
+      rows.map(r => {
+        const tag = r === selected ? ' <span class="tag">Selected</span>' : "";
+        return `<tr role="row"${r === selected ? ' class="is-selected"' : ""}><th scope="row" role="rowheader">${esc(r.label)}${tag}</th>` +
+          cell(0, esc(r.paramsText)) + cell(1, pct(r.inAcc), " group-start") + cell(2, pct(r.cvAcc), " cv") + cell(3, pct(r.hoAcc)) +
+          cell(4, a3(r.inAUC), " group-start") + cell(5, a3(r.cvAUC)) + cell(6, a3(r.hoAUC)) + `</tr>`;
+      }).join("") + "</tbody>";
+    const tied = rows.filter(r => r !== selected && r.cvAcc === selected.cvAcc && r.complexity === selected.complexity);
+    let why;
+    if (selected === best) {
+      why = `it has the highest cross-validated accuracy of the four, ${pct(selected.cvAcc)}` +
+        (tied.length ? `, exactly equal to ${tied.map(r => r.short).join(" and ")}'s, so the lower model number decides` : "");
+    } else {
+      why = `its cross-validated accuracy, ${pct(selected.cvAcc)}, is within 1% of the highest, ${pct(best.cvAcc)} for ${best.short}, ` +
+        `and it has fewer parameters (${fmtValue(selected.complexity)} against ${fmtNum(best.complexity, Number.isInteger(best.complexity) ? 0 : 1)})`;
+    }
+    const others = near.filter(r => r !== selected);
+    $("p7-selection").innerHTML = `<strong>Selected: ${esc(selected.label)}</strong>, because ${esc(why)}. ` +
+      (others.length ? `Within 1% of the highest: ${esc(near.map(r => r.short).join(", "))}. ` : `No other model is within 1% of it. `) +
+      `Its holdout accuracy, ${pct(selected.hoAcc)}, estimates its expected out-of-sample accuracy: an expected out-of-sample error of ${pct(1 - selected.hoAcc)} of games misclassified.`;
+    const same = b.byAcc.every((r, i) => r === b.byAUC[i]);
+    const topAUC = b.byAUC[0];
+    $("p7-auc-statement").innerHTML = (same
+      ? `<strong>AUC ranks the models the same way.</strong> By cross-validated accuracy and by cross-validated AUC alike: ${esc(order(b.byAcc))}. `
+      : `<strong>AUC ranks the models differently.</strong> By cross-validated accuracy: ${esc(order(b.byAcc))}. By cross-validated AUC: ${esc(order(b.byAUC))}. `) +
+      (topAUC === selected ? `The selected model has the highest cross-validated AUC too, ${a4(selected.cvAUC)}. `
+        : `The highest cross-validated AUC is ${esc(topAUC.short)}'s, ${a4(topAUC.cvAUC)}, against ${a4(selected.cvAUC)} for the selected ${esc(selected.short)}. `) +
+      `Cross-validated AUC: ${esc(b.byAUC.map(r => `${r.short} ${a4(r.cvAUC)}`).join(", "))}. Accuracy counts only which side of ${fmtNum(t, 1)} each ${ph} falls on; AUC scores the whole ranking of the games.`;
+  }
+
+  function renderBars(b) {
+    const { rows, selected } = b, cats = rows.map(r => r.label);
+    $("p7-bars-legend").innerHTML = legendHTML(MET.map(e => ({ key: "bar", color: e.color, label: `${e.name} accuracy` })));
+    barChart($("p7-bars-chart"), {
+      categories: cats,
+      series: MET.map(e => ({ name: `${e.name} accuracy`, cls: e.bar, values: rows.map(r => r[`${e.key}Acc`]) })),
+      y: { label: "Accuracy", domain: [0, 1], ticks: [0, 0.2, 0.4, 0.6, 0.8, 1], format: v => `${fmtNum(100 * v, 0)}%` },
+      format: pct, highlight: rows.indexOf(selected),
+      height: W => Math.round(Math.min(360, Math.max(260, W * 0.42))),
+      aria: `Grouped bars of in-sample, cross-validated and holdout accuracy for ${cats.join(", ")}. Selected: ${selected.label}.`,
+    });
+    $("p7-bars-caption").innerHTML = `<span class="fig-num">Figure 7.1.</span> The three accuracies of the four models, at the ${fmtNum(b.settings.threshold, 1)} threshold. ` +
+      `The selected model's name is in bold. Bars start at 0, so small differences look small; the table gives the values. ` +
+      `For scale, always predicting the more common class scores ${pct(P5_BALANCE.accuracy)} on all 2,000 games (Part 5).`;
+  }
+
+  /* The holdout rows: confusion matrix, ROC curves and the threshold */
+  function showHoControls() {
+    const t = hoState.threshold;
+    $("p7-threshold").value = t;
+    $("p7-threshold-out").textContent = fmtT(t);
+    $("p7-threshold").setAttribute("aria-valuetext", `Threshold ${fmtT(t)}`);
+    const id = last ? shownModel(last).id : hoState.model;
+    for (const r of document.querySelectorAll('input[name="p7-model"]')) r.checked = r.value === id;
+  }
+
+  function renderMatrix(b) {
+    const t = hoState.threshold, r = shownModel(b), c = confusionOf(r.hoPred, b.part.holdout, t);
+    $("p7-ho-sub").textContent = `Each model estimated on the ${fmtInt(b.part.train.length)} training games, predicting the ${fmtInt(c.n)} holdout games. White wins are the positive class.`;
+    $("p7-cm-title").textContent = `${r.label}, threshold ${fmtT(t)}`;
+    const cellHTML = (name, abbr, v, correct) =>
+      `<td class="cm-cell${correct ? " cm-correct" : ""}"><span class="cm-label">${name} (${abbr})</span><span class="cm-count">${fmtInt(v)}</span></td>`;
+    $("p7-cm").innerHTML =
+      `<thead><tr><td class="cm-corner"></td><th scope="col">Predicted: any other result</th><th scope="col">Predicted: White win</th><th scope="col" class="cm-total">Total</th></tr></thead><tbody>` +
+      `<tr><th scope="row">Actual: any other result</th>${cellHTML("True negatives", "TN", c.tn, true)}${cellHTML("False positives", "FP", c.fp, false)}<td class="cm-total num">${fmtInt(c.tn + c.fp)}</td></tr>` +
+      `<tr><th scope="row">Actual: White win</th>${cellHTML("False negatives", "FN", c.fn, false)}${cellHTML("True positives", "TP", c.tp, true)}<td class="cm-total num">${fmtInt(c.fn + c.tp)}</td></tr>` +
+      `<tr class="cm-foot"><th scope="row">Total</th><td class="cm-total num">${fmtInt(c.tn + c.fn)}</td><td class="cm-total num">${fmtInt(c.fp + c.tp)}</td><td class="cm-total num">${fmtInt(c.n)}</td></tr></tbody>`;
+    $("p7-cm-stats").innerHTML = statItems([
+      ["Accuracy", pct(c.accuracy), `(TN + TP) / ${fmtInt(c.n)} = (${fmtInt(c.tn)} + ${fmtInt(c.tp)}) / ${fmtInt(c.n)}`],
+      ["Sensitivity", pct(c.sensitivity), `TP / (TP + FN) = ${fmtInt(c.tp)} / ${fmtInt(c.tp + c.fn)}: the White wins predicted as White wins`],
+      ["Specificity", pct(c.specificity), `TN / (TN + FP) = ${fmtInt(c.tn)} / ${fmtInt(c.tn + c.fp)}: the other results predicted as other results`],
+    ]);
+  }
+
+  function renderROC(b) {
+    const t = hoState.threshold, shown = shownModel(b), n = b.part.holdout.length;
+    const drawOrder = [...b.rows.filter(r => r !== shown), shown];        // the model in the matrix on top
+    const layers = [{ type: "line", points: [[0, 0], [1, 1]], cls: "ref-line" }];
+    for (const r of drawOrder) {
+      const pts = r.roc.map(v => [v.fpr, v.tpr]), top = r === shown;
+      if (top) layers.push({ type: "line", points: pts, cls: "casing" });
+      layers.push({ type: "line", points: pts, cls: `fit m${r.num}${top ? " roc-shown" : ""}` });
+    }
+    for (const r of drawOrder) {
+      layers.push({ type: "points", cls: "hit", r: 5, items: r.roc.slice(1, -1).map(v => ({ x: v.fpr, y: v.tpr,
+        tip: `${r.label}\nthreshold ${fmtNum(v.p, 3)}: sensitivity ${pct(v.tpr)}, specificity ${pct(1 - v.fpr)}` })) });
+    }
+    const marks = drawOrder.map(r => {
+      const c = confusionOf(r.hoPred, b.part.holdout, t);
+      return { x: 1 - c.specificity, y: c.sensitivity, cls: `roc-marker m${r.num}${r === shown ? " roc-marker-shown" : ""}`,
+        tip: `${r.label} at threshold ${fmtT(t)}\nsensitivity ${pct(c.sensitivity)}, specificity ${pct(c.specificity)}\nTP ${c.tp}, FP ${c.fp}, FN ${c.fn}, TN ${c.tn}` };
+    });
+    layers.push({ type: "points", items: marks.slice(0, -1), r: 5 }, { type: "points", items: marks.slice(-1), r: 6.5 });
+    const ticks = [0, 0.2, 0.4, 0.6, 0.8, 1];
+    mountChart($("p7-roc-chart"), "xy", {
+      x: { label: "False positive rate: 1 − specificity", domain: [0, 1], nice: false, ticks },
+      y: { label: "True positive rate: sensitivity", domain: [0, 1], nice: false, ticks },
+      height: W => Math.round(Math.min(520, Math.max(300, W * 0.78))),
+      aria: `ROC curves of the four models on the ${n} holdout games, with the random-ranking diagonal. AUC: ${b.rows.map(r => `${r.short} ${a3(r.hoAUC)}`).join(", ")}. Dots mark the threshold ${fmtT(t)}.`,
+      layers,
+    });
+    $("p7-roc-legend").innerHTML = legendHTML([
+      ...b.rows.map(r => ({ key: "line", color: `var(--model-${r.num})`, label: `${r.label}, AUC ${a3(r.hoAUC)}` })),
+      { key: "line", dash: true, label: "Random ranking, AUC 0.5" },
+      { key: "dot", color: "var(--ink-2)", label: `Dot: threshold ${fmtT(t)} on each curve` },
+    ]);
+    const aucs = b.rows.slice(0, 3).map(r => r.hoAUC), close = Math.max(...aucs) - Math.min(...aucs) < 0.01;
+    $("p7-roc-caption").innerHTML = `<span class="fig-num">Figure 7.2.</span> ROC curves on the ${fmtInt(n)} holdout games. As the threshold falls from 1 to 0, each curve traces the share of White wins predicted as White wins (sensitivity) ` +
+      `against the share of other results predicted as White wins (1 − specificity). The dashed diagonal is a random ranking. ` +
+      `The dots mark the threshold ${fmtT(t)}; the curve of ${esc(shown.label)}, the model in the confusion matrix, is drawn on top with the larger dot. ` +
+      (close ? "M1, M2 and M3 rank the games almost alike, so their curves nearly coincide. " : "") +
+      `M4's ${ph} takes only ${b.settings.k + 1} values, the shares 0/${b.settings.k} to ${b.settings.k}/${b.settings.k}, so its curve moves in fewer, longer steps. Hover over a curve for its threshold.`;
+  }
+
+  /* Figure 7.3: the predicted regions */
+  function renderRegions(b) {
+    if (!b) return;
+    const { part, rows, maps, typ, box } = b, t = hoState.threshold;
+    $("p7-show-train").checked = regState.train;
+    $("p7-show-holdout").checked = regState.holdout;
+    const cols = P5.cols, x = cols[RD], yv = cols[AVG];
+    const gameText = i => `${RD}: ${fmtValue(x[i])}, ${AVG}: ${fmtValue(yv[i])}\nclock ${clockText({ base_seconds: cols.base_seconds[i], increment_seconds: cols.increment_seconds[i] })}, ${cols.time_class[i]}`;
+    const frame = [[box.x[0], box.y[0]], [box.x[1], box.y[0]], [box.x[1], box.y[1]], [box.x[0], box.y[1]]];
+    for (const r of rows) {
+      const g = maps[r.id], layers = [{ type: "rects", extent: false, items: [{ x0: box.x[0], x1: box.x[1], y0: box.y[0], y1: box.y[1], cls: "region-nowin" }] }];
+      if (g.kind === "half") {
+        const c = ETA_CUT[r.id](t), win = clipToHalf(frame, ([u, v]) => g.a + g.bx * u + g.by * v - c);
+        layers.push({ type: "polygons", extent: false, items: [{ points: win, cls: "region-win" }] });
+      } else {
+        const items = [];                                 // runs of White-win cells, row by row
+        for (let j = 0; j < g.ny; j++) {
+          const y0 = box.y[0] + j * g.dy;
+          for (let i = 0; i < g.nx;) {
+            if (!(g.p[j * g.nx + i] >= t)) { i++; continue; }
+            let e = i;
+            while (e + 1 < g.nx && g.p[j * g.nx + e + 1] >= t) e++;
+            items.push({ x0: box.x[0] + i * g.dx, x1: box.x[0] + (e + 1) * g.dx, y0, y1: y0 + g.dy, cls: "region-win" });
+            i = e + 1;
+          }
+        }
+        layers.push({ type: "rects", extent: false, cls: "region-win", items });
+      }
+      const point = (i, pred, train) => {
+        const won = CLS_Y[i] === 1;
+        return {
+          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: `${train ? "pt-train" : "pt-holdout"} ${won ? "pt-win" : "pt-nowin"}`,
+          tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${won ? "White wins" : "any other result"}\n${gameText(i)}\n` +
+            `${r.short}'s predicted probability for this game: ${fmtNum(pred, 3)}, so it predicts ${pred >= t ? "a White win" : "any other result"}`,
+        };
+      };
+      const pts = [];
+      if (regState.train) part.train.forEach((i, j) => pts.push(point(i, r.inPred[j], true)));
+      if (regState.holdout) part.holdout.forEach((i, j) => pts.push(point(i, r.hoPred[j], false)));
+      layers.push({ type: "points", items: pts, r: 2.75 });
+      $(`p7-map-${r.id}-title`).textContent = r.label + (r === b.selected ? " (selected)" : "");
+      mountChart($(`p7-map-${r.id}`), "xy", {
+        x: { label: P5.axisLabel(RD), domain: box.x, nice: false }, y: { label: P5.axisLabel(AVG), domain: box.y, nice: false },
+        height: W => Math.round(Math.min(420, Math.max(260, W * 0.72))),
+        aria: `${r.label}: the region where it predicts a White win at threshold ${fmtT(t)}, over ${RD} and ${AVG}, with ${pts.length} games drawn.`,
+        layers,
+      });
+    }
+    $("p7-regions-legend").innerHTML = legendHTML([
+      { key: "region-win", label: "Predicted: White win" },
+      { key: "region-nowin", label: "Predicted: any other result" },
+      { key: "ring", color: "var(--train)", label: "Training, White wins" },
+      { key: "train", label: "Training, any other result" },
+      { key: "holdout-win", label: "Holdout, White wins" },
+      { key: "holdout", label: "Holdout, any other result" },
+    ]);
+    const lin = rows.filter(r => maps[r.id].kind === "half").map(r => {
+      const g = maps[r.id], c = ETA_CUT[r.id](t);
+      return { r, at: Number.isFinite(c) && g.bx !== 0 ? (c - g.a - g.by * typ.avg_rating) / g.bx : null };
+    });
+    const where = lin.every(l => l.at !== null)
+      ? ` At the training mean of ${AVG}, ${fmtNum(typ.avg_rating, 0)}, M1, M2 and M3 predict a White win from ${RD} = ${lin.map(l => fmtInt(l.at)).join(", ")} up.` : "";
+    $("p7-regions-caption").innerHTML = `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set beside the confusion matrix: ` +
+      `green where ${ph} ≥ ${fmtT(t)} (a White win), amber where it is below. The other inputs are held at one clock, the most common blitz clock in the training partition: ` +
+      `${clockText(typ)} (${clockWords(typ)}; ${fmtInt(typ.clockGames)} of its ${fmtInt(typ.blitzGames)} blitz games), with time_class blitz, as in Figures 6.1 and 6.2. ` +
+      `M1–M3 are linear in their inputs, so each boundary is a straight line.${where} M4's regions are evaluated at the centers of a ${REGION_GRID.nx} × ${REGION_GRID.ny} grid. ` +
+      `The games drawn come from every clock, so a game can sit in a region its own clock would not give it: hover over a game for its own predicted probability. ` +
+      "Training rows are blue dots and holdout rows red triangles; hollow marks a White win.";
+  }
+
+  function report(b) {
+    const { part, rows, best, near, selected } = b;
+    reportResults("part7.benchmark", {
+      settings: { seed: part.seed, train_share: part.sharePct / 100, k_folds: part.K, leave_one_out: part.k === "n", knn_k: b.settings.k, threshold: b.settings.threshold },
+      metrics: "accuracy: share predicted correctly, White win when p >= threshold; AUC: Mann-Whitney, ties half; CV accuracy = mean of the K fold accuracies; CV AUC = AUC of the pooled out-of-fold predictions",
+      rows: rows.map(r => ({
+        id: r.id, label: r.label, parameters: r.fit.params, effective_parameters: r.fit.kind === "knn" ? r.fit.effective : undefined,
+        in_sample_accuracy: r.inAcc, cv_accuracy: r.cvAcc, holdout_accuracy: r.hoAcc, in_sample_auc: r.inAUC, cv_auc: r.cvAUC, holdout_auc: r.hoAUC,
+        fold_accuracy: part.K <= 10 ? r.foldAcc : undefined,
+      })),
+      highest_cv_accuracy: best.id, within_tolerance: near.map(r => r.id), selected: selected.id,
+      selection_rule: "highest cross-validated accuracy; within 1% of it (at least 0.99 times it), fewer parameters (k-NN counts N/k); among equal parameter counts, higher cross-validated accuracy, then the lower model number",
+      ranking_cv_accuracy: b.byAcc.map(r => r.id), ranking_cv_auc: b.byAUC.map(r => r.id), auc_ranks_same: b.byAcc.every((r, i) => r === b.byAUC[i]),
+      unconverged_fits: b.unconverged,
+    });
+  }
+  function reportHoldout(b) {
+    const t = hoState.threshold;
+    reportResults("part7.holdout", {
+      threshold: t, matrix_shown: shownModel(b).id, positive_class: "white_win = 1",
+      confusion: Object.fromEntries(b.rows.map(r => [r.id, confusionOf(r.hoPred, b.part.holdout, t)])),
+      regions: { held: { base_seconds: b.typ.base_seconds, increment_seconds: b.typ.increment_seconds, time_class: b.typ.time_class }, knn_grid: [REGION_GRID.nx, REGION_GRID.ny] },
+    });
+  }
+
+  // Verify: every value in the benchmark table, and each model's holdout confusion matrix.
+  function log(b) {
+    const { part, rows } = b, t = b.settings.threshold, f = v => v.toFixed(6);
+    console.log(`Part 7 benchmark (seed ${part.seed}, ${part.sharePct}%, K = ${part.k === "n" ? `n = ${part.K}` : part.K}, k = ${b.settings.k}, threshold ${t}):`);
+    for (const r of rows) {
+      console.log(`  ${r.label.padEnd(31)} params ${r.paramsText.padEnd(17)} accuracy: in-sample ${f(r.inAcc)}  CV ${f(r.cvAcc)}  holdout ${f(r.hoAcc)}   AUC: in-sample ${f(r.inAUC)}  CV ${f(r.cvAUC)}  holdout ${f(r.hoAUC)}`);
+    }
+    console.log(`  Ranking by CV accuracy: ${order(b.byAcc)}. By CV AUC: ${order(b.byAUC)}. Within 1% of the highest CV accuracy: ${b.near.map(r => r.short).join(", ")}. Selected: ${b.selected.label}.`);
+    if (b.unconverged) console.log(`  Newton–Raphson did not converge in ${b.unconverged} fits.`);
+    logMatrices(b, t);
+  }
+  function logMatrices(b, t) {
+    console.log(`Part 7 holdout confusion matrices at threshold ${t} (${b.part.holdout.length} games; positive = White win):`);
+    for (const r of b.rows) {
+      const c = confusionOf(r.hoPred, b.part.holdout, t);
+      console.log(`  ${r.label.padEnd(31)} TN ${String(c.tn).padStart(3)}  FP ${String(c.fp).padStart(3)}  FN ${String(c.fn).padStart(3)}  TP ${String(c.tp).padStart(3)}   ` +
+        `accuracy ${f6(c.accuracy)}  sensitivity ${f6(c.sensitivity)}  specificity ${f6(c.specificity)}`);
+    }
+  }
+  const f6 = v => v.toFixed(6);
+  const logSoon = debounce(log, 400), logMatricesSoon = debounce(logMatrices, 600);
+
+  function renderHoldout() {
+    if (!last) return;
+    showHoControls();
+    renderMatrix(last);
+    renderROC(last);
+    reportHoldout(last);
+  }
+  // The maps are the slow part of a threshold change; draw them once per frame at most.
+  let regionFrame = 0;
+  function renderRegionsSoon() {
+    if (regionFrame) return;
+    regionFrame = requestAnimationFrame(() => { regionFrame = 0; renderRegions(last); });
+  }
+
+  let pending = null;
+  const busyText = part => `Estimating the four models ${part.k === "n"
+    ? `${fmtInt(part.K + 1)} times for leave-one-out cross-validation`
+    : `on ${part.K} folds and the full training partition`}…`;
+  function recompute({ now = false } = {}) {
+    if (pending) { setStatus(benchPanel, busyText(PARTITIONS.classification), "busy"); return pending; }
+    [hoPanel, regPanel].forEach(p => p.setAttribute("aria-busy", "true"));
+    pending = runBusy(benchPanel, busyText(PARTITIONS.classification), () => {
+      pending = null;
+      try {
+        const part = PARTITIONS.classification, b = benchmarkClassification(part, CLS_SETTINGS);
+        const typ = typicalGame(part.train), fits = Object.fromEntries(b.rows.map(r => [r.id, r.fit]));
+        const box = { x: niceDomain(...extentOf(P5.cols[RD]), 6), y: niceDomain(...extentOf(P5.cols[AVG]), 6) };
+        last = { ...b, typ, box, maps: regionModels(fits, typ, box) };
+        renderTable(last); renderBars(last); renderHoldout(); renderRegions(last); report(last);
+        if (now) log(last); else logSoon(last);
+        clsBenchmarkListeners.forEach(fn => fn(last, { now }));
+      } finally {
+        [hoPanel, regPanel].forEach(p => p.removeAttribute("aria-busy"));
+      }
+    });
+    return pending;
+  }
+
+  // The threshold and the model in the matrix.
+  $("p7-threshold").addEventListener("input", e => {
+    hoState.threshold = Number(e.target.value);
+    renderHoldout(); renderRegionsSoon();
+    if (last) logMatricesSoon(last, hoState.threshold);
+  });
+  for (const r of document.querySelectorAll('input[name="p7-model"]')) {
+    r.addEventListener("change", () => { if (r.checked) { hoState.model = r.value; renderHoldout(); } });
+  }
+  $("p7-ho-restore").addEventListener("click", () => { Object.assign(hoState, HO_DEFAULTS); renderHoldout(); renderRegions(last); });
+  // Which games the maps draw.
+  $("p7-show-train").addEventListener("change", e => { regState.train = e.target.checked; renderRegions(last); });
+  $("p7-show-holdout").addEventListener("change", e => { regState.holdout = e.target.checked; renderRegions(last); });
+  $("p7-reg-restore").addEventListener("click", () => { Object.assign(regState, REG_DEFAULTS_P7); renderRegions(last); });
+
+  onPartitionChange("classification", () => recompute());
+  showHoControls();
+  window.P7_READY = recompute({ now: true });
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */
