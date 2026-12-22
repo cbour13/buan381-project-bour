@@ -886,13 +886,13 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .key-diamond::before { border-radius: 1px; transform: rotate(45deg) scale(0.78); background: rgba(25, 25, 25, 0.06); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .tune-result { margin: 0; max-width: var(--measure); font-variant-numeric: tabular-nums; }
 .tune-result + .note { margin: 0; }
-#p4-coef-block { min-width: 0; }      /* a grid item: without this the table's width stretches the column */
+#p4-coef-block, #p8-coef-block { min-width: 0; }      /* a grid item: without this the table's width stretches the column */
 .coef-table { max-width: 40rem; }
 .coef-table td.num, .coef-table th.num { white-space: nowrap; }
 .coef-note { margin: 0.5rem 0 0; }
 .tune-table td.num, .tune-table th.num { white-space: nowrap; }
 .tune-table td.verdict { white-space: nowrap; }
-#p4-ranking { margin-bottom: 0.75rem; }
+#p4-ranking, #p8-ranking { margin-bottom: 0.75rem; }
 /* Part 5: the class balance and the class histograms. White wins are hollow bars drawn over
    the filled bars of any other result, on a ring of the surface color so the outline holds. */
 .balance-wrap { max-width: 34rem; }
@@ -955,6 +955,20 @@ details.more .table-wrap { margin-top: 0.25rem; }
   .cm-table thead th, .cm-table tbody th { font-size: 0.75rem; }
   .cm-label { font-size: 0.75rem; }
   .cm-stats { grid-template-columns: minmax(0, 1fr); }
+}
+/* Part 8: the values at the slider's setting, and the before-and-after table's two column groups */
+.at-block { display: grid; gap: 0.375rem; min-width: 0; }
+.at-title { margin: 0; font-variant-numeric: tabular-nums; }
+.at-wrap { width: fit-content; max-width: 100%; }
+.at-table { width: auto; }
+.at-table td.num, .at-table th.num { white-space: nowrap; }
+.at-note { margin: 0; max-width: var(--measure); }
+.p8-table .group-head { text-align: center; }
+.p8-table .group-start { border-left: 1px solid var(--grid); }
+.p8-table td.verdict { white-space: normal; min-width: 11rem; }
+@media (max-width: 40rem) {
+  .p8-table td.group-start { border-left: 0; }
+  .p8-table td.verdict { min-width: 0; }
 }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
@@ -1943,7 +1957,90 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-8" aria-labelledby="part-8-title">
   <div class="wrap">
     <h2 id="part-8-title"><span class="part-kicker">Part 8 · Classification</span>Tuning and regularizing each model</h2>
-    <!-- Part 8 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 8 tunes each of the four classifiers on the folds of Part 7 and asks whether tuning raises the accuracy on games the models never saw. M1, M2 and M3 get a penalty on the size of their coefficients, ridge or lasso, with its weight <var>λ</var> chosen by cross-validation. M4's <var>k</var> is chosen the same way.</p>
+      <p>Pick a model in the first panel. Look for the cross-validated accuracy rising and then falling as the tuning value moves, and for the vertical line at its highest point. For the penalized models, drag <var>λ</var> and watch the coefficients shrink. The table at the end compares each model's holdout accuracy and AUC before and after tuning.</p>
+    </div>
+
+    <div class="panel" id="p8-tune">
+      <div class="panel-head">
+        <h3 id="p8-tune-title">Tuning one model</h3>
+        <button type="button" class="link-button" id="p8-restore">Restore defaults</button>
+        <p class="panel-sub" id="p8-tune-sub"></p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <div class="controls">
+            <fieldset class="field p8-model-list">
+              <legend>Model</legend>
+              <label class="check"><input type="radio" name="p8-model" id="p8-model-lpm" value="lpm"> M1 · Linear probability model</label>
+              <label class="check"><input type="radio" name="p8-model" id="p8-model-logit" value="logit"> M2 · Logit</label>
+              <label class="check"><input type="radio" name="p8-model" id="p8-model-probit" value="probit"> M3 · Probit</label>
+              <label class="check"><input type="radio" name="p8-model" id="p8-model-knn" value="knn"> M4 · k-nearest neighbors</label>
+            </fieldset>
+            <fieldset class="field" id="p8-penalty-field">
+              <legend>Penalty</legend>
+              <div class="segmented">
+                <input type="radio" id="p8-pen-ridge" name="p8-penalty" value="ridge"><label for="p8-pen-ridge">Ridge</label>
+                <input type="radio" id="p8-pen-lasso" name="p8-penalty" value="lasso"><label for="p8-pen-lasso">Lasso</label>
+              </div>
+            </fieldset>
+            <div class="field" id="p8-lambda-field">
+              <label class="field-label" for="p8-lambda"><span>Penalty weight <var>λ</var></span><output id="p8-lambda-out" for="p8-lambda"></output></label>
+              <input type="range" id="p8-lambda" min="0" max="51" step="1" aria-describedby="p8-hint">
+              <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
+            </div>
+            <div class="field" id="p8-k-field">
+              <label class="field-label" for="p8-k"><span>Neighbors <var>k</var></span><output id="p8-k-out" for="p8-k"></output></label>
+              <input type="range" id="p8-k" min="0" max="37" step="1" aria-describedby="p8-hint">
+              <div class="range-ends" aria-hidden="true"><span>1</span><span>75</span></div>
+            </div>
+          </div>
+          <p class="hint" id="p8-hint"></p>
+        </div>
+        <div class="panel-output">
+          <p class="tune-result" id="p8-result" aria-live="polite"></p>
+          <p class="note" id="p8-edge" hidden></p>
+          <div class="at-block">
+            <h4 class="at-title" id="p8-at-title"></h4>
+            <div class="table-wrap at-wrap" role="region" aria-labelledby="p8-at-title" tabindex="0">
+              <table id="p8-at-table" class="at-table" aria-labelledby="p8-at-title"></table>
+            </div>
+            <p class="hint at-note" id="p8-at-note"></p>
+          </div>
+          <figure class="figure">
+            <div id="p8-err-legend"></div>
+            <div id="p8-err-chart"></div>
+            <figcaption id="p8-err-caption"></figcaption>
+          </figure>
+          <figure class="figure" id="p8-coef-figure">
+            <div id="p8-coef-chart"></div>
+            <figcaption id="p8-coef-caption"></figcaption>
+          </figure>
+          <div id="p8-coef-block">
+            <div class="table-wrap" role="region" aria-label="Coefficients at λ = 0 and at the λ set by the slider" tabindex="0">
+              <table id="p8-coef-table" class="coef-table"></table>
+            </div>
+            <p class="hint coef-note" id="p8-coef-note"></p>
+          </div>
+        </div>
+      </div>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p8-summary">
+      <div class="panel-head">
+        <h3 id="p8-summary-title">Before and after tuning</h3>
+        <p class="panel-sub" id="p8-summary-sub"></p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p8-summary-title" tabindex="0">
+        <table id="p8-table" aria-labelledby="p8-summary-title"></table>
+      </div>
+      <p class="selection-note" id="p8-ranking" aria-live="polite"></p>
+      <p class="hint" id="p8-check"></p>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -8360,7 +8457,11 @@ function penalizedDesign(model, rows, degree) {
     names = m.names;
     features = rs => std.apply(inputMatrix(ACPL, REG_INPUTS, rs).X);
   }
-  const F = features(rows), n = rows.length, p = names.length, y = outputOf(rows);
+  return { model, names, features, ...centeredMoments(features(rows), outputOf(rows)) };
+}
+// The columns F and the output y centered on their own means, and the moments S, s and q.
+function centeredMoments(F, y) {
+  const n = F.length, p = F[0].length;
   const xbar = new Float64Array(p);
   for (const r of F) for (let j = 0; j < p; j++) xbar[j] += r[j];
   for (let j = 0; j < p; j++) xbar[j] /= n;
@@ -8378,7 +8479,7 @@ function penalizedDesign(model, rows, degree) {
   }
   for (let a = 0; a < p * p; a++) S[a] /= n;
   for (let a = 0; a < p; a++) s[a] /= n;
-  return { model, names, n, p, xbar, ybar, Xc, yc, S, s, q: q / n, features };
+  return { n, p, xbar, ybar, Xc, yc, S, s, q: q / n };
 }
 
 // Ridge: minimize Cλ(β) = (1/n) Σ (yc − Xc β)² + λ Σ βj², which is least squares on the rows
@@ -8434,10 +8535,12 @@ const predictPenalized = (sol, F) => Float64Array.from(F, r => sol.b0 + dot(sol.
 // k-nearest-neighbor predictions for every k in ks at once: the rule of nearestAverage (squared
 // Euclidean distance on the standardized inputs, from the raw differences; ties to the row that
 // comes first), keeping each query's nearest max(ks) rows in order and averaging the first k.
-function knnGridPredictions(estRows, queryRows, ks) {
-  const { names, X } = inputMatrix(ACPL, REG_INPUTS, estRows);
-  const std = fitStandardizer(X, names), inv = Float64Array.from(std.sd, s => 1 / s), y = outputOf(estRows);
-  const Q = inputMatrix(ACPL, REG_INPUTS, queryRows).X;
+// src names the data: the regression task's by default, the classification task's in Part 8.
+const REG_KNN_SOURCE = Object.freeze({ data: ACPL, inputs: REG_INPUTS, output: rows => outputOf(rows) });
+function knnGridPredictions(estRows, queryRows, ks, src = REG_KNN_SOURCE) {
+  const { names, X } = inputMatrix(src.data, src.inputs, estRows);
+  const std = fitStandardizer(X, names), inv = Float64Array.from(std.sd, s => 1 / s), y = src.output(estRows);
+  const Q = inputMatrix(src.data, src.inputs, queryRows).X;
   const n = X.length, p = X[0].length, kmax = Math.min(ks[ks.length - 1], n);
   const flat = new Float64Array(n * p);
   X.forEach((r, t) => flat.set(r, t * p));
@@ -8521,6 +8624,12 @@ function tuneRegression(part, degree) {
   return out;
 }
 
+// λ on a log axis, with λ = 0 set apart at the left past a break (Parts 4 and 8).
+const ZERO_AT = -3.6;
+const lambdaPos = lam => (lam === 0 ? ZERO_AT : Math.log10(lam));
+const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", domain: [-3.78, 2.18], ticks: [ZERO_AT, -3, -2, -1, 0, 1, 2],
+  format: v => (v < -3.3 ? "0" : fmtLambda(10 ** v)), breakAt: -3.3, nice: false });
+
 (function () {
   const tunePanel = document.getElementById("p4-tune"), sumPanel = document.getElementById("p4-summary");
   const $ = id => document.getElementById(id);
@@ -8531,12 +8640,6 @@ function tuneRegression(part, degree) {
   const SUBS = "₀₁₂₃₄", SUPS = ["", "", "²", "³", "⁴"];
   const lambdaSlider = $("p4-lambda"), lambdaOut = $("p4-lambda-out");
   let tuned = null, bench = null, cacheKey = "";
-
-  // λ on a log axis, with λ = 0 set apart at the left past a break.
-  const ZERO_AT = -3.6;
-  const lambdaPos = lam => (lam === 0 ? ZERO_AT : Math.log10(lam));
-  const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", domain: [-3.78, 2.18], ticks: [ZERO_AT, -3, -2, -1, 0, 1, 2],
-    format: v => (v < -3.3 ? "0" : fmtLambda(10 ** v)), breakAt: -3.3, nice: false });
 
   const isPenalized = () => PENALIZED.includes(state.model);
   const curve = () => (isPenalized() ? tuned.penalized[state.model][state.penalty] : tuned[state.model]);
@@ -10176,6 +10279,583 @@ function clipToHalf(poly, f) {
   onPartitionChange("classification", () => recompute());
   showHoControls();
   window.P7_READY = recompute({ now: true });
+})();
+
+/* ---------- Part 8: tuning each classifier ----------
+   Every model is tuned on the folds of Part 7's partition (design decision 1), or, when
+   Part 7 uses leave-one-out, on K = 10 folds dealt from the same seed (design decision 2).
+   The tuned value has the highest cross-validated accuracy at Part 7's threshold; a tie goes
+   to the larger λ or the larger k. Only then are the holdout rows predicted; their values at
+   the other settings are reported beside the slider and plotted nowhere. */
+
+// λ runs over Part 4's grid (LAMBDA_GRID). k: the odd numbers 1 to 75.
+const CLS_K_GRID = Object.freeze(Array.from({ length: 38 }, (_, j) => 2 * j + 1));
+const CLS_PENALIZED = Object.freeze(["lpm", "logit", "probit"]);
+const TIE_TOL = 1e-12;              // accuracies this close are equal: a mean of fold accuracies carries rounding error
+const COST_SLACK = 1e-12;           // a Newton–Raphson step may raise Cλ(β) by no more than this
+const CLS_KNN_SOURCE = Object.freeze({ data: GAMES, inputs: CLS_INPUTS, output: rows => clsOutputOf(rows) });
+const CLS_PROB = Object.freeze({ lpm: eta => eta, logit: LINKS.logit.p, probit: LINKS.probit.p });
+
+// The estimation rows' standardized inputs Z (no intercept column) and output y, from those rows
+// only (rule 6); features(rows) puts any other rows on the same scale. moments holds the centered
+// moments M1's penalized fit needs, as in Part 4.
+function clsPenalizedDesign(rows) {
+  const inp = clsInputs(rows), y = clsOutputOf(rows);
+  return {
+    names: inp.names, std: inp.std, Z: inp.Z, y, n: rows.length, p: inp.names.length,
+    features: rs => inp.std.apply(inputMatrix(GAMES, CLS_INPUTS, rs).X), moments: centeredMoments(inp.Z, y),
+  };
+}
+
+// M2 and M3 with a penalty: minimize Cλ(β) = C(β) + λ Σ βj² (ridge) or + λ Σ |βj| (lasso), where
+// C(β) = −ℓ(β)/n is Part 6's cost, the cross-entropy error, and the intercept is not penalized.
+// The optimizer is Part 6's Newton–Raphson, the same for both links. Each step replaces C(β) by
+// its second-order approximation at the current β, (1/2n) Σ w (z − η)² with the working response
+// z = η + s/w, and minimizes that plus the penalty. Doubled, this is Part 4's problem with weights
+// w and 2λ in place of λ:
+//   ridge: weighted least squares on the rows plus p more rows √(2nλ)·I with output 0 (QR);
+//   lasso: coordinate descent on the weighted, centered moments S and s,
+//          βj = soft(sj − Σk≠j Sjk βk, λ) / Sjj   (lassoSolve with 2λ).
+// At λ = 0 the ridge step is Part 6's step. A step that would raise Cλ(β) is halved until it does
+// not. The search stops as in Part 6: after the first step that moves no coefficient by NEWTON_TOL
+// or more. Fits run from the largest λ down, each starting from the one before it, the first from
+// β = 0.
+function penalizedBinaryPath(D, link, penalty, grid = LAMBDA_GRID) {
+  const L = LINKS[link], { Z, y, n, p } = D, X = addIntercept(Z), ridge = penalty === "ridge";
+  const evaluate = beta => {
+    const eta = predictLinear(beta, X), s = new Float64Array(n), w = new Float64Array(n);
+    let ll = 0;
+    for (let i = 0; i < n; i++) { const t = L.terms(eta[i], y[i]); ll += t.ll; s[i] = t.s; w[i] = t.w; }
+    return { eta, s, w, ll };
+  };
+  const costOf = (ev, beta, lam) => {
+    let t = 0;
+    for (let j = 1; j <= p; j++) t += ridge ? beta[j] * beta[j] : Math.abs(beta[j]);
+    return -ev.ll / n + lam * t;
+  };
+  const ridgeStep = (cur, z, lam) => {
+    if (lam === 0) return { beta: leastSquares(X, z, cur.w).beta };
+    const a = Math.sqrt(2 * n * lam);
+    const extra = Array.from({ length: p }, (_, j) => { const r = new Float64Array(p + 1); r[j + 1] = a; return r; });
+    const zz = new Float64Array(n + p), ww = new Float64Array(n + p).fill(1);
+    zz.set(z); ww.set(cur.w);
+    return { beta: leastSquares(X.concat(extra), zz, ww).beta };
+  };
+  const lassoStep = (cur, z, lam, beta) => {
+    const w = cur.w, xbar = new Float64Array(p);
+    let sw = 0, zbar = 0;
+    for (let i = 0; i < n; i++) { sw += w[i]; zbar += w[i] * z[i]; for (let j = 0; j < p; j++) xbar[j] += w[i] * Z[i][j]; }
+    zbar /= sw;
+    for (let j = 0; j < p; j++) xbar[j] /= sw;
+    const S = new Float64Array(p * p), s = new Float64Array(p), xc = new Float64Array(p);
+    for (let i = 0; i < n; i++) {
+      const zc = z[i] - zbar;
+      for (let j = 0; j < p; j++) xc[j] = Z[i][j] - xbar[j];
+      for (let a = 0; a < p; a++) {
+        const wa = w[i] * xc[a];
+        s[a] += wa * zc;
+        for (let b = 0; b < p; b++) S[a * p + b] += wa * xc[b];
+      }
+    }
+    for (let a = 0; a < p * p; a++) S[a] /= n;
+    for (let a = 0; a < p; a++) s[a] /= n;
+    const r = lassoSolve({ p, S, s }, 2 * lam, beta.subarray(1));
+    const out = new Float64Array(p + 1);
+    out[0] = zbar - dot(r.beta, xbar);              // the intercept's best value for these slopes
+    out.set(r.beta, 1);
+    return { beta: out, sweeps: r.sweeps };
+  };
+  const out = new Array(grid.length);
+  let beta = new Float64Array(p + 1);
+  for (let g = grid.length - 1; g >= 0; g--) {
+    const lam = grid[g];
+    let cur = evaluate(beta), cost = costOf(cur, beta, lam), steps = 0, halvings = 0, sweeps = 0, converged = false;
+    while (steps < NEWTON_MAX_STEPS) {
+      const z = Float64Array.from(cur.eta, (e, i) => e + cur.s[i] / cur.w[i]);
+      const target = ridge ? ridgeStep(cur, z, lam) : lassoStep(cur, z, lam, beta);
+      sweeps += target.sweeps || 0;
+      let next = target.beta, nextEval = evaluate(next), nextCost = costOf(nextEval, next, lam);
+      for (let t = 0.5; !(nextCost <= cost + COST_SLACK) && t >= 2 ** -20; t /= 2) {
+        const from = beta;
+        next = Float64Array.from(from, (v, j) => v + t * (target.beta[j] - v));
+        nextEval = evaluate(next); nextCost = costOf(nextEval, next, lam);
+        halvings++;
+      }
+      let change = 0;
+      for (let j = 0; j <= p; j++) change = Math.max(change, Math.abs(next[j] - beta[j]));
+      beta = next; cur = nextEval; cost = nextCost;
+      steps++;
+      if (!(Number.isFinite(change) && Number.isFinite(cost))) break;
+      if (change < NEWTON_TOL) { converged = true; break; }
+    }
+    out[g] = { b0: beta[0], beta: beta.slice(1), steps, halvings, sweeps: ridge ? undefined : sweeps, converged, cost: -cur.ll / n, penalized: cost };
+  }
+  return out;
+}
+
+// The solutions of one penalized model over the λ grid. M1's cost is the mean squared error, so
+// its path is Part 4's (penalizedPath: QR for ridge, coordinate descent for lasso).
+const clsPenalizedPath = (model, D, penalty) => (model === "lpm" ? penalizedPath(D.moments, penalty) : penalizedBinaryPath(D, model, penalty));
+const probPenalized = (model, sol, F) => Float64Array.from(F, r => CLS_PROB[model](sol.b0 + dot(sol.beta, r)));
+
+// Tune all four classifiers on one partition. Each curve holds, for every grid value, the fold
+// accuracies, the cross-validated accuracy (their mean, design decision 8), the in-sample
+// accuracy of the fit on all training rows, and the three AUCs and the holdout accuracy that the
+// panel reports at the slider's setting; ties lists the grid values that share the highest
+// cross-validated accuracy, and the tuned value is the last of them.
+function tuneClassification(part, threshold) {
+  const cvPart = part.k === "n" ? makePartition(part.n, { seed: part.seed, sharePct: part.sharePct, k: TUNE_LOO_K }) : part;
+  const K = cvPart.K, folds = Array.from({ length: K }, (_, f) => foldSplit(cvPart, f));
+  const train = part.train, holdout = part.holdout;
+  const at = new Int32Array(part.n);                    // a training row's position in part.train
+  train.forEach((r, i) => { at[r] = i; });
+  // One curve over a grid. cvPred(f) gives fold f's left-out predictions at every grid value;
+  // inPred() and hoPred() those of the fit on all training rows. The cross-validated AUC is that
+  // of the pooled out-of-fold predictions (design decision 8).
+  const curveOver = (grid, cvPred, inPred, hoPred) => {
+    const foldAcc = grid.map(() => new Float64Array(K)), oof = grid.map(() => new Float64Array(train.length));
+    folds.forEach(({ left }, f) => cvPred(f).forEach((pred, i) => {
+      foldAcc[i][f] = accuracyOf(pred, left, threshold);
+      left.forEach((r, j) => { oof[i][at[r]] = pred[j]; });
+    }));
+    const cv = foldAcc.map(a => mean(a)), best = Math.max(...cv);
+    const ties = cv.map((_, i) => i).filter(i => cv[i] >= best - TIE_TOL), ins = inPred();
+    const r = { grid, foldAcc, cv, cvAUC: oof.map(pred => aucOf(pred, train)),
+      inSample: ins.map(pred => accuracyOf(pred, train, threshold)), inAUC: ins.map(pred => aucOf(pred, train)), ties, tuned: ties.at(-1) };
+    // The tuned value is fixed. Only now are the holdout rows predicted, at every grid value, to
+    // report beside the slider; they change nothing above.
+    const ho = hoPred();
+    r.hoAccBy = ho.map(pred => accuracyOf(pred, holdout, threshold));
+    r.hoAUCBy = ho.map(pred => aucOf(pred, holdout));
+    r.hoAcc = r.hoAccBy[r.tuned]; r.hoAUC = r.hoAUCBy[r.tuned];
+    return r;
+  };
+  const newton = { fits: 0, steps: 0, maxSteps: 0, halvings: 0, unconverged: 0 };
+  const count = path => {
+    for (const sol of path) {
+      if (sol.converged === false) newton.unconverged++;
+      if (sol.steps === undefined) continue;                 // M1: no Newton–Raphson
+      newton.fits++; newton.steps += sol.steps; newton.halvings += sol.halvings;
+      newton.maxSteps = Math.max(newton.maxSteps, sol.steps);
+    }
+    return path;
+  };
+  const out = { part, cvPart, K, threshold, penalized: {}, newton };
+
+  const design = clsPenalizedDesign(train), foldDesigns = folds.map(({ estimation }) => clsPenalizedDesign(estimation));
+  const foldF = folds.map(({ left }, f) => foldDesigns[f].features(left)), holdF = design.features(holdout);
+  out.design = design;
+  for (const model of CLS_PENALIZED) {
+    out.penalized[model] = {};
+    for (const penalty of ["ridge", "lasso"]) {
+      const path = count(clsPenalizedPath(model, design, penalty));
+      out.penalized[model][penalty] = { penalty, path, ...curveOver(LAMBDA_GRID,
+        f => count(clsPenalizedPath(model, foldDesigns[f], penalty)).map(sol => probPenalized(model, sol, foldF[f])),
+        () => path.map(sol => probPenalized(model, sol, design.Z)),
+        () => path.map(sol => probPenalized(model, sol, holdF))) };
+    }
+  }
+
+  {
+    const grid = (est, rows) => knnGridPredictions(est, rows, CLS_K_GRID, CLS_KNN_SOURCE);
+    out.knn = curveOver(CLS_K_GRID, f => grid(folds[f].estimation, folds[f].left), () => grid(train, train), () => grid(train, holdout));
+  }
+
+  // λ = 0 must return Part 6's coefficients, intercept included.
+  const part6 = { lpm: fitLPM(train).beta, logit: fitBinary(train, "logit").beta, probit: fitBinary(train, "probit").beta };
+  out.zeroCheck = {};
+  for (const model of CLS_PENALIZED) for (const penalty of ["ridge", "lasso"]) {
+    const sol = out.penalized[model][penalty].path[0], b = [sol.b0, ...sol.beta];
+    const diff = Math.max(...b.map((v, j) => Math.abs(v - part6[model][j])));
+    out.zeroCheck[`${model}.${penalty}`] = { maxAbsDiff: diff, pass: diff <= ZERO_CHECK_TOL, sweeps: sol.sweeps, steps: sol.steps };
+  }
+  out.zeroPass = Object.values(out.zeroCheck).every(c => c.pass);
+  return out;
+}
+
+(function () {
+  const tunePanel = document.getElementById("p8-tune"), sumPanel = document.getElementById("p8-summary");
+  const $ = id => document.getElementById(id);
+  const DEFAULTS = Object.freeze({ model: "lpm", penalty: "ridge" });
+  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, lambdaIndex: 0, kIndex: 0 };
+  const pct = v => `${fmtNum(100 * v, 2)}%`, a4 = v => fmtNum(v, 4), f4 = v => fmtNum(v, 4);
+  const axisPct = v => `${Number((100 * v).toFixed(1))}%`;
+  const lambdaSlider = $("p8-lambda"), lambdaOut = $("p8-lambda-out"), kSlider = $("p8-k"), kOut = $("p8-k-out");
+  let tuned = null, bench = null, cacheKey = "";
+
+  const cand = id => CLS_CANDIDATES.find(c => c.id === id);
+  const isPen = id => CLS_PENALIZED.includes(id);
+  const isPenalized = () => isPen(state.model);
+  const curveOf = (id, penalty) => (isPen(id) ? tuned.penalized[id][penalty] : tuned.knn);
+  const curve = () => curveOf(state.model, state.penalty);
+  const shownIndex = () => (isPenalized() ? state.lambdaIndex : state.kIndex);     // the slider's place on its grid
+  const benchRow = id => bench.rows.find(r => r.id === id);
+  const NOUN = { lpm: "M1, the linear probability model", logit: "M2, the logit", probit: "M3, the probit", knn: "M4, k-nearest neighbors" };
+  const settingText = (id, v) => (id === "knn" ? `k\u00a0=\u00a0${v}` : `λ\u00a0=\u00a0${fmtLambda(v)}`);
+  const valueText = (id, v) => (isPen(id) ? fmtLambda(v) : String(v));
+  const listText = xs => (xs.length < 3 ? xs.join(" and ") : xs.length <= 5 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : `${xs[0]}, ${xs[1]}, … and ${xs.at(-1)}`);
+
+  // The "before" setting is Part 7's: no penalty (Part 6's fit), and its k.
+  const beforeIndex = (id, r) => (isPen(id) ? 0 : r.grid.indexOf(bench.settings.k));
+
+  // Which edge of its grid a tuned value sits on, if any.
+  function edgeText(id, r) {
+    const i = r.tuned, last = r.grid.length - 1, v = r.grid[i];
+    if (i !== 0 && i !== last) return "";
+    if (isPen(id)) return i === 0
+      ? "<strong>λ = 0 is at the bottom of the grid</strong>, and λ cannot be negative: no penalty on the grid did better on cross-validation, so the tuned model is Part 6's fit."
+      : `<strong>λ = ${fmtLambda(v)} is at the top of the grid</strong>: a larger λ might do as well or better.`;
+    return i === 0 ? "<strong><var>k</var> = 1 is the smallest possible <var>k</var></strong>, at the bottom of the grid."
+      : `<strong><var>k</var> = ${v} is at the top of the grid</strong>: a larger <var>k</var> might do as well or better.`;
+  }
+
+  function showControls() {
+    for (const el of document.querySelectorAll('input[name="p8-model"]')) el.checked = el.value === state.model;
+    for (const el of document.querySelectorAll('input[name="p8-penalty"]')) el.checked = el.value === state.penalty;
+    const pen = isPenalized();
+    $("p8-penalty-field").hidden = !pen;
+    $("p8-lambda-field").hidden = !pen;
+    $("p8-k-field").hidden = pen;
+    lambdaSlider.value = state.lambdaIndex;
+    kSlider.value = state.kIndex;
+    const lam = LAMBDA_GRID[state.lambdaIndex], k = CLS_K_GRID[state.kIndex];
+    lambdaOut.textContent = fmtLambda(lam);
+    kOut.textContent = String(k);
+    // A screen reader hears the setting and what it scores, as the table beside the chart shows.
+    const scores = () => { const r = curve(), i = shownIndex(); return `: cross-validated accuracy ${pct(r.cv[i])}, holdout accuracy ${pct(r.hoAccBy[i])}`; };
+    lambdaSlider.setAttribute("aria-valuetext", `λ = ${fmtLambda(lam)}${tuned && pen ? scores() : ""}`);
+    kSlider.setAttribute("aria-valuetext", `k = ${k}${tuned && !pen ? scores() : ""}`);
+  }
+
+  // The six values at the slider's setting.
+  function renderAt() {
+    const m = state.model, r = curve(), i = shownIndex(), pen = isPen(m);
+    $("p8-at-title").innerHTML = `At ${esc(settingText(m, r.grid[i]))}, ${i === r.tuned ? "the tuned value" : `set by the slider (tuned: ${esc(settingText(m, r.grid[r.tuned]))})`}`;
+    const row = (name, vals, fmt) => `<tr><th scope="row">${name}</th>${vals.map(v => `<td class="num">${fmt(v)}</td>`).join("")}</tr>`;
+    $("p8-at-table").innerHTML = `<thead><tr><td></td><th scope="col" class="num">In-sample</th><th scope="col" class="num">Cross-validated</th><th scope="col" class="num">Holdout</th></tr></thead><tbody>` +
+      row("Accuracy", [r.inSample[i], r.cv[i], r.hoAccBy[i]], pct) + row("AUC", [r.inAUC[i], r.cvAUC[i], r.hoAUCBy[i]], a4) + "</tbody>";
+    $("p8-at-note").innerHTML = `Drag ${pen ? "<var>λ</var>" : "<var>k</var>"} to see these values at another setting. The holdout column only reports: the tuned value was chosen on cross-validated accuracy before the holdout games were predicted.`;
+  }
+
+  function renderHead() {
+    const part = tuned.part, m = state.model;
+    $("p8-tune-sub").textContent = `Accuracy at the ${fmtNum(tuned.threshold, 1)} threshold. Seed ${part.seed}, training share ${part.sharePct}% (${fmtInt(part.train.length)} games), ` +
+      (part.k === "n" ? `K = ${TUNE_LOO_K}: Part 7 uses leave-one-out, so tuning deals ${TUNE_LOO_K} folds from the same seed and training rows (design decision 2).`
+        : `K = ${part.K}: the partition and folds of Part 7.`);
+    const C = "<var>C</var>(<var>β</var>)", Cl = "<var>C</var><sub><var>λ</var></sub>(<var>β</var>)", bj = "<var>β</var><sub><var>j</var></sub>", ph = "<var>p̂</var>";
+    const common = "The intercept is not penalized, and the inputs are standardized with the training statistics. The slider steps through the grid: 0, then 0.001 to 100 with ten values per decade.";
+    $("p8-hint").innerHTML = m === "lpm"
+      ? `Ridge minimizes ${Cl} = (1/<var>n</var>) Σ (<var>y</var> − ${ph})² + <var>λ</var> Σ ${bj}², the mean squared error plus the penalty; lasso adds <var>λ</var> Σ |${bj}| instead and is solved by coordinate descent, as in Part 4. ${common}`
+      : m === "knn"
+        ? "<var>k</var> runs over the odd numbers from 1 to 75, and the slider steps through them. Distances use the six inputs standardized with the training statistics, as in Part 7."
+        : `Ridge minimizes ${Cl} = ${C} + <var>λ</var> Σ ${bj}², where ${C} = −(1/<var>n</var>) Σ [<var>y</var> log ${ph} + (1 − <var>y</var>) log(1 − ${ph})] is the cross-entropy error of Part 6${m === "probit" ? `, with ${ph} = Φ(<var>η</var>)` : ""}; lasso adds <var>λ</var> Σ |${bj}| instead. ` +
+          `Both are solved by Newton–Raphson, as in Part 6${m === "probit" ? ", the same optimizer as M2" : ""}: each step is a penalized weighted least squares, by coordinate descent for lasso. ${common}`;
+  }
+
+  function renderResult() {
+    const m = state.model, r = curve(), b = beforeIndex(m, r), v = r.grid[r.tuned], pen = isPen(m);
+    const before = pen ? "λ\u00a0=\u00a00 (Part 6's fit)" : `Part 7's ${settingText(m, r.grid[b])}`;
+    const tie = r.ties.length > 1
+      ? ` ${r.ties.length} settings on the grid share this accuracy (${pen ? "λ" : "<var>k</var>"} = ${listText(r.ties.map(i => valueText(m, r.grid[i])))}); the tie goes to the largest ${pen ? "λ" : "<var>k</var>"}.` : "";
+    $("p8-result").innerHTML = `<strong>Tuned: ${esc(settingText(m, v))}</strong>, the highest cross-validated accuracy, ${pct(r.cv[r.tuned])}` +
+      (r.tuned === b ? `. That is Part 7's setting${pen ? ", no penalty" : ""}, so tuning changes nothing.` : `, against ${pct(r.cv[b])} with ${before}.`) + tie;
+    const edge = edgeText(m, r), note = $("p8-edge");
+    note.innerHTML = edge; note.hidden = !edge;
+  }
+
+  function renderErrors() {
+    const m = state.model, r = curve(), pen = isPenalized(), n = tuned.part.train.length;
+    const xs = pen ? r.grid.map(lambdaPos) : r.grid.slice();
+    // The y axis covers every cross-validated accuracy, and the in-sample accuracies up to 10
+    // points above the highest of them; the rest (k-nearest neighbors at its smallest k) runs
+    // off the chart.
+    const best = r.cv[r.tuned], cap = best + 0.1;
+    const vals = [...r.cv, ...Array.from(r.inSample).filter(v => v <= cap)];
+    const yd = niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    const xAxis = pen ? LAMBDA_AXIS
+      : { label: "k, the number of neighbors", domain: [-1.5, 77.5], ticks: [1, 15, 25, 35, 45, 55, 65, 75], format: v => String(v), nice: false };
+    const ERRS = [{ key: "inSample", name: "In-sample accuracy", color: "var(--train)" }, { key: "cv", name: "Cross-validated accuracy", color: "var(--holdout)" }];
+    const name = i => settingText(m, r.grid[i]);
+    const tipAt = i => `${name(i)}\nIn-sample accuracy: ${pct(r.inSample[i])}\nCross-validated accuracy: ${pct(r.cv[i])}`;
+    const shown = shownIndex(), showCurrent = shown !== r.tuned;
+    const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned: ${name(r.tuned)}, the highest cross-validated accuracy, ${pct(best)}` }];
+    if (showCurrent) layers.push({ type: "vline", x: xs[shown], cls: "cur-line", tip: `Set by the slider: ${name(shown)}` });
+    for (const e of ERRS) layers.push({ type: "line", cls: "line", color: e.color, points: r.grid.map((_, i) => [xs[i], r[e.key][i]]), tip: vx => tipAt(xs.indexOf(vx)) });
+    layers.push({ type: "points", cls: "hit", r: 6, extent: false,
+      items: r.grid.flatMap((_, i) => ERRS.map(e => ({ x: xs[i], y: r[e.key][i], tip: tipAt(i) })).filter(p => p.y >= yd[0] && p.y <= yd[1])) });
+    mountChart($("p8-err-chart"), "xy", {
+      x: xAxis, y: { label: "Accuracy", domain: yd, nice: false, format: axisPct }, layers,
+      height: W => Math.round(Math.min(360, Math.max(240, W * 0.5))),
+      aria: `Line plot of the in-sample and cross-validated accuracy of ${NOUN[m]}${pen ? ` with a ${state.penalty} penalty` : ""} against ${pen ? "λ" : "k"}. The highest cross-validated accuracy, ${pct(best)}, is at ${name(r.tuned)}.`,
+    });
+    $("p8-err-legend").innerHTML = legendHTML([
+      ...ERRS.map(e => ({ key: "line", color: e.color, label: e.name })),
+      { key: "line", color: "var(--ink)", dash: true, label: "Tuned value" },
+      ...(showCurrent ? [{ key: "line", color: "var(--ink-2)", label: `${pen ? "λ" : "k"} set by the slider` }] : []),
+    ]);
+    const off = r.grid.map((_, i) => i).filter(i => r.inSample[i] > yd[1]);
+    const offText = off.length ? ` The scale covers every cross-validated accuracy and stops about 10 points above the highest; the in-sample accuracy at ${off.length === 1 ? name(off[0]) : `${name(off[0])} to ${name(off.at(-1))}`} ` +
+      `runs off the chart (${pct(r.inSample[off[0]])} at ${name(off[0])}).` : "";
+    const tunedText = `The dashed line marks the tuned value, ${esc(name(r.tuned))}, the highest cross-validated accuracy` +
+      (r.ties.length > 1 ? `; of the ${r.ties.length} settings that share it, the largest ${pen ? "λ" : "<var>k</var>"}.` : ".");
+    const steps = `Accuracy counts games, so both curves move in steps: one of the ${fmtInt(n)} training games is ${fmtNum(100 / n, 2)} points.`;
+    const text = pen
+      ? `In-sample accuracy (blue) and cross-validated accuracy (red) of ${esc(NOUN[m])}, with a ${state.penalty} penalty, at each λ on the grid, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
+        `λ = 0 is Part 6's fit; the axis breaks between it and 0.001. A larger λ shrinks the coefficients more, until every game gets nearly the same predicted probability and one class is predicted for all of them. ${steps} ${tunedText}` +
+        (showCurrent ? " The solid gray line is the λ set by the slider." : "")
+      : `In-sample accuracy (blue) and cross-validated accuracy (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 75, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
+        `A larger <var>k</var> averages more games, so the fit is smoother and the in-sample accuracy falls; it is highest at <var>k</var> = 1, where each training game is its own nearest neighbor. ${steps} ${tunedText}` +
+        (showCurrent ? " The solid gray line is the <var>k</var> set by the slider." : "");
+    $("p8-err-caption").innerHTML = `<span class="fig-num">Figure 8.1.</span> ${text}${offText} Hover for the values.`;
+  }
+
+  function renderCoefficients() {
+    const show = isPenalized();
+    $("p8-coef-figure").hidden = !show;
+    $("p8-coef-block").hidden = !show;
+    if (!show) return;
+    const m = state.model, r = curve(), names = tuned.design.names, xs = r.grid.map(lambdaPos), i = state.lambdaIndex, lam = r.grid[i];
+    const layers = [{ type: "vline", x: xs[r.tuned], cls: "ref-line", tip: `Tuned λ = ${fmtLambda(r.grid[r.tuned])}` }];
+    if (i !== r.tuned) layers.push({ type: "vline", x: xs[i], cls: "cur-line", tip: `Set by the slider: λ = ${fmtLambda(lam)}` });
+    names.forEach((nm, j) => layers.push({ type: "line", cls: "coef-line", points: r.grid.map((_, g) => [xs[g], r.path[g].beta[j]]), startLabel: nm }));
+    layers.push({ type: "points", cls: "hit", r: 6, extent: false,
+      items: names.flatMap((nm, j) => r.grid.map((v, g) => ({ x: xs[g], y: r.path[g].beta[j], tip: `${nm}\nλ = ${fmtLambda(v)}: ${f4(r.path[g].beta[j])}` }))) });
+    mountChart($("p8-coef-chart"), "xy", {
+      x: LAMBDA_AXIS, y: { label: m === "lpm" ? "Coefficient (probability per SD)" : "Coefficient (η per SD)", zero: true }, layers,
+      height: W => Math.round(Math.min(380, Math.max(260, W * 0.52))),
+      aria: `Line plot of each of the ${names.length} penalized coefficients of ${NOUN[m]} against λ, ${state.penalty} penalty: each starts at its Part 6 value at λ = 0 and shrinks toward 0 as λ grows.`,
+    });
+    const how = state.penalty === "ridge"
+      ? "Ridge shrinks every coefficient smoothly toward 0 and sets none of them exactly to 0."
+      : "Lasso shrinks the coefficients and sets them to exactly 0 one at a time; a coefficient at 0 drops out of the model.";
+    const scale = m === "lpm"
+      ? "The inputs are standardized, so each coefficient is the change in the predicted probability for one standard deviation of its input, and they share one scale."
+      : `The inputs are standardized, so each coefficient is the change in <var>η</var>${m === "logit" ? ", the log-odds of a White win," : ", the signal inside Φ,"} for one standard deviation of its input, and they share one scale.`;
+    $("p8-coef-caption").innerHTML = `<span class="fig-num">Figure 8.2.</span> Each penalized coefficient of ${esc(NOUN[m])}, against λ on the axis of Figure 8.1, named at its Part 6 value on the left. ${how} ${scale} The intercept is not penalized and is not shown.`;
+
+    // The coefficients at λ = 0 and at the slider's λ.
+    const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
+    const head = `<thead><tr><th scope="col">Coefficient</th><th scope="col" class="num">Part 6, λ = 0</th><th scope="col" class="num">λ = ${fmtLambda(lam)}${i === r.tuned ? " (tuned)" : ""}</th></tr></thead>`;
+    const body = [`<tr><th scope="row">Intercept, not penalized</th><td class="num">${f4(r.path[0].b0)}</td><td class="num">${f4(r.path[i].b0)}</td></tr>`,
+      ...names.map((nm, j) => `<tr><th scope="row">${esc(nm)}</th><td class="num">${f4(r.path[0].beta[j])}</td><td class="num">${cell(r.path[i].beta[j], state.penalty === "lasso")}</td></tr>`)];
+    $("p8-coef-table").innerHTML = head + "<tbody>" + body.join("") + "</tbody>";
+    const c = tuned.zeroCheck[`${m}.${state.penalty}`], sol = r.path[i];
+    const plural = (k, word) => `${fmtInt(k)} ${word}${k === 1 ? "" : "s"}`;
+    $("p8-coef-note").innerHTML = `At λ = 0 the ${state.penalty} solver returns the coefficients of Part 6: the largest difference is ${fmtSci(c.maxAbsDiff)}${c.pass ? "" : ", which fails the check"}.` +
+      (m === "lpm" ? (state.penalty === "lasso" ? ` Coordinate descent took ${plural(c.sweeps, "sweep")} there.` : "")
+        : ` At λ = ${fmtLambda(lam)}, Newton–Raphson took ${plural(sol.steps, "step")} from the fit at the next larger λ${sol.converged ? "" : " and did not converge"}.`);
+  }
+
+  function summaryRows() {
+    const out = [];
+    const move = (name, d, text) => (d === 0 ? `${name} the same` : `${name} ${d > 0 ? "up" : "down"} ${text(Math.abs(d))}`);
+    const add = (id, penalty, r) => {
+      const b = benchRow(id), c = cand(id), bi = beforeIndex(id, r), same = r.tuned === bi;
+      const accAfter = same ? b.hoAcc : r.hoAcc, aucAfter = same ? b.hoAUC : r.hoAUC, improved = !same && accAfter > b.hoAcc;
+      out.push({ id: penalty ? `${id}.${penalty}` : id, model: id, num: c.num, short: c.short, penalty, label: c.label,
+        what: penalty ? `λ, ${penalty} penalty` : "k, the number of neighbors",
+        value: r.grid[r.tuned], before: r.grid[bi], cvBefore: r.cv[bi], cvAfter: r.cv[r.tuned], ties: r.ties.length,
+        accBefore: b.hoAcc, accAfter, aucBefore: b.hoAUC, aucAfter, same, improved,
+        verdict: same ? "Unchanged: same setting"
+          : `${improved ? "Yes" : "No"}: ${move("accuracy", accAfter - b.hoAcc, d => `${fmtNum(100 * d, 2)} points`)}; ${move("AUC", aucAfter - b.hoAUC, d => fmtNum(d, 4))}`,
+        edge: r.tuned === 0 || r.tuned === r.grid.length - 1 });
+    };
+    for (const id of CLS_PENALIZED) for (const penalty of ["ridge", "lasso"]) add(id, penalty, tuned.penalized[id][penalty]);
+    add("knn", null, tuned.knn);
+    return out;
+  }
+
+  // The four models ranked by cross-validated accuracy on the tuning folds, at Part 7's settings
+  // and tuned; with K ≤ 10 the first ranking is Part 7's own. A penalized model enters with the
+  // penalty that has the higher cross-validated accuracy (ridge on a tie); equal accuracies rank
+  // by model number, as in Part 7.
+  function rankings(rows) {
+    const byAcc = (a, b) => (Math.abs(a.cv - b.cv) <= TIE_TOL ? a.num - b.num : b.cv - a.cv);
+    const before = CLS_CANDIDATES.map(c => ({ id: c.id, num: c.num, short: c.short, name: c.short, cv: rows.find(r => r.model === c.id).cvBefore })).sort(byAcc);
+    const after = CLS_CANDIDATES.map(c => {
+      const best = rows.filter(r => r.model === c.id).reduce((a, b) => (b.cvAfter > a.cvAfter + TIE_TOL ? b : a));
+      return { id: c.id, num: c.num, short: c.short, name: c.short + (best.penalty ? `, ${best.penalty}` : ""), cv: best.cvAfter, row: best };
+    }).sort(byAcc);
+    return { before, after, changed: before.some((x, k) => x.id !== after[k].id) };
+  }
+
+  function renderSummary() {
+    const rows = summaryRows(), part = tuned.part;
+    $("p8-summary-sub").textContent = `Holdout accuracy at the ${fmtNum(tuned.threshold, 1)} threshold and holdout AUC, before tuning (Part 7's settings: no penalty, k = ${bench.settings.k}) and after. ` +
+      `The holdout rows played no part in tuning. Seed ${part.seed}, training share ${part.sharePct}%.`;
+    const COLS = ["What was tuned", "Tuned value", "Holdout accuracy before", "Holdout accuracy after", "Holdout AUC before", "Holdout AUC after", "Improved"];
+    const cell = (j, v, extra = "") => `<td role="cell" class="${extra}" data-label="${COLS[j]}">${v}</td>`;
+    const table = $("p8-table");
+    table.className = "tune-table stack-table p8-table";
+    table.setAttribute("role", "table");
+    const th = (text, extra = "") => `<th scope="col" role="columnheader"${extra}>${text}</th>`;
+    table.innerHTML = `<thead role="rowgroup"><tr role="row">` +
+      [th("Model", ' rowspan="2"'), th("What was tuned", ' rowspan="2"'), th("Tuned value", ' rowspan="2"')].join("") +
+      `<th scope="colgroup" colspan="2" role="columnheader" class="group-head">Holdout accuracy</th><th scope="colgroup" colspan="2" role="columnheader" class="group-head">Holdout AUC</th>` +
+      th("Improved?", ' rowspan="2"') + `</tr><tr role="row">` +
+      [0, 1].map(() => th("Before", ' class="num group-start"') + th("After", ' class="num"')).join("") + `</tr></thead><tbody role="rowgroup">` +
+      rows.map(r => `<tr role="row"><th scope="row" role="rowheader">${esc(r.label)}</th>` +
+        cell(0, esc(r.what)) +
+        cell(1, `${esc(valueText(r.model, r.value))} <span class="hint">(Part 7: ${esc(valueText(r.model, r.before))})</span>`) +
+        cell(2, pct(r.accBefore), "num group-start") + cell(3, pct(r.accAfter), "num") +
+        cell(4, a4(r.aucBefore), "num group-start") + cell(5, a4(r.aucAfter), "num") + cell(6, esc(r.verdict), "verdict") + `</tr>`).join("") + "</tbody>";
+    const rk = rankings(rows), list = xs => xs.map(x => `${esc(x.name)} (${pct(x.cv)})`).join(" &gt; ");
+    const ord = k => ["first", "second", "third", "fourth"][k];
+    const moves = rk.after.map((x, k) => ({ x, from: rk.before.findIndex(b => b.id === x.id), to: k })).filter(mv => mv.from !== mv.to);
+    // If taking one model out leaves the other three in Part 7's order, name only that model.
+    const others = id => xs => xs.filter(x => x.id !== id).map(x => x.id).join();
+    const mover = moves.find(mv => others(mv.x.id)(rk.before) === others(mv.x.id)(rk.after));
+    const moveText = !moves.length ? ""
+      : mover ? `${mover.x.short} moved from ${ord(mover.from)} to ${ord(mover.to)}; the other three kept their order. `
+        : moves.map(mv => `${mv.x.short} moved from ${ord(mv.from)} to ${ord(mv.to)}`).join("; ") + ". ";
+    const folds = part.k === "n" ? ` (on the ${TUNE_LOO_K} tuning folds; Part 7's own accuracies are leave-one-out)` : "";
+    $("p8-ranking").innerHTML = `<strong>The ranking ${rk.changed ? "changed" : "did not change"}.</strong> By cross-validated accuracy${folds}, Part 7's settings rank the four models ${list(rk.before)}; tuned, they rank ${list(rk.after)}. ` +
+      moveText +
+      "Each tuned accuracy is the highest of many settings tried on the same folds, so it leans optimistic; the holdout values, which played no part in tuning, are the check.";
+    const zc = tuned.zeroCheck, worst = model => Math.max(zc[`${model}.ridge`].maxAbsDiff, zc[`${model}.lasso`].maxAbsDiff), nw = tuned.newton;
+    $("p8-check").innerHTML = `<strong>λ = 0 check: ${tuned.zeroPass ? "passes" : "fails"}.</strong> At λ = 0, ridge and lasso return the coefficients of Part 6 for M1, M2 and M3, intercept included: ` +
+      `the largest difference is ${fmtSci(worst("lpm"))} for M1, ${fmtSci(worst("logit"))} for M2 and ${fmtSci(worst("probit"))} for M3 (allowed: ${fmtSci(ZERO_CHECK_TOL)}). ` +
+      (nw.unconverged ? `<strong>${fmtInt(nw.unconverged)} of the penalized fits did not converge.</strong>`
+        : `M3 uses the same optimizer as M2. Newton–Raphson converged in all ${fmtInt(nw.fits)} penalized fits of M2 and M3, in at most ${nw.maxSteps} steps each` +
+          (nw.halvings ? `, halving ${fmtInt(nw.halvings)} step${nw.halvings === 1 ? "" : "s"}.` : ", with no step halved."));
+    return { rows, rk };
+  }
+
+  function renderAll() {
+    showControls(); renderHead(); renderResult(); renderAt(); renderErrors(); renderCoefficients();
+    return renderSummary();
+  }
+  // A slider changes only what depends on the λ or k it sets.
+  function renderSetting() { showControls(); renderAt(); renderErrors(); renderCoefficients(); report(); }
+
+  function report() {
+    const rows = summaryRows(), ranks = rankings(rows), part = tuned.part;
+    const curveOut = r => ({ grid: r.grid, cv_accuracy: r.cv, in_sample_accuracy: r.inSample, fold_accuracy: tuned.K <= 10 ? r.foldAcc : undefined,
+      in_sample_auc: r.inAUC, cv_auc: r.cvAUC, holdout_accuracy: r.hoAccBy, holdout_auc: r.hoAUCBy,
+      tuned_index: r.tuned, tuned_value: r.grid[r.tuned], tied_values: r.ties.map(i => r.grid[i]), holdout_accuracy_tuned: r.hoAcc, holdout_auc_tuned: r.hoAUC });
+    const penOut = model => Object.fromEntries(["ridge", "lasso"].map(pen => {
+      const r = tuned.penalized[model][pen];
+      return [pen, { ...curveOut(r), coefficients: { names: ["intercept", ...tuned.design.names], by_lambda: r.path.map(sol => [sol.b0, ...sol.beta]) },
+        newton_steps: model === "lpm" ? undefined : r.path.map(sol => sol.steps) }];
+    }));
+    const cur = isPenalized() ? curve().path[state.lambdaIndex] : null, nw = tuned.newton, shown = curve(), si = shownIndex();
+    reportResults("part8.tuning", {
+      settings: { seed: part.seed, train_share: part.sharePct / 100, k_folds: tuned.K, folds_from: part.k === "n" ? `K = ${TUNE_LOO_K} at the same seed (Part 7 uses leave-one-out)` : "Part 7",
+        threshold: tuned.threshold, part7_k: bench.settings.k },
+      cost: "C_lambda(beta) = C(beta) + lambda sum beta_j^2 (ridge) or + lambda sum |beta_j| (lasso); C = (1/n) sum (y - p)^2 for M1 and -(1/n) sum [y log p + (1 - y) log(1 - p)] for M2 (logit) and M3 (probit); intercept not penalized; inputs standardized on the estimation rows",
+      tuning_rule: "highest cross-validated accuracy (mean of the fold accuracies) at the threshold; ties (within 1e-12) go to the larger lambda or the larger k",
+      grids: { lambda: LAMBDA_GRID, k: CLS_K_GRID },
+      lpm: penOut("lpm"), logit: penOut("logit"), probit: penOut("probit"), knn: curveOut(tuned.knn),
+      newton: { tolerance: NEWTON_TOL, max_steps: NEWTON_MAX_STEPS, fits: nw.fits, steps: nw.steps, most_steps_in_one_fit: nw.maxSteps, steps_halved: nw.halvings, unconverged_fits: nw.unconverged },
+      lambda_zero_check: { tolerance: ZERO_CHECK_TOL, pass: tuned.zeroPass, by_model: Object.fromEntries(Object.entries(tuned.zeroCheck).map(([k, c]) => [k, { max_abs_diff: c.maxAbsDiff, pass: c.pass, lasso_sweeps: c.sweeps, newton_steps: c.steps }])) },
+      summary: rows.map(r => ({ id: r.id, model: r.label, tuned: r.what, tuned_value: r.value, part7_value: r.before, tied_settings: r.ties, cv_accuracy_before: r.cvBefore, cv_accuracy_after: r.cvAfter,
+        holdout_accuracy_before: r.accBefore, holdout_accuracy_after: r.accAfter, holdout_auc_before: r.aucBefore, holdout_auc_after: r.aucAfter, improved: r.improved, unchanged: r.same, at_grid_edge: r.edge })),
+      ranking_cv_accuracy: { part7: ranks.before.map(x => x.id), tuned: ranks.after.map(x => x.name), changed: ranks.changed },
+      view: { model: state.model, penalty: isPenalized() ? state.penalty : null, lambda: isPenalized() ? LAMBDA_GRID[state.lambdaIndex] : null,
+        k: isPenalized() ? null : CLS_K_GRID[state.kIndex], is_tuned_value: si === shown.tuned,
+        in_sample_accuracy: shown.inSample[si], cv_accuracy: shown.cv[si], holdout_accuracy: shown.hoAccBy[si],
+        in_sample_auc: shown.inAUC[si], cv_auc: shown.cvAUC[si], holdout_auc: shown.hoAUCBy[si],
+        coefficients: cur ? [cur.b0, ...cur.beta] : null },
+    });
+  }
+
+  // Verify: each row of the summary table, the λ = 0 check, and any tuned value at a grid edge.
+  function log() {
+    const rows = summaryRows(), ranks = rankings(rows), part = tuned.part, f = v => v.toFixed(6), nw = tuned.newton;
+    console.log(`Part 8 tuning (seed ${part.seed}, ${part.sharePct}%, K = ${tuned.K}${part.k === "n" ? " (Part 7 uses leave-one-out)" : ""}, threshold ${tuned.threshold}; ` +
+      `λ grid 0 and 0.001–100, ten per decade; k ${CLS_K_GRID[0]}, ${CLS_K_GRID[1]}, …, ${CLS_K_GRID.at(-1)}; ties go to the larger λ or k):`);
+    console.log("  Model                         | tuned                     | tuned value | Part 7 value | CV acc before | CV acc after | holdout acc before | after    | holdout AUC before | after    | improved?");
+    for (const r of rows) {
+      console.log(`  ${r.label.padEnd(29)} | ${r.what.padEnd(25)} | ${settingText(r.model, r.value).padEnd(11)} | ${settingText(r.model, r.before).padEnd(12)} | ` +
+        `${f(r.cvBefore)}      | ${f(r.cvAfter)}     | ${f(r.accBefore)}           | ${f(r.accAfter)} | ${f(r.aucBefore)}           | ${f(r.aucAfter)} | ${r.verdict}` +
+        `${r.ties > 1 ? `   [${r.ties} settings tie]` : ""}${r.edge ? "   [AT GRID EDGE]" : ""}`);
+    }
+    for (const [k, c] of Object.entries(tuned.zeroCheck)) {
+      console.log(`  λ = 0 check, ${k.padEnd(12)}: max |β(λ = 0) − β(Part 6)| = ${c.maxAbsDiff.toExponential(2)} → ${c.pass ? "PASS" : "FAIL"}` +
+        `${c.steps ? ` (${c.steps} Newton–Raphson step${c.steps === 1 ? "" : "s"} from the fit at λ = ${fmtLambda(LAMBDA_GRID[1])})` : ""}${c.sweeps ? ` (${c.sweeps} coordinate-descent sweeps)` : ""}`);
+    }
+    console.log(`  λ = 0 check overall: ${tuned.zeroPass ? "PASS" : "FAIL"}`);
+    console.log(`  Newton–Raphson (M2, M3): ${nw.fits} penalized fits, ${nw.steps} steps, at most ${nw.maxSteps} in one fit, ${nw.halvings} steps halved, ${nw.unconverged} fits not converged`);
+    const edges = rows.filter(r => r.edge);
+    console.log(`  Tuned values at a grid edge: ${edges.length ? edges.map(r => `${r.label}, ${r.what}: ${settingText(r.model, r.value)}`).join("; ") : "none"}`);
+    // Part 8 at Part 7's settings must reproduce Part 7's cross-validated accuracies (same folds).
+    if (part.k !== "n") {
+      // So must all six values at Part 7's setting: λ = 0, or its k.
+      const gaps = rows.flatMap(r => {
+        const b = benchRow(r.model), c = curveOf(r.model, r.penalty), bi = beforeIndex(r.model, c);
+        return [c.inSample[bi] - b.inAcc, c.cv[bi] - b.cvAcc, c.hoAccBy[bi] - b.hoAcc, c.inAUC[bi] - b.inAUC, c.cvAUC[bi] - b.cvAUC, c.hoAUCBy[bi] - b.hoAUC].map(Math.abs);
+      });
+      console.log(`  Consistency: the six accuracies and AUCs at Part 7's settings vs Part 7's table, largest gap ${Math.max(...gaps).toExponential(2)}`);
+    }
+    console.log(`  Ranking by cross-validated accuracy, Part 7: ${ranks.before.map(x => `${x.name} ${f(x.cv)}`).join(" > ")}`);
+    console.log(`  Ranking by cross-validated accuracy, tuned: ${ranks.after.map(x => `${x.name} ${f(x.cv)}`).join(" > ")}  → ${ranks.changed ? "CHANGED" : "unchanged"}`);
+  }
+  const logSoon = debounce(log, 400);
+
+  // Tuning runs after each Part 7 benchmark. Requests that arrive while a run waits join it; the
+  // run reads the latest benchmark. A benchmark on the same partition reuses the tuning.
+  let pending = null, latest = null;
+  const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
+  function request(b, opts = {}) {
+    latest = { b, opts };
+    if (pending) { setStatus(tunePanel, busyText(b.part), "busy"); return pending; }
+    sumPanel.setAttribute("aria-busy", "true");
+    pending = runBusy(tunePanel, busyText(b.part), () => {
+      pending = null;
+      try {
+        const { b: bb, opts: o } = latest;
+        bench = bb;
+        const key = `${bb.part.fingerprint}|${bb.part.K}|${bb.settings.threshold}`;
+        if (key !== cacheKey) {
+          tuned = tuneClassification(bb.part, bb.settings.threshold);
+          cacheKey = key;
+          toTuned();
+        }
+        renderAll(); report();
+        if (o.now) log(); else logSoon();
+      } finally {
+        sumPanel.removeAttribute("aria-busy");
+      }
+    });
+    return pending;
+  }
+
+  // Controls: the model and the penalty put the sliders at their tuned λ and k; a slider redraws.
+  function toTuned() { state.kIndex = tuned.knn.tuned; if (isPenalized()) state.lambdaIndex = curve().tuned; }
+  for (const el of document.querySelectorAll('input[name="p8-model"]')) el.addEventListener("change", () => {
+    if (!tuned || !el.checked) return;
+    state.model = el.value; toTuned(); renderAll(); report();
+  });
+  for (const el of document.querySelectorAll('input[name="p8-penalty"]')) el.addEventListener("change", () => {
+    if (!tuned || !el.checked) return;
+    state.penalty = el.value; toTuned(); renderAll(); report();
+  });
+  lambdaSlider.addEventListener("input", () => {
+    if (!tuned) return;
+    state.lambdaIndex = Number(lambdaSlider.value);
+    renderSetting();
+  });
+  kSlider.addEventListener("input", () => {
+    if (!tuned) return;
+    state.kIndex = Number(kSlider.value);
+    renderSetting();
+  });
+  $("p8-restore").addEventListener("click", () => {
+    if (!tuned) return;
+    Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
+  });
+
+  // While Part 7 re-estimates, this Part's results are out of date: say so until they return.
+  onPartitionChange("classification", () => {
+    [tunePanel, sumPanel].forEach(p => p.setAttribute("aria-busy", "true"));
+    setStatus(tunePanel, "Waiting for the Part 7 benchmark…", "busy");
+  });
+
+  showControls();
+  onClsBenchmark((b, opts) => {
+    try { window.P8_READY = request(b, opts); }
+    catch (err) { setStatus(tunePanel, err.message, "error"); console.error(err); }
+  });
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */

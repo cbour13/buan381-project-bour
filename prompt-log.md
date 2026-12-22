@@ -375,3 +375,44 @@ All eight decisions confirmed. One addition to decision 6: use the same distance
 
 Otherwise add the Part 7 conventions to CLAUDE.md and commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+## 2026-12-21
+
+````text
+status on l ,eams?
+````
+
+## 2026-12-21
+
+````text
+status on k means
+````
+
+## 2026-12-21
+
+````text
+status on k nearest
+````
+
+## 2026-12-21
+
+````text
+Context: Parts 5–7 are verified.
+
+Ask: Build Part 8 with a model selector, matching Part 4.
+- M1 (mean squared error) and M2 (cross-entropy error): ridge and lasso, with λ on a grid starting at 0, tuned by cross-validation using the same folds.
+- M3: [ridge and lasso on the probit likelihood with the same optimizer, or "not applicable" with the reason].
+- M4: tune k over [1, 3, 5, …, 75].
+- The same error-versus-tuning plots, coefficient paths and λ slider as Part 4.
+- A summary table with holdout accuracy and AUC before and after.
+
+Constraints: Tune λ on cross-validated [accuracy, breaking ties toward the larger λ]. Don't penalize the intercept. At λ = 0 the coefficients must equal Part 6's. Say whether the ranking from Part 7 changed.
+
+Verify: Print each row of the summary table and confirm the λ = 0 check passes. Tell me if any tuned value sits at the edge of its grid; if one does, widen that grid and rerun.
+````
+
+## 2026-12-21
+
+````text
+All eleven decisions confirmed. Confirm that moving the λ slider (or k) updates the in-sample, cross-validated and holdout accuracy and AUC shown for that setting; if it doesn't, add that. Record in CLAUDE.md the finding that the Python script must add each game's signal one input at a time, with the other Part 8 conventions. Then commit index.html, CLAUDE.md and prompt-log.md.
+````
