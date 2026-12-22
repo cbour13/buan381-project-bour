@@ -62,24 +62,28 @@ Partition, classification: 1400 training rows in 5 folds loaded from partition.c
 
 Parts 4 and 8 each end with a line that starts `lambda = 0 check` and ends `(passes)`.
 
+Then it repeats the selection for seeds 381 to 400 and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`.
+
 The Python script then compares the penalized linear and logit fits with scikit-learn. All six lines end in `agrees`.
 
-Last comes the comparison: 14 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. For example, from the Python script:
+Last comes the comparison: 16 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has a 17th line, for the 20 seeds. For example, from the Python script:
 
 ```
-  part4.tuning              1822 values  8.3e-12  agrees
+  part4.tuning              3718 values  8.3e-12  agrees
 ```
 
-The final line says that everything passed. Against the page:
+Two lines then say what is not compared: settings, tuning grids, solver diagnostics and repeats of what is on screen, and the values that `results.json` does not hold (histogram bar heights, and the tooltips of single games and curve points).
+
+The final line gives the number of values compared. Against the page:
 
 ```
-Every value agrees with the page to three significant digits.
+All 11,556 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-Every value agrees with scripts/replication.R to three significant digits.
+All 11,562 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.
@@ -104,7 +108,7 @@ Rscript scripts/replication.R partition.csv results.json
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
-| `docs/` | Course instructions and reference material |
+| `docs/` | Course instructions and reference material, and the audit of the page against the rubric (`audit-items.md`) |
 | `archive/puzzles/` | The dropped puzzle-rating task (script and data, same layout) |
 | `codebook.md` | Sources, preparation steps and variable definitions |
 | `page-text.md` | The explanatory text placed on the page |

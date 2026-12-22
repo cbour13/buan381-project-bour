@@ -463,3 +463,63 @@ Yes, add it. Export the training rows CSV and results.json from the page at the 
 ````text
 Fix the README: the classification data came from the same Hugging Face file as the regression data, as the codebook says. Remove "planned source" and check the rest of README.md against codebook.md for anything else out of date. Commit.
 ````
+
+## 2026-12-21
+
+````text
+Context: The page, both scripts and the instructions are in this folder.
+
+Ask: Audit index.html against the six acceptance tests and the rubric in docs/[instructions file]. If you can, load the page in a headless browser to check for console errors and to confirm that two reloads at the same seed give identical tables. For each item, say pass or fail and quote the evidence.
+
+Constraints: Don't fix anything yet. Report only.
+
+Verify: List the failures in order of points at risk.
+````
+
+## 2026-12-21
+
+````text
+status on the audit
+````
+
+## 2026-12-21
+
+````text
+status on audit
+````
+
+## 2026-12-21
+
+````text
+Context: The audit is complete. Copy the audit items file from the scratchpad into docs/audit-items.md first, because that folder is temporary. Then fix the display gaps. Read CLAUDE.md first.
+
+Ask:
+- Part 4: add a slider for the spline's interior knots and for k. Show the expected in-sample, cross-validated and holdout errors at the slider's setting, as Part 8 does. Make each slider move a display: the fitted curve for the polynomial and the spline, and predicted against actual for the two multivariate models. Pin the control column so the λ slider stays beside the map it moves.
+- Part 8: make the λ and k sliders redraw the chosen model's predicted regions.
+- Part 7: add a partition scatter on rating_diff and avg_rating with a checkbox for each model that overlays its decision boundary.
+- Part 5: add a display of White's win rate across bands of a chosen input, and fix the cut-off table beside the by-class histograms.
+- Parts 3, 4, 7 and 8: move my findings sections below the panels they describe. Don't change my wording.
+- Figure 4.2: correct the caption. Ridge shrinks the coefficients' overall size, and a single coefficient can grow or change sign when inputs are correlated.
+- Part 3: beside the table, say in one line why "Optimal degree" and "Selected" follow different rules.
+- Part 4: say in one line why degree 1 has no tuning row of its own.
+- Write "expected in-sample error" in full everywhere. Define p̂ as the predicted probability that White wins. Replace "(design decision 2)" with a plain explanation. Fix the labels that cover the coefficient paths on a phone.
+- Symbols with two meanings: keep K for folds, η for the learning rate and n for the number of games, and give the number of knots, the classification signal and the spline basis different symbols. List every place my own text uses the old symbols so I can change it.
+
+Constraints: Targeted edits. No existing computed number may change.
+
+Verify: Reload offline at 1280 px and 390 px with no console errors, and show me a screenshot of each changed panel.
+````
+
+## 2026-12-21
+
+````text
+All six choices confirmed. Don't commit the screenshots: add data/check/screenshots/ to .gitignore.
+
+Then:
+- Extend both replication scripts to cover every number the page shows: the new holdout errors at each Part 4 setting, the win rates, the 350 Part 8 AUCs, the 20-seed counts quoted in my text, Figure 1.3's band averages and the Elo slopes. The closing line may only claim what is covered.
+- Codebook: state how Lichess records games and which engine produces the evaluations, with the source for each; state that neither clean file has missing values; and bring the archived puzzle section up to date.
+- Tell me exactly what the game links in the committed raw samples expose, and give me the options. Don't change them yet.
+- Update CLAUDE.md with these choices.
+
+Verify: rerun both scripts against the page and the R-against-Python comparison, and re-export data/check/partition.csv and results.json. Then commit.
+````

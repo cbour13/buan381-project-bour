@@ -23,6 +23,24 @@ Fair-play review: predict a player's average centipawn loss from the ratings, th
 | Columns | Event, Site, White, Black, Result, WhiteTitle, BlackTitle, WhiteElo, BlackElo, WhiteRatingDiff, BlackRatingDiff, UTCDate, UTCTime, ECO, Opening, Termination, TimeControl, movetext |
 | Record | `data/raw/acpl_source.json` |
 
+### How the games and evaluations were recorded
+
+This applies to both tasks, which use the same file. The quotes were read at the sources on 2026-12-21.
+
+**Who recorded the games, and how.** Lichess did, on its own site. Its open database publishes "standard rated games, played on lichess.org, in PGN format", one file per month, and the Hugging Face dataset is "updated monthly from the database dumps". So each row is the site's own record of a game played there, not a survey or a transcription.
+
+- **Clocks:** "Games contain clock information down to the second as PGN %clk comments since April 2017."
+- **Ratings:** "The WhiteElo and BlackElo tags contain Glicko2 ratings."
+- **Known issues:** the database page lists the recording errors it knows of. None is later than November 2023, so none is listed for June 2025.
+- **Sources:** https://database.lichess.org/ (publication, clocks, ratings, known issues) and https://huggingface.co/datasets/Lichess/standard-chess-games (monthly updates).
+
+**Which engine produced the evaluations.** Stockfish, a chess program that scores positions.
+
+- **Engine and scale:** "About 6% of the games include Stockfish analysis evaluations: [%eval 2.35] (235 centipawn advantage), [%eval #-4] (getting mated in 4), always from White's point of view." Source: both pages above.
+- **Who runs it:** fishnet, "distributed Stockfish analysis for lichess.org". Source: https://github.com/lichess-org/fishnet (README).
+- **Share in this file:** 9.43% of its games have evaluations (see Scope), against the 6% the sources give for the whole database.
+- **Not stated by these sources:** the Stockfish version, the search depth, and why some games are analysed and others not. The evaluations may therefore differ in quality between games, and analysed games may differ from the rest.
+
 ### Steps
 
 All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batches of 20,000 rows.
@@ -64,6 +82,7 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
    - In all 2,000 games, White's scored moves number exactly n_moves − 1.
    - 326 games end in White's checkmate, and those mating moves are scored as 0.
    - time_class (read from Event) agrees with Lichess's clock rule in all 2,000 games.
+   - **Missing values: none.** Every cell of `data/clean/acpl.csv` (2,000 rows × 7 columns) is filled, so no value was imputed and no row was dropped for one. In the raw sample, only columns that are not used have empty cells: WhiteTitle (1,968) and BlackTitle (1,965), empty when a player has no title, and the two rating changes (21 games).
    - Outputs: `data/check/acpl_prep_log.json` and `data/check/acpl_vs_white_rating.png`.
 
 ### Scoring conventions for white_acpl
@@ -131,6 +150,8 @@ Interior knots at evenly spaced quantiles j/(K + 1), computed on all 2,000 rows:
 - 2026-12-21: ran `scripts/prep/explore_acpl.py` to test White's average centipawn loss (white_acpl) as a replacement regression output. It used one file of Lichess/standard-chess-games (2025-06, file 0 of 65) and a sample of 2,000 games drawn with seed 381. Outputs are in `data/check/acpl_*_2025-06_part00000.*`; nothing was written to `data/clean/`. Exploration only. It used the earlier rated test (Event starts with "Rated "), which dropped swiss games.
 
 ## Archived: puzzle rating (dropped 2026-12-21)
+
+This section is kept as a record. Nothing on the page or in the replication scripts uses these data.
 
 **Why it was dropped:** the key input, solution_moves, has only 8 distinct values. Its interior knots at evenly spaced quantiles tie for K = 3, 4 and 5; for example, the K = 3 knots are 2, 2 and 3. So the spline design has rank 6 for every K from 2 to 5, and those fits are identical. The puzzle data can't support the spline, so the regression task moved to White's average centipawn loss (above).
 
@@ -234,7 +255,7 @@ SD uses n − 1. r is the correlation with rating. Quartiles use linear interpol
 | solver_color | white 1,033 (51.6%), black 967 (48.4%) |
 | is_mate | 1: 486 (24.3%), 0: 1,514 |
 
-### Key input: open question for the instructor
+### Key input: why the spline failed
 
 The key input is **solution_moves**: it has the highest absolute correlation with rating of the numeric inputs, r = +0.418.
 
@@ -252,7 +273,7 @@ Interior knots at evenly spaced quantiles j/(K + 1), computed on all 2,000 rows:
 
 With a cubic spline in the truncated-power basis, tied knots duplicate columns: the design matrix has rank 6 for every K from 2 to 5. So K = 3, 4 and 5 give fitted values identical to K = 2. The degree-4 polynomial has rank 5. It is not saturated, but the 6 puzzles with 6 to 8 solution moves set its shape at the top of the range, and the two single-puzzle values (7 and 8) are always extrapolated in cross-validation.
 
-**Modelling is paused until this is raised with the instructor.**
+**Outcome (2026-12-21).** No model was fitted to these data. The task was dropped because of these ties, and the regression task became White's average centipawn loss (the first section of this codebook). That task's key input, white_rating, has 1,153 distinct values, and none of its interior knots tie for K = 1 to 5.
 
 ## Classification: White wins
 
@@ -264,7 +285,7 @@ Predict white_win (1 if White wins, else 0) from information known before the ga
 
 ### Source
 
-The source is the same file as the regression task (see its Source table above). It is part 0 of the 65 files for June 2025 in the Hugging Face dataset Lichess/standard-chess-games, which mirrors database.lichess.org.
+The source is the same file as the regression task (see its Source table above). It is part 0 of the 65 files for June 2025 in the Hugging Face dataset Lichess/standard-chess-games, which mirrors database.lichess.org. How Lichess records the games, and the engine behind the evaluations, are described in the regression section ("How the games and evaluations were recorded").
 
 | Item | Value |
 |---|---|
@@ -317,7 +338,8 @@ The source is the same file as the regression task (see its Source table above).
    - Row *i* of `data/clean/games.csv` is row *i* of `data/raw/games_raw_sample.csv`.
 4. **Checks**:
    - time_class (read from Event) agrees with Lichess's clock rule in all 2,000 games.
-   - Every number in this section is in `data/check/games_prep_log.json`.
+   - **Missing values: none.** Every cell of `data/clean/games.csv` (2,000 rows × 6 columns) is filled, so no value was imputed and no row was dropped for one. In the raw sample, only columns that are not used have empty cells: WhiteTitle (1,985) and BlackTitle (1,977), the two rating changes (8 games) and ECO (1 game).
+   - Every other number in this section is in `data/check/games_prep_log.json`.
 
 ### Variables (`data/clean/games.csv`, 2,000 rows)
 

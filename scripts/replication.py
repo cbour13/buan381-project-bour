@@ -130,6 +130,30 @@ def summary(x):
     return {"n": len(x), "mean": x.mean(), "median": np.median(x), "sd": x.std(ddof=1), "min": x.min(), "max": x.max()}
 
 
+def band_averages(x, y, k=10):
+    """The mean of y in k equal-width bands of x (Figure 1.3)."""
+    lo, w = x.min(), (x.max() - x.min()) / k
+    band = np.minimum(k - 1, np.floor((x - lo) / w + 1e-9))
+    return [{"from": lo + b * w, "to": lo + (b + 1) * w, "n": int((band == b).sum()), "mean": y[band == b].mean() if (band == b).any() else None} for b in range(k)]
+
+
+def bin_edges(x):
+    """The page's histogram bins over the 1st to 99th percentiles: a step of 1, 2 or 5 times a power of ten."""
+    lo, hi = np.quantile(x, [0.01, 0.99])
+    raw = (hi - lo) / min(30, max(8, np.ceil(np.log2(len(x)) + 1)))
+    power = 10 ** np.floor(np.log10(raw))
+    step = power * (10 if raw / power >= 7.5 else 5 if raw / power >= 3.5 else 2 if raw / power >= 1.5 else 1)
+    edges = [np.floor(lo / step) * step]
+    while edges[-1] <= hi:
+        edges.append(float(f"{edges[-1] + step:.12g}"))
+    return np.array(edges)
+
+
+def win_rate(won):
+    """Games, White wins and White's win rate in one group."""
+    return {"n": len(won), "wins": int(won.sum()), "rate": won.mean() if len(won) else None}
+
+
 def least_squares(X, y, w=None):
     """Least squares by QR; optional weights."""
     r = np.ones(len(y)) if w is None else np.sqrt(w)
@@ -247,33 +271,36 @@ def newton(Z, y, link, lam=0.0, penalty="ridge", start=None):
     """Newton-Raphson on C(b) = -(1/n) log-likelihood, plus lam sum b^2 or lam sum |b|. Each
     step is a weighted least-squares problem on the working response, with 2 lam in place of
     lam because the second-order approximation carries a factor 1/2. A step that would raise
-    the cost is halved. Stops after the first step that moves no coefficient by 1e-8."""
+    the cost is halved. Stops after the first step that moves no coefficient by 1e-8. Returns the
+    coefficients, and each step's largest change and C(b)."""
     def cost(b):
         size = np.sum(b[1:] ** 2) if penalty == "ridge" else np.sum(np.abs(b[1:]))
         return -terms(link, signal(b[0], b[1:], Z), y)[0].sum() / len(y) + lam * size
 
-    b = np.zeros(Z.shape[1] + 1) if start is None else start
-    for step in range(1, 101):
+    b, trace = np.zeros(Z.shape[1] + 1) if start is None else start, []
+    for _ in range(100):
         eta = signal(b[0], b[1:], Z)
         _, s, w = terms(link, eta, y)
         target, move, old = penalized_step(Z, eta + s / w, w, 2 * lam, penalty, b[1:]), 1.0, cost(b)
         while cost(b + move * (target - b)) > old + 1e-12 and move > 2 ** -20:
             move /= 2
         new = target if move == 1 else b + move * (target - b)
-        change, b = np.max(np.abs(new - b)), new
-        if change < 1e-8:
-            return b, step
+        trace.append((np.max(np.abs(new - b)), -terms(link, signal(new[0], new[1:], Z), y)[0].mean()))
+        b = new
+        if trace[-1][0] < 1e-8:
+            return b, trace
     raise RuntimeError("Newton-Raphson did not converge")
 
 
 def classifier_path(Z, y, model, penalty):
+    """The coefficients at every lambda, and Newton-Raphson's number of steps for each."""
     if model == "lpm":
-        return linear_path(Z, y, penalty)
-    path, b = {}, None
+        return linear_path(Z, y, penalty), None
+    path, steps, b = {}, {}, None
     for lam in reversed(LAMBDAS):
-        b, _ = newton(Z, y, model, lam, penalty, b)
-        path[lam] = b
-    return [path[lam] for lam in LAMBDAS]
+        b, trace = newton(Z, y, model, lam, penalty, b)
+        path[lam], steps[lam] = b, len(trace)
+    return [path[lam] for lam in LAMBDAS], [steps[lam] for lam in LAMBDAS]
 
 
 # ================================================================ REGRESSION
@@ -287,10 +314,12 @@ print("Part 1. Regression: the data")
 columns = ["white_acpl"] + REG_NUMERIC
 corr = np.corrcoef(acpl[columns].to_numpy(float).T)
 MINE["part1.summary"] = {c: summary(acpl[c]) for c in columns}
-MINE["part1.correlation"] = {"matrix": corr}
+MINE["part1.correlation"] = {"matrix": corr, "key_input_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
+MINE["part1.band_averages"] = {c: band_averages(acpl[c].to_numpy(float), reg_y) for c in REG_NUMERIC}
 for c, r in zip(columns, corr[0]):
     s = MINE["part1.summary"][c]
     print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
+print("  white_acpl by band of white_rating (Figure 1.3):", ", ".join("none" if b["mean"] is None else f"{b['mean']:.2f}" for b in MINE["part1.band_averages"]["white_rating"]))
 
 
 # ---------------------------------------------------------------- the models of Part 2
@@ -318,9 +347,10 @@ def fit_poly(rows, degree):
 
 def fit_spline(rows, interior):
     """Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped."""
-    knots = np.unique(np.quantile(rating[rows], np.arange(interior + 2) / (interior + 1)))
+    probs = np.arange(interior + 2) / (interior + 1)
+    knots = np.unique(np.quantile(rating[rows], probs))
     fit = fit_key(rows, lambda z, m, sd: spline_columns(z, (knots - m) / sd))
-    return {**fit, "knots": knots}
+    return {**fit, "knots": knots, "knots_z": (knots - fit["mean"]) / fit["sd"], "probs": probs[1:-1], "dropped": interior + 2 - len(knots)}
 
 
 def fit_linear(rows):
@@ -347,23 +377,40 @@ print(f"\nPart 2. Regression: the models (seed {s['seed']}, {len(train)} trainin
 for i in ("deg1", "deg2", "deg3", "deg4", "spline", "linear"):
     print(f"  {i:7s}", " ".join(f"{b:.4f}" for b in fits[i]["beta"]))
 MINE["part2.models"] = {
+    "estimated_on": {"n_train": len(train)},
     "key_input": {"mean": fits["deg1"]["mean"], "sd": fits["deg1"]["sd"]},
-    "polynomials": [{"degree": d, "beta": fits[f"deg{d}"]["beta"]} for d in (1, 2, 3, 4)],
-    "spline": {"knots": fits["spline"]["knots"], "beta": fits["spline"]["beta"]},
-    "linear": {"beta_standardized": fits["linear"]["beta"], "beta_original_units": original_units(fits["linear"]["beta"], fits["linear"]["scale"])}}
+    "polynomials": [{"degree": d, "parameters": d + 1, "beta": fits[f"deg{d}"]["beta"]} for d in (1, 2, 3, 4)],
+    "spline": {"quantile_probs": fits["spline"]["probs"], "knots": fits["spline"]["knots"], "knots_z": fits["spline"]["knots_z"], "knots_dropped": fits["spline"]["dropped"],
+               "parameters": fits["spline"]["params"], "beta": fits["spline"]["beta"]},
+    "linear": {"parameters": fits["linear"]["params"], "beta_standardized": fits["linear"]["beta"], "beta_original_units": original_units(fits["linear"]["beta"], fits["linear"]["scale"]),
+               "input_mean": reg.scale(train)[0], "input_sd": reg.scale(train)[1]},
+    "knn": {"k": REG_K, "effective_parameters": len(train) / REG_K, "input_mean": reg.scale(train)[0], "input_sd": reg.scale(train)[1]}}
 
 print(f"\nPart 3. Regression: the benchmark (RMSE in centipawns, K = {len(part['folds'])})")
-fold_mse = {i: [mse(f(est)["predict"](left), left) for est, left in splits(part)] for i, _, f in REG_MODELS}
-cv = {i: np.sqrt(np.mean(v)) for i, v in fold_mse.items()}               # square root of the mean fold MSE
+
+
+def cross_validate_regression(part):
+    """Every fold's MSE and the cross-validated RMSE, the square root of their mean, of all seven models."""
+    fold_mse = {i: [mse(f(est)["predict"](left), left) for est, left in splits(part)] for i, _, f in REG_MODELS}
+    return fold_mse, {i: np.sqrt(np.mean(v)) for i, v in fold_mse.items()}
+
+
+def select_regression(cv, params):
+    """Within 1% of the lowest error, the fewest parameters, then the lowest error."""
+    return min((i for i in cv if cv[i] <= min(cv.values()) * (1 + TOLERANCE)), key=lambda i: (params[i], cv[i]))
+
+
+fold_mse, cv = cross_validate_regression(part)
 params = {i: fits[i]["params"] for i in fits}
-near = [i for i in cv if cv[i] <= min(cv.values()) * (1 + TOLERANCE)]
-selected = min(near, key=lambda i: (params[i], cv[i]))                   # fewest parameters, then lowest error
+selected = select_regression(cv, params)
 degree = min((1, 2, 3, 4), key=lambda d: cv[f"deg{d}"])
 rows3 = []
 for i, label, _ in REG_MODELS:                                           # the holdout rows only report
     e = [rmse(fits[i]["predict"](train), train), cv[i], rmse(fits[i]["predict"](hold), hold)]
-    rows3.append({"id": i, "in_sample_rmse": e[0], "cv_rmse": e[1], "holdout_rmse": e[2]})
-    print(f"  {label:33s} parameters {params[i]:5.1f}  in-sample {e[0]:.4f}  cross-validated {e[1]:.4f}  holdout {e[2]:.4f}{'  <- selected' if i == selected else ''}")
+    rows3.append({"id": i, "effective_parameters" if i == "knn" else "parameters": params[i], "in_sample_rmse": e[0], "cv_rmse": e[1], "holdout_rmse": e[2]})
+    if len(part["folds"]) <= 10:                                         # the page lists fold errors up to K = 10
+        rows3[-1]["fold_mse"] = fold_mse[i]
+    print(f"  {label:33s} parameters {params[i]:5.1f}  expected in-sample {e[0]:.4f}  cross-validated {e[1]:.4f}  holdout {e[2]:.4f}{'  <- selected' if i == selected else ''}")
 MINE["part3.benchmark"] = {"rows": rows3, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
 
 
@@ -389,7 +436,8 @@ def gradient_descent(d, free, start, eta, tol, max_steps):
             status = "diverged"
             break
     solution = fit["beta"][free]
-    return {"status": status, "steps": steps, "stop": b, "cost_at_stop": cost(b), "least_squares": solution, "cost_min": cost(solution),
+    held = {f"beta{j}": v for j, v in enumerate(fit["beta"]) if j not in free}
+    return {"degree": d, "held": held, "status": status, "steps": steps, "stop": b, "cost_at_stop": cost(b), "gradient_norm_at_stop": np.linalg.norm(grad(b)), "least_squares": solution, "cost_min": cost(solution),
             "distance_from_least_squares": np.linalg.norm(b - solution), "eta_limit": 1 / np.linalg.eigvalsh(G[np.ix_(free, free)])[-1]}
 
 
@@ -416,8 +464,9 @@ def reg_curve(grid, predict):
     folds = np.array([[mse(p, left) for p in predict(est, left)] for est, left in splits(tune_part)]).T
     c = np.sqrt(folds.mean(axis=1))
     i = int(np.argmin(c))
-    return {"cv_rmse": c, "in_sample_rmse": [rmse(p, train) for p in predict(train, train)], "tuned_index": i, "tuned_value": grid[i],
-            "holdout_rmse_tuned": rmse(predict(train, hold)[i], hold)}
+    holdout = [rmse(p, hold) for p in predict(train, hold)]              # reported at every setting, used for none
+    return {"fold_mse": folds, "cv_rmse": c, "in_sample_rmse": [rmse(p, train) for p in predict(train, train)], "holdout_rmse": holdout,
+            "tuned_index": i, "tuned_value": grid[i], "holdout_rmse_tuned": holdout[i]}
 
 
 part4 = {}
@@ -441,7 +490,7 @@ for model, penalty, before in TUNED4:
     c = part4[model][penalty] if penalty else part4[model]
     b0 = 0 if penalty else KNOT_GRID.index(KNOTS) if model == "spline" else REG_K_GRID.index(REG_K)
     after = hold3[before] if c["tuned_index"] == b0 else c["holdout_rmse_tuned"]
-    rows4.append({"tuned_value": c["tuned_value"], "cv_before": c["cv_rmse"][b0], "cv_after": c["cv_rmse"][c["tuned_index"]], "holdout_before": hold3[before], "holdout_after": after})
+    rows4.append({"tuned_value": c["tuned_value"], "part3_value": 0 if penalty else KNOTS if model == "spline" else REG_K, "cv_before": c["cv_rmse"][b0], "cv_after": c["cv_rmse"][c["tuned_index"]], "holdout_before": hold3[before], "holdout_after": after})
     print(f"  {model + (' ' + penalty if penalty else ''):17s} tuned {c['tuned_value']:<9.4g} cross-validated {c['cv_rmse'][b0]:.4f} -> {rows4[-1]['cv_after']:.4f}  holdout {hold3[before]:.4f} -> {after:.4f}")
     if penalty:
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
@@ -466,14 +515,21 @@ print("\nPart 5. Classification: the data")
 columns = ["white_win"] + CLS_NUMERIC
 corr = np.corrcoef(games[columns].to_numpy(float).T)
 share = cls_y.mean()
-MINE["part5.class_balance"] = {"classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share)}
+MINE["part5.class_balance"] = {"n": len(games), "classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share)}
 MINE["part5.summary"] = {c: summary(games[c]) for c in columns}
-MINE["part5.correlation"] = {"matrix": corr}
+MINE["part5.correlation"] = {"matrix": corr, "most_correlated_r": corr[0][1 + np.argmax(np.abs(corr[0][1:]))]}
+MINE["part5.win_rate"] = {"time_class": [{"class": c, **win_rate(cls_y[games["time_class"] == c])} for c in ("bullet", "blitz", "rapid_classical")]}
+for c in CLS_NUMERIC:                                                    # Figure 5.5: Figure 5.3's bins, the games beyond them in the end bands
+    x = games[c].to_numpy(float)
+    edges = bin_edges(x)
+    band = np.searchsorted(edges[1:-1], x, side="right")
+    MINE["part5.win_rate"][c] = [{"from": edges[b], "to": edges[b + 1], "mean": x[band == b].mean() if (band == b).any() else None, **win_rate(cls_y[band == b])} for b in range(len(edges) - 1)]
 MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
 print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
 for c, r in zip(CLS_NUMERIC, corr[0][1:]):
     by = MINE["part5.by_class"][c]
     print(f"  {c:18s} r with white_win {r:+.3f}   mean when White wins {by['1']['mean']:8.2f}, otherwise {by['0']['mean']:8.2f}")
+print("  White's win rate by band of rating_diff (Figure 5.5):", ", ".join("none" if b["rate"] is None else f"{100 * b['rate']:.1f}%" for b in MINE["part5.win_rate"]["rating_diff"]))
 
 part, tune_part = partitions(len(games), "classification")
 train, hold = part["train"], part["holdout"]
@@ -482,50 +538,83 @@ train, hold = part["train"], part["holdout"]
 def fit_classifier(rows, model):
     if model == "knn":
         return {"params": len(rows) / CLS_K, "predict": lambda rs: knn_predict(cls, cls_y, rows, rs, [CLS_K])[0]}
-    scale, steps = cls.scale(rows), 0
+    scale, trace = cls.scale(rows), []
     if model == "lpm":
         beta = least_squares(add_intercept(cls.z(rows, scale)), cls_y[rows])
     else:
-        beta, steps = newton(cls.z(rows, scale), cls_y[rows], model)
-    return {"beta": beta, "scale": scale, "steps": steps, "params": len(beta), "predict": lambda rs: probability(model, signal(beta[0], beta[1:], cls.z(rs, scale)))}
+        beta, trace = newton(cls.z(rows, scale), cls_y[rows], model)
+    return {"beta": beta, "scale": scale, "trace": trace, "steps": len(trace), "params": len(beta), "predict": lambda rs: probability(model, signal(beta[0], beta[1:], cls.z(rs, scale)))}
 
 
 CLS_MODELS = {"lpm": "M1 Linear probability model", "logit": "M2 Logit", "probit": "M3 Probit", "knn": "M4 k-nearest neighbors"}
 fits = {m: fit_classifier(train, m) for m in CLS_MODELS}
 s = SETTINGS["classification"]
 print(f"\nPart 6. Classification: the models (seed {s['seed']}, {len(train)} training games, standardized inputs)")
-MINE["part6.models"] = {}
+MINE["part6.models"] = {"estimated_on": {"n_train": len(train)}, "input_mean": cls.scale(train)[0], "input_sd": cls.scale(train)[1], "knn": {"k": CLS_K, "effective_parameters": len(train) / CLS_K}}
 print(f"  {'term':18s} {'M1':>9s} {'M2':>9s} {'M3':>9s}  M2 / M3")
 for j, name in enumerate(["(intercept)"] + cls.names):
     b = [fits[m]["beta"][j] for m in ("lpm", "logit", "probit")]
     print(f"  {name:18s} {b[0]:9.4f} {b[1]:9.4f} {b[2]:9.4f}  {b[1] / b[2]:6.2f}")
 for m in ("lpm", "logit", "probit"):
-    MINE["part6.models"][m] = {"beta_standardized": fits[m]["beta"], "beta_original_units": original_units(fits[m]["beta"], fits[m]["scale"])}
+    MINE["part6.models"][m] = {"parameters": fits[m]["params"], "beta_standardized": fits[m]["beta"], "beta_original_units": original_units(fits[m]["beta"], fits[m]["scale"])}
 fitted = fits["lpm"]["predict"](train)
 MINE["part6.models"]["lpm"].update(fitted_below_0=int((fitted < 0).sum()), fitted_above_1=int((fitted > 1).sum()), fitted_min=fitted.min(), fitted_max=fitted.max())
 print(f"  M1 fitted values: {(fitted < 0).sum()} below 0 and {(fitted > 1).sum()} above 1")
 for m in ("logit", "probit"):
     ll = terms(m, signal(fits[m]["beta"][0], fits[m]["beta"][1:], cls.z(train, fits[m]["scale"])), cls_y[train])[0].sum()
-    MINE["part6.models"][m].update(log_likelihood=ll, cost=-ll / len(train), newton={"iterations": fits[m]["steps"]})
+    MINE["part6.models"][m].update(log_likelihood=ll, cost=-ll / len(train), newton={"iterations": fits[m]["steps"], "max_abs_change": [t[0] for t in fits[m]["trace"]], "cost": [t[1] for t in fits[m]["trace"]]})
     print(f"  {CLS_MODELS[m]}: {fits[m]['steps']} Newton-Raphson steps, log-likelihood {ll:.4f}")
 
+# The typical game of Figures 6.1 and 6.2: the training mean of avg_rating and the most common blitz
+# clock (on a tie the shorter base, then the shorter increment). Along rating_diff its signal is a line.
+blitz = games.loc[train][games.loc[train, "time_class"] == "blitz"]
+clocks = blitz.groupby(["base_seconds", "increment_seconds"]).size().reset_index(name="games").sort_values(["games", "base_seconds", "increment_seconds"], ascending=[False, True, True])
+base, inc, clock_games = (int(v) for v in clocks.iloc[0])
+mean_rating = games.loc[train, "avg_rating"].mean()
+MINE["part6.models"]["typical_game"] = {"avg_rating": mean_rating, "base_seconds": base, "increment_seconds": inc, "time_class": "blitz", "clock_games": clock_games, "blitz_games": len(blitz)}
+line = {}
+for m in ("lpm", "logit", "probit"):
+    b = original_units(fits[m]["beta"], fits[m]["scale"])
+    line[m] = b[0] + b[2] * mean_rating + b[3] * base + b[4] * inc, b[1]                       # the signal at rating_diff = 0, and its slope
+at_zero, density = probability("logit", line["logit"][0]), np.exp(-line["probit"][0] ** 2 / 2) / np.sqrt(2 * np.pi)
+rise = {"logit": 100 * at_zero * (1 - at_zero) * line["logit"][1], "probit": 100 * density * line["probit"][1], "elo": 100 * np.log(10) / (400 * 4)}
+diff = games.loc[train, "rating_diff"]
+grid = np.linspace(np.floor(diff.min() / 100) * 100, np.ceil(diff.max() / 100) * 100, 401)     # Figure 6.2's axis
+gap = np.max(np.abs(probability("logit", line["logit"][0] + line["logit"][1] * grid) - probability("probit", line["probit"][0] + line["probit"][1] * grid)))
+MINE["part6.models"]["curves"] = {"rating_diff_at_half": {m: ((0.5 if m == "lpm" else 0) - a) / b for m, (a, b) in line.items()}, "max_gap_logit_probit": gap, "rise_per_100_at_0": rise}
+print(f"  Rise per 100 rating points at rating_diff = 0: logit {rise['logit']:.4f}, probit {rise['probit']:.4f}, Elo expected score {rise['elo']:.4f}")
+
 print(f"\nPart 7. Classification: the benchmark (threshold {THRESHOLD}, K = {len(part['folds'])})")
-position = {r: i for i, r in enumerate(train)}
-cv, rows7, preds = {}, [], {}
-for m in CLS_MODELS:
-    pooled, fold_acc = np.empty(len(train)), []
+
+
+def cross_validate_classification(part):
+    """Every fold's accuracy and the pooled left-out predictions of all four models."""
+    fold_acc, pooled, at = {m: [] for m in CLS_MODELS}, {m: np.empty(len(part["train"])) for m in CLS_MODELS}, {r: i for i, r in enumerate(part["train"])}
     for est, left in splits(part):
-        p = fit_classifier(est, m)["predict"](left)
-        fold_acc.append(accuracy(p, left))
-        pooled[[position[r] for r in left]] = p
+        for m in CLS_MODELS:
+            p = fit_classifier(est, m)["predict"](left)
+            fold_acc[m].append(accuracy(p, left))
+            pooled[m][[at[r] for r in left]] = p
+    return fold_acc, pooled
+
+
+def select_classification(cv, params):
+    """Within 1% of the highest accuracy, the fewest parameters, then the highest accuracy, then the lowest model number."""
+    return min((m for m in cv if cv[m] >= max(cv.values()) * (1 - TOLERANCE)), key=lambda m: (params[m], -cv[m], list(cv).index(m)))
+
+
+fold_acc, pooled = cross_validate_classification(part)
+cv, rows7, preds = {m: np.mean(v) for m, v in fold_acc.items()}, [], {}          # accuracy: mean over folds; AUC: pooled
+for m in CLS_MODELS:
     p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
-    cv[m], preds[m] = np.mean(fold_acc), p_ho                            # accuracy: mean over folds; AUC: pooled
-    rows7.append({"id": m, "in_sample_accuracy": accuracy(p_in, train), "cv_accuracy": cv[m], "holdout_accuracy": accuracy(p_ho, hold),
-                  "in_sample_auc": auc(p_in, train), "cv_auc": auc(pooled, train), "holdout_auc": auc(p_ho, hold)})
-near = [m for m in cv if cv[m] >= max(cv.values()) * (1 - TOLERANCE)]
-selected = min(near, key=lambda m: (fits[m]["params"], -cv[m], list(cv).index(m)))
+    preds[m] = p_ho
+    rows7.append({"id": m, "effective_parameters" if m == "knn" else "parameters": fits[m]["params"], "in_sample_accuracy": accuracy(p_in, train), "cv_accuracy": cv[m], "holdout_accuracy": accuracy(p_ho, hold),
+                  "in_sample_auc": auc(p_in, train), "cv_auc": auc(pooled[m], train), "holdout_auc": auc(p_ho, hold)})
+    if len(part["folds"]) <= 10:
+        rows7[-1]["fold_accuracy"] = fold_acc[m]
+selected = select_classification(cv, {m: fits[m]["params"] for m in fits})
 for r in rows7:
-    print(f"  {CLS_MODELS[r['id']]:28s} accuracy: in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
+    print(f"  {CLS_MODELS[r['id']]:28s} accuracy: expected in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
           f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  <- selected' if r['id'] == selected else ''}")
 MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
 at = PAGE["results"]["part7.holdout"]["threshold"] if PAGE else THRESHOLD
@@ -533,19 +622,27 @@ MINE["part7.holdout"] = {"confusion": {}}
 win = cls_y[hold] == 1
 for m, p in preds.items():
     c = {"tn": int((~win & (p < at)).sum()), "fp": int((~win & (p >= at)).sum()), "fn": int((win & (p < at)).sum()), "tp": int((win & (p >= at)).sum())}
-    MINE["part7.holdout"]["confusion"][m] = c
+    MINE["part7.holdout"]["confusion"][m] = {**c, "n": len(hold), "accuracy": (c["tn"] + c["tp"]) / len(hold), "sensitivity": c["tp"] / (c["tp"] + c["fn"]), "specificity": c["tn"] / (c["tn"] + c["fp"])}
     print(f"  Holdout confusion matrix at {at}, {CLS_MODELS[m]:28s}", c)
 
 
 # ---------------------------------------------------------------- Part 8
 def cls_curve(grid, predict):
     """The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest)."""
-    folds = np.array([[accuracy(p, left) for p in predict(est, left)] for est, left in splits(tune_part)]).T
+    at, pooled, folds = {r: i for i, r in enumerate(train)}, np.empty((len(grid), len(train))), []
+    for est, left in splits(tune_part):
+        p = predict(est, left)
+        folds.append([accuracy(q, left) for q in p])
+        pooled[:, [at[r] for r in left]] = p
+    folds = np.array(folds).T
     c = folds.mean(axis=1)
-    i = int(np.flatnonzero(c >= c.max() - 1e-12)[-1])
+    ties = np.flatnonzero(c >= c.max() - 1e-12)
+    i = int(ties[-1])
     p_in, p_ho = predict(train, train), predict(train, hold)
-    return {"cv_accuracy": c, "in_sample_accuracy": [accuracy(p, train) for p in p_in], "in_sample_auc": [auc(p, train) for p in p_in],
-            "holdout_accuracy": [accuracy(p, hold) for p in p_ho], "holdout_auc": [auc(p, hold) for p in p_ho], "tuned_index": i, "tuned_value": grid[i]}
+    return {"fold_accuracy": folds, "cv_accuracy": c, "cv_auc": [auc(q, train) for q in pooled], "tied_values": [grid[t] for t in ties],
+            "white_wins_predicted": [int((a >= THRESHOLD).sum() + (b >= THRESHOLD).sum()) for a, b in zip(p_in, p_ho)], "in_sample_accuracy": [accuracy(p, train) for p in p_in], "in_sample_auc": [auc(p, train) for p in p_in],
+            "holdout_accuracy": [accuracy(p, hold) for p in p_ho], "holdout_auc": [auc(p, hold) for p in p_ho], "tuned_index": i, "tuned_value": grid[i],
+            "holdout_accuracy_tuned": accuracy(p_ho[i], hold), "holdout_auc_tuned": auc(p_ho[i], hold)}
 
 
 part8 = {}
@@ -555,9 +652,9 @@ for m in ("lpm", "logit", "probit"):
         def predict(est, rows):
             scale = cls.scale(est)
             Z = cls.z(rows, scale)
-            return [probability(m, signal(b[0], b[1:], Z)) for b in classifier_path(cls.z(est, scale), cls_y[est], m, penalty)]
-        path = classifier_path(cls.z(train, cls.scale(train)), cls_y[train], m, penalty)
-        part8[m][penalty] = {**cls_curve(LAMBDAS, predict), "coefficients": {"by_lambda": path}}
+            return [probability(m, signal(b[0], b[1:], Z)) for b in classifier_path(cls.z(est, scale), cls_y[est], m, penalty)[0]]
+        path, steps = classifier_path(cls.z(train, cls.scale(train)), cls_y[train], m, penalty)
+        part8[m][penalty] = {**cls_curve(LAMBDAS, predict), "coefficients": {"by_lambda": path}, **({"newton_steps": steps} if steps else {})}
 part8["knn"] = cls_curve(CLS_K_GRID, lambda est, rows: knn_predict(cls, cls_y, est, rows, CLS_K_GRID))
 MINE["part8.tuning"] = part8
 
@@ -566,7 +663,7 @@ before7, rows8, zero = {r["id"]: r for r in rows7}, [], 0.0
 for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge", "lasso")] + [("knn", None)]:
     c, b = part8[m][penalty] if penalty else part8[m], before7[m]
     i, i0 = c["tuned_index"], 0 if penalty else CLS_K_GRID.index(CLS_K)
-    rows8.append({"tuned_value": c["tuned_value"], "cv_accuracy_before": c["cv_accuracy"][i0], "cv_accuracy_after": c["cv_accuracy"][i],
+    rows8.append({"tuned_value": c["tuned_value"], "part7_value": 0 if penalty else CLS_K, "tied_settings": len(c["tied_values"]), "cv_accuracy_before": c["cv_accuracy"][i0], "cv_accuracy_after": c["cv_accuracy"][i],
                   "holdout_accuracy_before": b["holdout_accuracy"], "holdout_accuracy_after": c["holdout_accuracy"][i],
                   "holdout_auc_before": b["holdout_auc"], "holdout_auc_after": c["holdout_auc"][i]})
     r = rows8[-1]
@@ -576,6 +673,30 @@ for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge",
         zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
 part8["summary"] = rows8
 print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero <= 1e-8 else 'FAILS'})")
+
+# ================================================================ THE 20 SEEDS QUOTED IN THE TEXT
+# Parts 3 and 7 say how the selection turns out over seeds 381 to 400, at 70% training rows, K = 5
+# and the default knots and k. The page doesn't compute these counts, so they are checked against the text.
+print("\nSeeds 381 to 400, 70% training rows, K = 5")
+saved = KNOTS, REG_K
+KNOTS, REG_K = 3, 15
+last, picks, cls_picks = 0, [], []
+for seed in range(381, 401):
+    p = make_partition(len(acpl), seed, 70, 5)
+    _, c = cross_validate_regression(p)
+    last += max(c, key=c.get) == "knn"
+    picks.append(select_regression(c, {"deg1": 2, "deg2": 3, "deg3": 4, "deg4": 5, "spline": 5, "linear": 8, "knn": len(p["train"]) / REG_K}))
+    p = make_partition(len(games), seed, 70, 5)
+    c = {m: np.mean(v) for m, v in cross_validate_classification(p)[0].items()}
+    cls_picks.append(select_classification(c, {"lpm": 7, "logit": 7, "probit": 7, "knn": len(p["train"]) / CLS_K}))
+KNOTS, REG_K = saved
+SEEDS = {"knn_last": last, "degree_1_selected": picks.count("deg1"), "classifier_selected": {m: cls_picks.count(m) for m in CLS_MODELS}}
+seeds_agree = last == 20 and SEEDS["degree_1_selected"] == 18 and min(SEEDS["classifier_selected"].values()) >= 1
+print(f"  k-nearest neighbors last by cross-validated error: {last} of 20 (text: always)")
+print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
+print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
+print(f"  {'agrees' if seeds_agree else 'DIFFERS from'} {'with ' if seeds_agree else ''}the text")
+MINE["text.seeds_381_to_400"] = SEEDS
 
 # ================================================================ CHECK AGAINST SCIKIT-LEARN
 from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression, Ridge
@@ -617,31 +738,52 @@ for label, solver, Z, y, curves in (("Multivariate linear", sk_linear, Zr, reg_y
 
 # ================================================================ CHECK AGAINST THE PAGE, OR R
 def compare(mine, page, path, found):
-    """Walk through this script's results beside the other's; note every number's difference."""
+    """Walk through this script's results beside the other's; note every value's difference."""
     if isinstance(mine, dict):
         for k, v in mine.items():
+            if k not in page:
+                raise SystemExit(f"{path}.{k} is missing in the file: export results.json from the current page")
             compare(v, page[k], f"{path}.{k}", found)
     elif isinstance(mine, (list, tuple, np.ndarray)):
         if len(mine) != len(page):
             raise SystemExit(f"{path}: {len(mine)} values here, {len(page)} in the file")
         for i, v in enumerate(mine):
             compare(v, page[i], f"{path}[{i}]", found)
-    elif isinstance(mine, str):
+    elif mine is None or page is None or isinstance(mine, str):           # an empty band has no mean
         found.append((0.0 if mine == page else np.inf, path))
     else:
         found.append((abs(mine - page) / max(abs(page), 1e-6), path))
 
 
+def numbers(value, path):
+    """The path of every number in a results file."""
+    if isinstance(value, dict):
+        return [p for k, v in value.items() for p in numbers(v, f"{path}.{k}")]
+    if isinstance(value, list):
+        return [p for i, v in enumerate(value) for p in numbers(v, f"{path}[{i}]")]
+    return [path] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
+
+
+passed = sklearn_agrees and seeds_agree
 if PAGE:
-    other = PAGE.get("source", "the page")
+    other, total, checked = PAGE.get("source", "the page"), 0, set()
     print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")
-    passed = sklearn_agrees
     for key, value in MINE.items():
+        if key not in PAGE["results"]:
+            if key.startswith("text."):                                  # counts the page has only in its text, checked above
+                continue
+            raise SystemExit(f"{key} is missing in the file: export results.json from the current page")
         found = []
         compare(value, PAGE["results"][key], key, found)
         gap, where = max(found)
         passed &= gap < 5e-4
+        total += len(found)
+        checked.update(p for _, p in found)
         print(f"  {key:24s} {len(found):5d} values  {gap:.1e}  {'agrees' if gap < 5e-4 else 'DIFFERS at ' + where}")
-    print(f"Every value agrees with {other} to three significant digits." if passed else f"Some values DIFFER from {other} or from scikit-learn.")
-    sys.exit(0 if passed else 1)
-sys.exit(0 if sklearn_agrees else 1)
+    rest = [p for p in numbers(PAGE["results"], "") if p[1:] not in checked]
+    if rest:
+        print(f"  Not compared: {len(rest):,} numbers in the file that are settings, tuning grids, solver diagnostics or repeats of what is on screen.")
+    if other == "the page":
+        print("  Not in the file, so not compared: histogram bar heights, and the tooltips of single games and curve points.")
+    print(f"All {total:,} values compared agree with {other} to three significant digits." if passed else f"Some values DIFFER from {other}, from the text or from scikit-learn.")
+sys.exit(0 if passed else 1)
