@@ -1,11 +1,18 @@
 # buan381-project
 
-One interactive HTML page with two tasks on Lichess data:
+A project for BUAN/ECON 381: one interactive web page that asks two prediction questions about rated chess games played on Lichess.
 
 - **Regression:** predict White's average centipawn loss in a game from the ratings, the time control and the game length. The aim is fair-play review: flagging games far more accurate than expected.
 - **Classification:** predict whether White wins a game.
 
-Open `index.html` in a browser. It is one self-contained file and needs no network connection.
+For each question, the page shows the data, compares the models on one partition, and tunes them:
+
+- **Regression models:** polynomials of degree 1 to 4, a natural cubic spline, a multivariate linear regression and k-nearest neighbors.
+- **Classification models:** the linear probability model, logit, probit and k-nearest neighbors.
+
+Cross-validation selects the models, and the holdout games only report. Readers can change the seed, the training share, the number of folds and the tuning settings, and the page recomputes the results.
+
+To open the page, download the repository and open `index.html` in a browser. It is one self-contained file and needs no network connection. The replication scripts reproduce its results in R and Python.
 
 ## Data
 
@@ -25,7 +32,19 @@ The project first tried to predict puzzle ratings. That task was dropped because
 
 ## Replicating the results
 
-Run these commands from the project folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings:
+### What you need
+
+- **Python 3** with `pip install numpy pandas scipy scikit-learn`
+- **R** with `install.packages("jsonlite")`
+
+The scripts were last run with Python 3.14 and R 4.6. Everything else they need is in this repository:
+
+```
+git clone https://github.com/cbour13/buan381-project.git
+cd buan381-project
+```
+
+Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings:
 
 - `data/check/partition.csv`: the training rows and folds of both tasks.
 - `data/check/results.json`: every value the page reports.
@@ -108,16 +127,15 @@ Rscript scripts/replication.R partition.csv results.json
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
-| `docs/` | Course instructions and reference material, and the audit of the page against the rubric (`audit-items.md`) |
+| `docs/` | The audit of the page against the rubric (`audit-items.md`) |
 | `archive/puzzles/` | The dropped puzzle-rating task (script and data, same layout) |
 | `codebook.md` | Sources, preparation steps and variable definitions |
 | `page-text.md` | The explanatory text placed on the page |
 | `prompt-log.md` | Every prompt given to the AI assistant, verbatim and dated |
+| `CLAUDE.md` | The rules and design decisions the AI assistant follows |
 
-## Setup
+## Rebuilding the data
 
-Python 3: `pip install pandas numpy scipy pyarrow zstandard chess scikit-learn matplotlib`
-
-R: `install.packages("jsonlite")`
+The cleaned data are included, so this is not needed to replicate the results. The scripts in `scripts/prep/` also need `pip install pyarrow zstandard chess matplotlib`.
 
 The default random seed is 381. Every random step uses it, and the page lets the reader change it.
