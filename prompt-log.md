@@ -416,3 +416,29 @@ Verify: Print each row of the summary table and confirm the λ = 0 check passes.
 ````text
 All eleven decisions confirmed. Confirm that moving the λ slider (or k) updates the in-sample, cross-validated and holdout accuracy and AUC shown for that setting; if it doesn't, add that. Record in CLAUDE.md the finding that the Python script must add each game's signal one input at a time, with the other Part 8 conventions. Then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+## 2026-12-21
+
+````text
+git status?
+````
+
+## 2026-12-21
+
+````text
+Context: My explanatory text for Parts 0–8 and my closing for Part 9 are in page-text.md, with a formatting key at the top. Its layout is deliberate: render each blockquote as a callout box, each table as a table and each list as a list, using the page's existing styles. The two "Why each model is a candidate" tables fill that column of the model tables in Parts 2 and 6.
+
+Ask: Place my text at the top of the matching Parts and my closing in Part 9. Point out any number I quote that doesn't match what the page computes, and any statement that is conceptually wrong. Flag any sentence that reads a coefficient as a cause: with inputs left out, coefficients are associations. Don't rewrite my text. Add both replication scripts at the end of the page in collapsed sections.
+
+Constraints: Each of Parts 1–8 opens with a short explanation of what the panel shows and which controls to move. Explanations use words and equations, with no code in the prose.
+
+Verify: List every number in my text beside the value the page computes at the default settings.
+````
+
+## 2026-12-21
+
+````text
+Update CLAUDE.md and commit now: index.html, prompt-log.md, page-text.md and the three files in scripts/. I'll revise the flagged sentences in page-text.md next and ask you to place them again.
+
+Two things on the scripts first. (1) The instructions say to export the partition's row indices from the page and load them in the scripts. Make both scripts read the exported training-rows CSV when it is present, and confirm it matches the partition they rebuild from the seed. (2) Show me the table that compares R with Python directly, not only each with the page, and confirm the Python script still checks the penalized linear and logit fits against scikit-learn.
+````

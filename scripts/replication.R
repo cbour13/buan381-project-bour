@@ -1,10 +1,479 @@
-# Reproduce the results shown in index.html.
+# Reproduce the results shown in index.html, outside the browser.
 #
-# Regression: predict a puzzle's rating.
-# Classification: predict whether White wins a game.
+# Regression (Parts 1-4): predict White's average centipawn loss, white_acpl.
+# Classification (Parts 5-8): predict whether White wins, white_win.
+#
+#   Rscript scripts/replication.R [partition.csv] [results.json] [--save r.json]
+#
+# The two files are optional and come from the buttons at the end of the page.
+# - partition.csv: the training rows and folds. The script loads them, rebuilds the same
+#   partition from the seed, and stops if the two differ. Without a path it looks for
+#   data/check/partition.csv; without that file it uses the partition rebuilt from the seed.
+# - results.json: every value on the page, to compare with this script's.
+# The seed, training share and K come from these files, and are the page's defaults without them.
+# --save writes this script's results in the format of results.json, so that
+# "python3 scripts/replication.py r.json" compares Python with R.
+# The data are data/clean/acpl.csv and data/clean/games.csv.
+#
+# Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
+# Rows are numbered from 1 here and in the page's downloads.
 
-library(readr)
-library(dplyr)
-library(jsonlite)
+args <- commandArgs(trailingOnly = TRUE)
+file_arg <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+root <- if (length(file_arg)) dirname(dirname(normalizePath(file_arg[1]))) else "."
 
-SEED <- 381  # default seed; change it to rerun every random step with another seed
+# ---------------------------------------------------------------- settings
+settings <- list(regression = list(seed = 381, share = 70, k = 5),        # share in percent; k folds, or "n" for leave-one-out
+                 classification = list(seed = 381, share = 70, k = 5))
+knots <- 3; reg_k <- 15                    # the spline's interior knots and segment 4's k
+cls_k <- 25; threshold <- 0.5              # M4's k; predict a White win when p >= threshold
+tolerance <- 0.01                          # selection: within 1% of the best, prefer fewer parameters
+tune_loo_k <- 10                           # folds for tuning when the benchmark uses leave-one-out
+lambdas <- c(0, signif(10^((0:50) / 10 - 3), 12))                         # 0, then 0.001 to 100
+knot_grid <- 0:5
+reg_k_grid <- seq(1, 201, by = 2)
+cls_k_grid <- seq(1, 75, by = 2)
+
+save_at <- match("--save", args)
+save_to <- if (is.na(save_at)) NULL else args[save_at + 1]
+files <- if (is.na(save_at)) args else args[-c(save_at, save_at + 1)]
+json_file <- grep("[.]json$", files, value = TRUE); csv_file <- grep("[.]csv$", files, value = TRUE)
+page <- NULL
+if (length(json_file)) {
+  page <- jsonlite::fromJSON(json_file[1], simplifyVector = FALSE)
+  for (task in names(page$settings)) {
+    s <- page$settings[[task]]
+    settings[[task]] <- list(seed = s$seed, share = round(100 * s$train_share), k = if (s$leave_one_out) "n" else s$k)
+  }
+  knots <- page$results$part3.benchmark$settings$interior_knots
+  reg_k <- page$results$part3.benchmark$settings$knn_k
+}
+export <- NULL
+if (!length(csv_file) && file.exists(file.path(root, "data/check/partition.csv"))) csv_file <- file.path(root, "data/check/partition.csv")
+if (length(csv_file)) {
+  export <- split(read.csv(csv_file[1]), ~task)
+  for (task in names(export)) {
+    e <- export[[task]]
+    found <- list(seed = e$seed[1], share = round(100 * e$train_share[1]), k = if (e$k[1] == nrow(e)) "n" else e$k[1])
+    if (!is.null(page) && !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Download both again.")
+    settings[[task]] <- found
+  }
+}
+mine <- list()                             # this script's results, under the page's own keys
+say <- function(...) cat(sprintf(...), "\n", sep = "")
+
+# ---------------------------------------------------------------- partition and folds
+# The page's random numbers: mulberry32, a 32-bit generator. R has no unsigned 32-bit
+# integers, so they are kept as doubles and combined in 16-bit halves.
+two32 <- 4294967296
+bits <- function(f, a, b) f(a %/% 65536, b %/% 65536) * 65536 + f(a %% 65536, b %% 65536)
+xor32 <- function(a, b) bits(bitwXor, a, b)
+or32 <- function(a, b) bits(bitwOr, a, b)
+times32 <- function(a, b) ((((a %/% 65536) * b) %% 65536) * 65536 + (a %% 65536) * b) %% two32
+mulberry32 <- function(seed) {
+  a <- seed %% two32
+  function() {
+    a <<- (a + 1831565813) %% two32                                       # 0x6D2B79F5
+    t <- times32(xor32(a, a %/% 2^15), or32(a, 1))
+    t <- xor32((t + times32(xor32(t, t %/% 2^7), or32(t, 61))) %% two32, t)
+    xor32(t, t %/% 2^14) / two32
+  }
+}
+shuffle <- function(items, rng) {                                         # Fisher-Yates, from the last item down
+  for (i in length(items):2) {
+    j <- floor(rng() * i) + 1
+    items[c(i, j)] <- items[c(j, i)]
+  }
+  items
+}
+# The first share of the shuffled rows train. The same stream then shuffles the training rows,
+# which are dealt into folds like cards.
+make_partition <- function(n, seed, share, k) {
+  rng <- mulberry32(seed)
+  order <- shuffle(1:n, rng)
+  n_train <- floor(n * share / 100 + 0.5)
+  train <- sort(order[1:n_train])
+  dealt <- if (k == "n") train else shuffle(train, rng)
+  count <- if (k == "n") n_train else k
+  list(train = train, holdout = sort(order[(n_train + 1):n]), folds = lapply(1:count, function(f) sort(dealt[seq(f, n_train, by = count)])))
+}
+partitions <- function(n, task) {                                         # the benchmark's partition, and the one for tuning
+  s <- settings[[task]]
+  part <- make_partition(n, s$seed, s$share, s$k)
+  if (!is.null(export)) {                                                 # the partition exported from the page
+    e <- export[[task]]
+    loaded <- list(train = sort(e$row), holdout = setdiff(1:n, e$row), folds = lapply(1:max(e$fold), function(f) sort(e$row[e$fold == f])))
+    if (!isTRUE(all.equal(loaded, part))) stop(csv_file[1], ": the ", task, " rows or folds differ from the partition rebuilt from seed ", s$seed)
+    part <- loaded
+    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %d", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
+  } else say("Partition, %s: rebuilt from seed %d (no partition.csv)", task, s$seed)
+  list(part = part, tune = if (s$k == "n") make_partition(n, s$seed, s$share, tune_loo_k) else part)
+}
+estimation <- function(part, left) setdiff(part$train, left)              # fold rows left out: estimate on the others
+
+# ---------------------------------------------------------------- shared tools
+summarize <- function(x) list(n = length(x), mean = mean(x), median = median(x), sd = sd(x), min = min(x), max = max(x))
+least_squares <- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
+
+# b0 + sum of slope x input, one input at a time and the intercept last, as on the page. Do not
+# replace this with a matrix product: it can round two identical rows differently, which breaks
+# exact ties between games and moves an AUC in the fifth decimal.
+signal <- function(b, Z) {
+  s <- numeric(nrow(Z))
+  for (j in seq_len(ncol(Z))) s <- s + b[j + 1] * Z[, j]
+  b[1] + s
+}
+
+# A task's inputs, with time_class as two indicators (blitz is the baseline). They are
+# standardized with the mean and SD (n - 1) of the rows a model is estimated on.
+input_matrix <- function(data, numeric) unname(cbind(as.matrix(data[numeric]), data$time_class == "bullet", data$time_class == "rapid_classical") * 1)
+scale_of <- function(X, rows) list(mean = colMeans(X[rows, ]), sd = apply(X[rows, ], 2, sd))
+standardize <- function(X, rows, sc) t((t(X[rows, , drop = FALSE]) - sc$mean) / sc$sd)
+original_units <- function(b, sc) c(b[1] - sum(b[-1] * sc$mean / sc$sd), b[-1] / sc$sd)
+
+# k-nearest neighbors for every k in ks: the mean output of the k closest estimation rows. The
+# distance uses the raw differences divided by each input's SD, so rows equally far from a game
+# tie exactly; a tie goes to the row that comes first in the data. One row of the result per k.
+knn_predict <- function(X, y, est, rows, ks) {
+  E <- X[est, ]; inv <- 1 / apply(E, 2, sd); ks <- pmin(ks, length(est))
+  out <- vapply(rows, function(i) {
+    d <- numeric(length(est))
+    for (j in seq_len(ncol(E))) d <- d + ((E[, j] - X[i, j]) * inv[j])^2
+    cumsum(y[est][order(d)])[ks] / ks                                     # order() keeps tied rows in data order
+  }, numeric(length(ks)))
+  matrix(out, nrow = length(ks))
+}
+
+# Ridge: minimize (1/n) sum w (yc - Xc b)^2 + lam sum b^2, which is least squares with p extra
+# rows sqrt(n lam) I.
+ridge <- function(Xc, yc, w, lam) {
+  if (lam == 0) return(least_squares(Xc, yc, w))
+  p <- ncol(Xc)
+  least_squares(rbind(Xc, sqrt(nrow(Xc) * lam) * diag(p)), c(yc, numeric(p)), c(w, rep(1, p)))
+}
+# Lasso: minimize (1/n) sum w (yc - Xc b)^2 + lam sum |b| by coordinate descent.
+lasso <- function(Xc, yc, w, lam, b) {
+  S <- crossprod(Xc * w, Xc) / nrow(Xc); s <- drop(crossprod(Xc * w, yc)) / nrow(Xc)
+  for (sweep in 1:100000) {
+    moved <- 0
+    for (j in seq_along(b)) {
+      u <- s[j] - sum(S[, j] * b) + S[j, j] * b[j]
+      v <- sign(u) * max(abs(u) - lam / 2, 0) / S[j, j]
+      moved <- max(moved, abs(v - b[j])); b[j] <- v
+    }
+    if (moved <= 1e-12) return(b)
+  }
+  stop("coordinate descent did not converge")
+}
+# One penalized (weighted) least-squares problem. The intercept is not penalized: center the
+# columns and the output, solve for the slopes, then give the intercept its best value.
+penalized_step <- function(Z, y, w, lam, penalty, start) {
+  xbar <- colSums(w * Z) / sum(w); ybar <- sum(w * y) / sum(w)
+  Xc <- t(t(Z) - xbar)
+  b <- if (penalty == "ridge") ridge(Xc, y - ybar, w, lam) else lasso(Xc, y - ybar, w, lam, start)
+  c(ybar - sum(b * xbar), b)
+}
+
+# ---------------------------------------------------------------- logit and probit
+# Each game's log-likelihood, its slope and minus its second derivative in eta.
+terms_of <- function(link, eta, y) {
+  if (link == "logit") {
+    p <- plogis(eta)
+    return(list(ll = ifelse(y == 1, plogis(eta, log.p = TRUE), plogis(-eta, log.p = TRUE)), s = y - p, w = p * (1 - p)))
+  }
+  q <- 2 * y - 1
+  log_p <- pnorm(q * eta, log.p = TRUE)
+  lam <- q * exp(dnorm(eta, log = TRUE) - log_p)
+  list(ll = log_p, s = lam, w = lam * (lam + eta))
+}
+probability <- function(model, eta) switch(model, lpm = eta, logit = plogis(eta), probit = pnorm(eta))
+
+# Newton-Raphson on C(b) = -(1/n) log-likelihood, plus lam sum b^2 or lam sum |b|. Each step is a
+# weighted least-squares problem on the working response, with 2 lam in place of lam because the
+# second-order approximation carries a factor 1/2. A step that would raise the cost is halved.
+# Stops after the first step that moves no coefficient by 1e-8.
+newton <- function(Z, y, link, lam = 0, penalty = "ridge", b = numeric(ncol(Z) + 1)) {
+  cost <- function(b) -mean(terms_of(link, signal(b, Z), y)$ll) + lam * sum(if (penalty == "ridge") b[-1]^2 else abs(b[-1]))
+  for (step in 1:100) {
+    eta <- signal(b, Z); t <- terms_of(link, eta, y)
+    target <- penalized_step(Z, eta + t$s / t$w, t$w, 2 * lam, penalty, b[-1])
+    move <- 1; old <- cost(b)
+    while (cost(b + move * (target - b)) > old + 1e-12 && move > 2^-20) move <- move / 2
+    new <- if (move == 1) target else b + move * (target - b)
+    change <- max(abs(new - b)); b <- new
+    if (change < 1e-8) return(list(beta = b, steps = step))
+  }
+  stop("Newton-Raphson did not converge")
+}
+
+# The coefficients at every lambda, from the largest down, each fit starting from the one before.
+# "lpm" is any linear model: its cost is the mean squared error.
+penalized_path <- function(Z, y, model, penalty) {
+  path <- vector("list", length(lambdas)); b <- numeric(ncol(Z) + 1)
+  for (i in length(lambdas):1) {
+    b <- if (model == "lpm") penalized_step(Z, y, rep(1, length(y)), lambdas[i], penalty, b[-1]) else newton(Z, y, model, lambdas[i], penalty, b)$beta
+    path[[i]] <- b
+  }
+  path
+}
+
+# ================================================================ REGRESSION
+acpl <- read.csv(file.path(root, "data/clean/acpl.csv"))
+reg_numeric <- c("white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds")
+reg_X <- input_matrix(acpl, reg_numeric); reg_y <- acpl$white_acpl; rating <- acpl$white_rating
+mse <- function(pred, rows) mean((pred - reg_y[rows])^2)
+rmse <- function(pred, rows) sqrt(mse(pred, rows))
+
+cat("Part 1. Regression: the data\n")
+columns <- c("white_acpl", reg_numeric)
+corr <- unname(cor(acpl[columns]))
+mine$part1.summary <- lapply(acpl[columns], summarize)
+mine$part1.correlation <- list(matrix = lapply(1:6, function(i) corr[i, ]))
+for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
+
+# ---------------------------------------------------------------- the models of Part 2
+poly_columns <- function(z, degree) outer(z, 0:degree, "^")
+# The natural cubic spline basis (Elements of Statistical Learning, eq. 5.4-5.5).
+spline_columns <- function(z, xi) {
+  K <- length(xi)
+  cube <- function(u) pmax(u, 0)^3
+  d <- function(k) (cube(z - xi[k]) - cube(z - xi[K])) / (xi[K] - xi[k])
+  cbind(1, z, if (K > 2) matrix(sapply(1:(K - 2), function(k) d(k) - d(K - 1)), nrow = length(z)), deparse.level = 0)
+}
+# Least squares on functions of z, White's rating standardized with the rows' mean and SD.
+fit_key <- function(rows, columns_of) {
+  m <- mean(rating[rows]); s <- sd(rating[rows])
+  X <- function(rs) { z <- (rating[rs] - m) / s; matrix(columns_of(z, m, s), nrow = length(z)) }
+  beta <- least_squares(X(rows), reg_y[rows])
+  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta))
+}
+fit_poly <- function(rows, degree) fit_key(rows, function(z, m, s) poly_columns(z, degree))
+# Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped.
+fit_spline <- function(rows, interior) {
+  kn <- unique(unname(quantile(rating[rows], (0:(interior + 1)) / (interior + 1), type = 7)))
+  c(fit_key(rows, function(z, m, s) spline_columns(z, (kn - m) / s)), list(knots = kn))
+}
+fit_linear <- function(rows) {
+  sc <- scale_of(reg_X, rows)
+  beta <- least_squares(cbind(1, standardize(reg_X, rows, sc)), reg_y[rows])
+  list(beta = beta, scale = sc, params = length(beta), predict = function(rs) signal(beta, standardize(reg_X, rs, sc)))
+}
+fit_knn <- function(rows, k) list(params = length(rows) / k, predict = function(rs) knn_predict(reg_X, reg_y, rows, rs, k)[1, ])
+
+both <- partitions(nrow(acpl), "regression")
+part <- both$part; tune_part <- both$tune; train <- part$train; hold <- part$holdout
+reg_models <- list(deg1 = function(r) fit_poly(r, 1), deg2 = function(r) fit_poly(r, 2), deg3 = function(r) fit_poly(r, 3), deg4 = function(r) fit_poly(r, 4),
+                   spline = function(r) fit_spline(r, knots), linear = fit_linear, knn = function(r) fit_knn(r, reg_k))
+fits <- lapply(reg_models, function(f) f(train))
+
+say("\nPart 2. Regression: the models (seed %d, %d training games)", settings$regression$seed, length(train))
+for (i in names(fits)[1:6]) say("  %-7s %s", i, paste(sprintf("%.4f", fits[[i]]$beta), collapse = " "))
+mine$part2.models <- list(
+  key_input = list(mean = fits$deg1$mean, sd = fits$deg1$sd),
+  polynomials = lapply(1:4, function(d) list(degree = d, beta = fits[[d]]$beta)),
+  spline = list(knots = fits$spline$knots, beta = fits$spline$beta),
+  linear = list(beta_standardized = fits$linear$beta, beta_original_units = original_units(fits$linear$beta, fits$linear$scale)))
+
+say("\nPart 3. Regression: the benchmark (RMSE in centipawns, K = %d)", length(part$folds))
+cv <- sapply(reg_models, function(f) sqrt(mean(sapply(part$folds, function(left) mse(f(estimation(part, left))$predict(left), left)))))
+params <- sapply(fits, function(f) f$params)
+near <- names(cv)[cv <= min(cv) * (1 + tolerance)]
+selected <- near[order(params[near], cv[near])][1]                        # fewest parameters, then lowest error
+degree <- unname(which.min(cv[1:4]))
+rows3 <- lapply(names(fits), function(i) list(id = i, in_sample_rmse = rmse(fits[[i]]$predict(train), train), cv_rmse = cv[[i]],
+                                              holdout_rmse = rmse(fits[[i]]$predict(hold), hold)))      # the holdout rows only report
+for (r in rows3) say("  %-7s parameters %5.1f  in-sample %.4f  cross-validated %.4f  holdout %.4f%s", r$id, params[[r$id]], r$in_sample_rmse, r$cv_rmse, r$holdout_rmse, if (r$id == selected) "  <- selected" else "")
+mine$part3.benchmark <- list(rows = rows3, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
+
+# b <- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
+gradient_descent <- function(d, free, b, eta, tol, max_steps) {
+  fit <- fit_poly(train, d)
+  X <- poly_columns((rating[train] - fit$mean) / fit$sd, d)
+  G <- crossprod(X) / length(train); g0 <- drop(crossprod(X, reg_y[train])) / length(train); q <- mean(reg_y[train]^2)
+  full <- function(b) replace(fit$beta, free, b)
+  cost <- function(b) q - 2 * sum(g0 * full(b)) + drop(full(b) %*% G %*% full(b))
+  grad <- function(b) 2 * (drop(G %*% full(b)) - g0)[free]
+  first <- cost(b); status <- "converged"; steps <- 0
+  while (sqrt(sum(grad(b)^2)) >= tol) {
+    if (steps == max_steps) { status <- "limit"; break }
+    b <- b - eta * grad(b); steps <- steps + 1
+    if (!is.finite(cost(b)) || cost(b) > first * (1 + 1e-9)) { status <- "diverged"; break }
+  }
+  solution <- fit$beta[free]
+  list(status = status, steps = steps, stop = b, cost_at_stop = cost(b), least_squares = solution, cost_min = cost(solution),
+       distance_from_least_squares = sqrt(sum((b - solution)^2)), eta_limit = 1 / max(eigen(G[free, free])$values))
+}
+gd <- list(eta = 0.1, tolerance = 0.001, max_steps = 10000); starts <- list(c(0, 0), c(0, 0))
+if (!is.null(page)) {
+  gd <- page$results$part3.gradient_descent$settings
+  starts <- lapply(page$results$part3.gradient_descent$maps, function(m) unlist(m$start))
+}
+maps <- list(list(d = 1, free = 1:2))                                     # b0 and b1
+if (degree >= 2) maps[[2]] <- list(d = degree, free = 2:3)                # b1 and b2; no second map when degree 1 is optimal
+mine$part3.gradient_descent <- list(maps = lapply(seq_along(maps), function(i) gradient_descent(maps[[i]]$d, maps[[i]]$free, starts[[i]], gd$eta, gd$tolerance, gd$max_steps)))
+for (i in seq_along(maps)) with(mine$part3.gradient_descent$maps[[i]], say("  Gradient descent, degree %d, (b%d, b%d): %s after %d steps at (%.4f, %.4f); least squares (%.4f, %.4f)",
+  as.integer(maps[[i]]$d), maps[[i]]$free[1] - 1L, maps[[i]]$free[2] - 1L, status, as.integer(steps), stop[1], stop[2], least_squares[1], least_squares[2]))
+
+# ---------------------------------------------------------------- Part 4
+# z, z^2, ..., z^degree, with z standardized on the estimation rows and not standardized again.
+key_design <- function(rows, est) poly_columns((rating[rows] - mean(rating[est])) / sd(rating[est]), degree)[, -1, drop = FALSE]
+linear_design <- function(rows, est) standardize(reg_X, rows, scale_of(reg_X, est))
+# predict(estimation rows, rows) gives one row of predictions per grid value. The lowest
+# cross-validated error is the tuned value (the first on a tie).
+reg_curve <- function(grid, predict) {
+  folds <- sapply(tune_part$folds, function(left) apply(predict(estimation(tune_part, left), left), 1, mse, rows = left))
+  cv <- sqrt(rowMeans(folds)); i <- which.min(cv)
+  list(cv_rmse = cv, in_sample_rmse = apply(predict(train, train), 1, rmse, rows = train), tuned_index = i - 1, tuned_value = grid[i],
+       holdout_rmse_tuned = rmse(predict(train, hold)[i, ], hold))
+}
+by_row <- function(items) do.call(rbind, items)
+part4 <- list()
+for (model in c("polynomial", "linear")) for (penalty in c("ridge", "lasso")) {
+  design <- if (model == "polynomial") key_design else linear_design
+  curve <- reg_curve(lambdas, function(est, rows) { Z <- design(rows, est); by_row(lapply(penalized_path(design(est, est), reg_y[est], "lpm", penalty), signal, Z = Z)) })
+  part4[[model]][[penalty]] <- c(curve, list(coefficients = list(by_lambda = penalized_path(design(train, train), reg_y[train], "lpm", penalty))))
+}
+part4$spline <- reg_curve(knot_grid, function(est, rows) by_row(lapply(knot_grid, function(g) fit_spline(est, g)$predict(rows))))
+part4$knn <- reg_curve(reg_k_grid, function(est, rows) knn_predict(reg_X, reg_y, est, rows, reg_k_grid))
+
+say("\nPart 4. Regression: tuning (K = %d)", length(tune_part$folds))
+hold3 <- setNames(sapply(rows3, `[[`, "holdout_rmse"), names(fits)); best_poly <- paste0("deg", degree); zero <- 0
+part4$summary <- lapply(list(c("polynomial", "ridge", best_poly), c("polynomial", "lasso", best_poly), c("spline", NA, "spline"),
+                             c("linear", "ridge", "linear"), c("linear", "lasso", "linear"), c("knn", NA, "knn")), function(m) {
+  cur <- if (is.na(m[2])) part4[[m[1]]] else part4[[m[1]]][[m[2]]]
+  i <- cur$tuned_index + 1; i0 <- if (!is.na(m[2])) 1 else if (m[1] == "spline") match(knots, knot_grid) else match(reg_k, reg_k_grid)
+  after <- if (i == i0) hold3[[m[3]]] else cur$holdout_rmse_tuned
+  say("  %-17s tuned %-9.4g cross-validated %.4f -> %.4f  holdout %.4f -> %.4f", paste(m[1], if (is.na(m[2])) "" else m[2]), cur$tuned_value, cur$cv_rmse[i0], cur$cv_rmse[i], hold3[[m[3]]], after)
+  if (!is.na(m[2])) zero <<- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[3]]]$beta))
+  list(tuned_value = cur$tuned_value, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
+})
+mine$part4.tuning <- part4
+say("  lambda = 0 check: largest difference from least squares %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
+
+# ================================================================ CLASSIFICATION
+games <- read.csv(file.path(root, "data/clean/games.csv"))
+cls_numeric <- c("rating_diff", "avg_rating", "base_seconds", "increment_seconds")
+cls_X <- input_matrix(games, cls_numeric); cls_y <- games$white_win
+accuracy <- function(p, rows) mean((p >= threshold) == (cls_y[rows] == 1))
+# AUC: the chance that a White win gets a higher p than another result, ties counting half.
+auc <- function(p, rows) {
+  win <- cls_y[rows] == 1; n1 <- sum(win); n0 <- sum(!win)
+  (sum(rank(p)[win]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+
+cat("\nPart 5. Classification: the data\n")
+columns <- c("white_win", cls_numeric)
+corr <- unname(cor(games[columns])); share <- mean(cls_y)
+mine$part5.class_balance <- list(classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share))
+mine$part5.summary <- lapply(games[columns], summarize)
+mine$part5.correlation <- list(matrix = lapply(1:5, function(i) corr[i, ]))
+mine$part5.by_class <- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
+say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
+for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
+
+both <- partitions(nrow(games), "classification")
+part <- both$part; tune_part <- both$tune; train <- part$train; hold <- part$holdout
+cls_z <- function(rows, est) standardize(cls_X, rows, scale_of(cls_X, est))
+fit_classifier <- function(rows, model) {
+  if (model == "knn") return(list(params = length(rows) / cls_k, predict = function(rs) knn_predict(cls_X, cls_y, rows, rs, cls_k)[1, ]))
+  fit <- if (model == "lpm") list(beta = least_squares(cbind(1, cls_z(rows, rows)), cls_y[rows]), steps = 0) else newton(cls_z(rows, rows), cls_y[rows], model)
+  c(fit, list(params = length(fit$beta), predict = function(rs) probability(model, signal(fit$beta, cls_z(rs, rows)))))
+}
+cls_models <- c(lpm = "M1 Linear probability model", logit = "M2 Logit", probit = "M3 Probit", knn = "M4 k-nearest neighbors")
+fits <- sapply(names(cls_models), function(m) fit_classifier(train, m), simplify = FALSE)
+
+say("\nPart 6. Classification: the models (seed %d, %d training games, standardized inputs)", settings$classification$seed, length(train))
+say("  %-18s %9s %9s %9s  M2 / M3", "term", "M1", "M2", "M3")
+term_names <- c("(intercept)", cls_numeric, "bullet", "rapid_classical")
+for (j in 1:7) say("  %-18s %9.4f %9.4f %9.4f  %6.2f", term_names[j], fits$lpm$beta[j], fits$logit$beta[j], fits$probit$beta[j], fits$logit$beta[j] / fits$probit$beta[j])
+mine$part6.models <- lapply(fits[1:3], function(f) list(beta_standardized = f$beta, beta_original_units = original_units(f$beta, scale_of(cls_X, train))))
+fitted_lpm <- fits$lpm$predict(train)
+mine$part6.models$lpm <- c(mine$part6.models$lpm, list(fitted_below_0 = sum(fitted_lpm < 0), fitted_above_1 = sum(fitted_lpm > 1), fitted_min = min(fitted_lpm), fitted_max = max(fitted_lpm)))
+say("  M1 fitted values: %d below 0 and %d above 1", sum(fitted_lpm < 0), sum(fitted_lpm > 1))
+for (m in c("logit", "probit")) {
+  ll <- sum(terms_of(m, signal(fits[[m]]$beta, cls_z(train, train)), cls_y[train])$ll)
+  mine$part6.models[[m]] <- c(mine$part6.models[[m]], list(log_likelihood = ll, cost = -ll / length(train), newton = list(iterations = fits[[m]]$steps)))
+  say("  %s: %d Newton-Raphson steps, log-likelihood %.4f", cls_models[[m]], fits[[m]]$steps, ll)
+}
+
+say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold, length(part$folds))
+rows7 <- lapply(names(cls_models), function(m) {
+  left_out <- lapply(part$folds, function(left) fit_classifier(estimation(part, left), m)$predict(left))
+  pooled <- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
+  p_in <- fits[[m]]$predict(train); p_ho <- fits[[m]]$predict(hold)
+  list(id = m, in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(mapply(accuracy, left_out, part$folds)), holdout_accuracy = accuracy(p_ho, hold),
+       in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold))
+})
+cv <- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params <- sapply(fits, function(f) f$params)
+near <- names(cv)[cv >= max(cv) * (1 - tolerance)]
+selected <- near[order(params[near], -cv[near], match(near, names(cv)))][1]
+for (r in rows7) say("  %-28s accuracy: in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
+                     r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  <- selected" else "")
+mine$part7.benchmark <- list(rows = rows7, selected = selected)
+at <- if (is.null(page)) threshold else page$results$part7.holdout$threshold
+win <- cls_y[hold] == 1
+mine$part7.holdout <- list(confusion = lapply(fits, function(f) { p <- f$predict(hold); list(tn = sum(!win & p < at), fp = sum(!win & p >= at), fn = sum(win & p < at), tp = sum(win & p >= at)) }))
+for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
+
+# ---------------------------------------------------------------- Part 8
+# The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest).
+cls_curve <- function(grid, predict) {
+  folds <- sapply(tune_part$folds, function(left) apply(predict(estimation(tune_part, left), left), 1, accuracy, rows = left))
+  cv <- rowMeans(folds); i <- max(which(cv >= max(cv) - 1e-12))
+  p_in <- predict(train, train); p_ho <- predict(train, hold)
+  list(cv_accuracy = cv, in_sample_accuracy = apply(p_in, 1, accuracy, rows = train), in_sample_auc = apply(p_in, 1, auc, rows = train),
+       holdout_accuracy = apply(p_ho, 1, accuracy, rows = hold), holdout_auc = apply(p_ho, 1, auc, rows = hold), tuned_index = i - 1, tuned_value = grid[i])
+}
+part8 <- list()
+for (m in c("lpm", "logit", "probit")) for (penalty in c("ridge", "lasso")) {
+  curve <- cls_curve(lambdas, function(est, rows) { Z <- cls_z(rows, est); by_row(lapply(penalized_path(cls_z(est, est), cls_y[est], m, penalty), function(b) probability(m, signal(b, Z)))) })
+  part8[[m]][[penalty]] <- c(curve, list(coefficients = list(by_lambda = penalized_path(cls_z(train, train), cls_y[train], m, penalty))))
+}
+part8$knn <- cls_curve(cls_k_grid, function(est, rows) knn_predict(cls_X, cls_y, est, rows, cls_k_grid))
+
+say("\nPart 8. Classification: tuning (K = %d)", length(tune_part$folds))
+zero <- 0; before7 <- setNames(rows7, names(cls_models))
+part8$summary <- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit", "ridge"), c("logit", "lasso"), c("probit", "ridge"), c("probit", "lasso"), c("knn", NA)), function(m) {
+  cur <- if (is.na(m[2])) part8[[m[1]]] else part8[[m[1]]][[m[2]]]
+  b <- before7[[m[1]]]; i <- cur$tuned_index + 1; i0 <- if (is.na(m[2])) match(cls_k, cls_k_grid) else 1
+  if (!is.na(m[2])) zero <<- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[1]]]$beta))
+  say("  %-35s tuned %-8.3g cross-validated %.4f -> %.4f  holdout %.4f -> %.4f  holdout AUC %.4f -> %.4f", paste0(cls_models[[m[1]]], if (is.na(m[2])) "" else paste0(", ", m[2])), cur$tuned_value,
+      cur$cv_accuracy[i0], cur$cv_accuracy[i], b$holdout_accuracy, cur$holdout_accuracy[i], b$holdout_auc, cur$holdout_auc[i])
+  list(tuned_value = cur$tuned_value, cv_accuracy_before = cur$cv_accuracy[i0], cv_accuracy_after = cur$cv_accuracy[i], holdout_accuracy_before = b$holdout_accuracy,
+       holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
+})
+mine$part8.tuning <- part8
+say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero <= 1e-8) "passes" else "FAILS")
+
+# ================================================================ SAVE, AND CHECK AGAINST THE PAGE
+if (!is.null(save_to)) {
+  out <- mine
+  out$part3.benchmark$settings <- list(interior_knots = knots, knn_k = reg_k)
+  out$part3.gradient_descent$settings <- gd
+  for (i in seq_along(maps)) out$part3.gradient_descent$maps[[i]]$start <- starts[[i]]
+  out$part7.holdout$threshold <- at
+  saved <- lapply(settings, function(s) list(seed = s$seed, train_share = s$share / 100, k = s$k, leave_one_out = s$k == "n"))
+  jsonlite::write_json(list(source = "scripts/replication.R", settings = saved, results = out), save_to, auto_unbox = TRUE, digits = NA)
+  say("\nSaved to %s", save_to)
+}
+# Walk through this script's results beside the page's, and return every number's difference.
+compare <- function(mine, theirs, path) {
+  if (is.list(mine) && !is.null(names(mine))) return(unlist(lapply(names(mine), function(k) compare(mine[[k]], theirs[[k]], paste0(path, ".", k)))))
+  if (is.list(mine) || length(mine) > 1) {
+    if (length(mine) != length(theirs)) stop(sprintf("%s: %d values here, %d on the page", path, length(mine), length(theirs)))
+    return(unlist(lapply(seq_along(mine), function(i) compare(mine[[i]], theirs[[i]], paste0(path, "[", i, "]")))))
+  }
+  theirs <- unlist(theirs)
+  if (is.null(theirs)) stop(path, " is missing on the page")
+  setNames(if (is.character(mine)) (if (mine == theirs) 0 else Inf) else abs(mine - theirs) / max(abs(theirs), 1e-6), path)
+}
+if (!is.null(page)) {
+  cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
+  passed <- TRUE
+  for (key in names(mine)) {
+    gaps <- compare(mine[[key]], page$results[[key]], key); ok <- max(gaps) < 5e-4; passed <- passed && ok
+    say("  %-24s %5d values  %.1e  %s", key, length(gaps), max(gaps), if (ok) "agrees" else paste("DIFFERS at", names(which.max(gaps))))
+  }
+  cat(if (passed) "Every value agrees with the page to three significant digits.\n" else "Some values DIFFER from the page.\n")
+  quit(status = if (passed) 0 else 1)
+}

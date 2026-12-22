@@ -194,6 +194,19 @@ p, ul, ol, dl { margin: 0 0 1em; }
   letter-spacing: 0.03em;
 }
 
+/* A box for the sentences a reader should not miss, and a small table inside running text. */
+.callout {
+  max-width: var(--measure);
+  margin: 0 0 1em;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.callout > :last-child { margin-bottom: 0; }
+.prose-table { margin: 0 0 1em; }
+
 .note {
   max-width: var(--measure);
   padding-left: 0.875rem;
@@ -844,13 +857,13 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .model-table .seg-row .seg-question { font-weight: 400; color: var(--ink-2); }
 .model-table td.eq { min-width: 15rem; }
 .model-table td.why { min-width: 16rem; }
-.model-table td.why .draft-label { display: block; width: fit-content; margin: 0 0 0.375rem; font-size: 0.75rem; }
 .model-table tbody th[scope="row"] { min-width: 8rem; }
 .eq var, .defs var { font-size: 1.06em; }
 .defs { display: grid; gap: 0.75rem; margin-top: 1.25rem; }
 .defs > * { margin: 0; max-width: var(--measure); }
 .defs .equation { max-width: 100%; margin: 0; font-size: 1rem; }
-.panel > .is-draft { margin-top: 1.5rem; }
+#p2-inputs-note, #p6-coded-note { margin-top: 1.5rem; }
+#p2-inputs-note > h3, #p6-coded-note > h3 { margin-top: 0; }
 
 /* Part 3: the benchmark table, its definitions and the error colors */
 .bench-layout { display: grid; gap: 1rem; }
@@ -1117,22 +1130,36 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-0" aria-labelledby="part-0-title">
   <div class="wrap">
     <h2 id="part-0-title"><span class="part-kicker">Part 0</span>Introduction</h2>
-    <!-- Part 0 content -->
+    <div class="prose intro">
+      <p>This page asks two prediction questions about rated chess games played on Lichess.</p>
+      <h3>Two prediction problems</h3>
+      <div class="callout"><p><strong>Regression.</strong> Predict White's average centipawn loss from the two players' ratings, the clock and the length of the game, in order to decide which games deserve a closer look in a fair-play review.</p></div>
+      <p>Average centipawn loss measures how much White's moves gave away, so a lower value means more accurate play. Very accurate play is suspicious only when compared with what is normal for a player of that strength, and the model supplies that expected value. Mistakes are costly both ways: a missed cheat harms honest opponents, and a wrong accusation harms an honest player.</p>
+      <div class="callout"><p><strong>Classification.</strong> Predict whether White wins from the rating difference, the average rating and the clock, in order to decide which players to pair.</p></div>
+      <p>All of these are known before the first move, so a site could use the expected result to offer balanced games.</p>
+      <h3>How to use this page</h3>
+      <p>Parts 1 to 4 cover the regression and Parts 5 to 8 the classification, in the same four steps: the data, the models, the benchmark and the tuning. Part 9 compares the two and gives a recommendation for each.</p>
+      <ul>
+        <li>Move any control and its panel recomputes. Restore defaults undoes your changes.</li>
+        <li>The seed in Part 3 decides which games train the regression models and which are held out, and it also drives Parts 2 and 4. The seed in Part 7 does the same for Parts 6 and 8.</li>
+        <li>Training games are blue and holdout games are red wherever the two are shown together.</li>
+        <li>Results quoted in the text hold at the default settings. The tables and captions update when you change the seed; the text does not.</li>
+      </ul>
+    </div>
   </div>
 </section>
 
 <section class="part" id="part-1" aria-labelledby="part-1-title">
   <div class="wrap">
     <h2 id="part-1-title"><span class="part-kicker">Part 1 · Regression</span>The data and its descriptive features</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Before any model, look at the data. The data card and the variable table say where the games come from and what each column measures. Three panels then draw them: the distribution explorer shows one variable at a time, the correlation matrix shows how each pair of numeric variables moves together, and the scatter plots one input against white_acpl.</p>
-      <p>Choose a variable in the distribution explorer, then step through the inputs in the scatter with the band averages on. Look for:</p>
+    <div class="prose intro">
+      <p>This part shows the 2,000 analysed games from 1 June 2025 behind the regression. The output is White's average centipawn loss, where lower means more accurate.</p>
+      <p>Choose a variable in the distribution explorer to see its spread, then change the input on the scatter's horizontal axis and keep the band averages on.</p>
+      <p>Look for three things:</p>
       <ul>
-        <li>the shape of white_acpl: where most games sit, and how far the long tail reaches;</li>
-        <li>the input that moves most with white_acpl, and whether its band averages fall on a straight line;</li>
-        <li>two inputs so closely correlated that they carry nearly the same information;</li>
-        <li>games far from the rest, which could pull a fitted line toward them.</li>
+        <li><strong>Which input matters.</strong> White's rating has the strongest correlation with centipawn loss (r = −0.328), so it is the key input. Black's rating is close behind, but the two ratings correlate at 0.93 and carry nearly the same information.</li>
+        <li><strong>Whether the relationship is a straight line.</strong> The band averages fall quickly at low ratings and more slowly through the middle. They rise in the top two bands, but those hold only 14 games.</li>
+        <li><strong>Unusual games.</strong> A few very inaccurate games sit far above the rest, and squared errors give them the most weight.</li>
       </ul>
     </div>
 
@@ -1267,10 +1294,19 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-2" aria-labelledby="part-2-title">
   <div class="wrap">
     <h2 id="part-2-title"><span class="part-kicker">Part 2 · Regression</span>The models in four segments</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 2 sets out the seven candidate models for white_acpl, in four segments. Segments 1 and 2 use only the key input, white_rating; segments 3 and 4 use all six inputs. The table gives each model's equation or rule, how many parameters it estimates or its tuning setting, and the reason for it, which points back to Part 1. Every model is estimated on the training partition chosen in Part 3: change the seed or the training share there, and the estimates here follow.</p>
-      <p>[Your explanation of what a spline is, what a knot is and what controls a spline's flexibility goes here. The instructions ask for it in your own words.]</p>
+    <div class="prose intro">
+      <p>This part lists the seven candidate models in four segments: polynomials of degree 1 to 4 in White's rating, a natural cubic spline in White's rating, a linear regression on all six inputs, and k-nearest neighbors on the same six inputs. The first two segments ask how much curvature the relationship needs, the third what the other inputs add, and the fourth whether a method with no equation does better.</p>
+      <p>There are no controls here: the seed and training share in Part 3 set the training games, and the knot slider there sets the spline. Compare the parameters column, because it shows how flexible each model is.</p>
+      <h3>How k-nearest neighbors predicts</h3>
+      <p>It estimates no coefficients. For each game it finds the <var>k</var> most similar training games and averages their centipawn loss. Similar means the smallest distance across all the inputs, which are standardized first so that no input counts more because of its units.</p>
+      <div class="callout"><p>A small <var>k</var> follows individual games closely (low bias, high variance); a large <var>k</var> averages more of them (higher bias, lower variance).</p></div>
+      <div class="is-draft" id="p2-spline-text">
+        <p class="draft-label">DRAFT placeholder</p>
+        <h3>The spline</h3>
+        <p><strong>What a spline is.</strong> A spline is a curve built from polynomial pieces, each covering its own stretch of the input. The points where the pieces meet are the knots. The pieces here are cubics, joined so that the height, the slope and the curvature all match at every knot, which makes the curve look smooth. A <em>natural</em> spline adds one more rule: beyond the two boundary knots, placed at the lowest and highest training ratings, it continues as a straight line.</p>
+        <p>The number of knots controls the flexibility. Each extra knot adds one parameter and one more place where the curve can change its bend. With no interior knots the spline is a straight line; with too many it starts to follow noise. Position matters too: the interior knots sit at evenly spaced quantiles of the ratings, so there are more of them where there are more games.</p>
+        <p>A polynomial uses one equation for the whole range, so a few games at one end can bend it everywhere. A spline adapts mainly to the games near each piece.</p>
+      </div>
     </div>
 
     <div class="panel" id="p2-models">
@@ -1283,9 +1319,15 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       </div>
       <p class="note" id="p2-knot-note" role="status" hidden></p>
       <div class="defs" id="p2-defs"></div>
-      <div class="prose is-draft" id="p2-inputs-note">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p><strong>The inputs.</strong> The result of the game and Black's accuracy are left out: both are consequences of how White played, so they cannot explain it. n_moves stays in, because the prediction is made after the game ends, when its length is known. Leaving inputs out costs some predictive accuracy. And because the inputs left out are correlated with the ones kept, the coefficients describe associations, not causes.</p>
+      <div class="prose" id="p2-inputs-note">
+        <h3>Note on the inputs</h3>
+        <p><strong>The inputs.</strong> Two variables are left out on purpose.</p>
+        <ul>
+          <li>The result of the game is partly caused by how accurately White played, so using it would explain accuracy with its own effect.</li>
+          <li>Black's accuracy comes from the same game and depends partly on the problems White's play created.</li>
+        </ul>
+        <p>Game length stays in because the prediction is made after the game, which is when a fair-play review happens and the length is known.</p>
+        <div class="callout"><p>Leaving inputs out has a cost: it gives up some predictive accuracy, and because the missing variables are related to the ones kept, the coefficients describe associations, not causes.</p></div>
       </div>
     </div>
   </div>
@@ -1294,10 +1336,29 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-3" aria-labelledby="part-3-title">
   <div class="wrap">
     <h2 id="part-3-title"><span class="part-kicker">Part 3 · Regression</span>Partitioning, cross-validation and the benchmark table</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 3 benchmarks the seven candidates on one partition and one set of folds. The error metric is RMSE, in centipawns: it is in the output's units, and chess players already read accuracy in centipawns. Each model is estimated on the training rows; cross-validation re-estimates it K times, each time leaving one fold out, and selects the model; the holdout rows only report how the selected model does on games it never saw.</p>
-      <p>Set the seed, the training share and K in the first panel, and the number of spline knots in the scatter. Look for the expected in-sample error falling with every added degree while the cross-validated error does not, and press Re-partition data a few times to see whether the ranking holds.</p>
+    <div class="prose intro">
+      <p>This part compares the seven models on one partition of the data. The error metric is root mean squared error (RMSE): it is in centipawns, the same unit as the output, and squaring penalizes large misses most, which suits a review that looks for unusual games.</p>
+      <p>Each partition has one job:</p>
+      <div class="table-wrap prose-table">
+        <table>
+          <thead><tr><th scope="col">Partition</th><th scope="col">Its job</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Training rows</th><td>estimate the models, by minimizing <var>C</var>(<var>β</var>) for the polynomials, the spline and the linear regression. The error on these same rows is the expected in-sample error.</td></tr>
+            <tr><th scope="row">Folds</th><td>split the training rows into K groups. Each group is predicted by a model that never saw it, which estimates the expected out-of-sample error. Only this cross-validated error selects the model.</td></tr>
+            <tr><th scope="row">Holdout rows</th><td>stay out of every choice and give a final check on new games.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Set the seed, the training share and K in the first panel, and the spline's knots beside the scatter. Watch the expected in-sample error fall as the degree rises while the cross-validated error stops improving. Then press Re-partition data a few times to see which results last, and raise the learning rate <var>η</var> to see when gradient descent stops converging.</p>
+      <h3>What the benchmark shows</h3>
+      <p>At the default settings, all seven cross-validated errors lie within one centipawn of each other. Bias and variance explain the order.</p>
+      <ul>
+        <li><strong>Best polynomial against the spline.</strong> Degree 2 has the lowest cross-validated error of the four polynomials (32.22) and also beats the spline (32.27). One bend corrects the bias of a straight line. The spline's two extra parameters lower the expected in-sample error slightly, but they add more variance than they remove bias.</li>
+        <li><strong>Multivariate linear against the best polynomial.</strong> The linear model has the lowest cross-validated error of all seven (32.10). Game length and the clock carry some information that White's rating does not, so bias falls a little. The gain is small because Black's rating mostly repeats White's.</li>
+        <li><strong>k-nearest neighbors against multivariate linear.</strong> With 15 neighbors it has the lowest expected in-sample error (30.60) and the highest cross-validated error (32.67). That gap is the mark of high variance: it fits noise in the training games that does not repeat in new ones.</li>
+      </ul>
+      <div class="callout"><p><strong>The model I would use is degree 1.</strong> Its cross-validated error (32.34) is within 1% of the lowest, and it needs only two parameters. The holdout error (30.14) estimates its expected out-of-sample error. It is below the expected in-sample error (32.30), but that is luck in which games were held out, not a sign that the model does better on new games.</p></div>
+      <p>The seed matters for the details. Over the 20 seeds from 381 to 400, k-nearest neighbors was always last and degree 1 was selected 18 times, while the order in the middle kept changing.</p>
     </div>
     <div data-partition-panel="regression"></div>
 
@@ -1450,10 +1511,17 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-4" aria-labelledby="part-4-title">
   <div class="wrap">
     <h2 id="part-4-title"><span class="part-kicker">Part 4 · Regression</span>Tuning and regularizing each model</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 4 tunes each of the four models on the folds of Part 3 and asks whether tuning lowers the error on games the models never saw. The optimal polynomial and the multivariate linear model get a penalty on the size of their coefficients, ridge or lasso, with its weight <var>λ</var> chosen by cross-validation. The spline's number of interior knots and k-nearest neighbors' <var>k</var> are chosen the same way.</p>
-      <p>Pick a model in the first panel. Look for the cross-validated error falling and then rising as the tuning value moves, and for the vertical line at its lowest point. For the penalized models, drag <var>λ</var> and watch the coefficients shrink and the constraint region close in on the origin of the parameter map. The table at the end compares each model's holdout error before and after tuning.</p>
+    <div class="prose intro">
+      <p>This part tunes each model on the folds of Part 3. The optimal polynomial and the multivariate linear model get a penalty, which adds <var>λ</var> times the size of the coefficients to <var>C</var>(<var>β</var>). Ridge measures size with squares and shrinks every coefficient smoothly; lasso uses absolute values and can set coefficients to exactly zero. The spline's number of interior knots and the number of neighbors <var>k</var> are tuned the same way.</p>
+      <p>Choose a model and a penalty, then drag <var>λ</var>. Look for the setting with the lowest cross-validated error, for the coefficients shrinking as <var>λ</var> grows, and, on the polynomial's map, for the point where the constraint region touches a level curve of <var>C</var>(<var>β</var>).</p>
+      <h3>Did tuning help?</h3>
+      <p>At the default settings, only k-nearest neighbors gained much.</p>
+      <ul>
+        <li><strong>Penalties barely help.</strong> They lower the cross-validated error by less than 0.1 centipawns, and lasso on the polynomial chooses <var>λ</var> = 0, which is no penalty at all. With 1,400 training games and at most eight parameters, there is little variance to remove. On the linear model, lasso drops the increment and the rapid class, the two inputs with the smallest coefficients.</li>
+        <li><strong>The spline</strong> goes from 3 interior knots to 1, with no gain on the holdout. This agrees with Part 3: one bend is enough.</li>
+        <li><strong>k-nearest neighbors gains the most.</strong> Going from 15 to 95 neighbors averages away noise, so variance falls and the cross-validated error drops from 32.67 to 32.01.</li>
+      </ul>
+      <div class="callout"><p><strong>The ranking changed.</strong> By cross-validated error, k-nearest neighbors moves from last to first, and the other three keep their order. I would not switch to it. Its lead over the tuned linear model is only about 0.02 centipawns, its error is the lowest of 101 settings tried on the same folds and so leans optimistic, and it still has the highest holdout error of the four (30.61).</p></div>
     </div>
 
     <div class="panel" id="p4-tune">
@@ -1536,16 +1604,12 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-5" aria-labelledby="part-5-title">
   <div class="wrap">
     <h2 id="part-5-title"><span class="part-kicker">Part 5 · Classification</span>The data and its descriptive features</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 5 looks at the classification data before any model, with the same panels as Part 1. The data card and the variable table say where the games come from and what each column measures, and the class balance gives the accuracy any classifier has to beat. The distribution explorer then shows one variable at a time and the correlation matrix how each pair of numeric variables moves together. Two panels split the games by white_win: histograms of one input for each class, and a scatter of two inputs with each game marked by its class.</p>
-      <p>Look for:</p>
-      <ul>
-        <li>how close the two classes are in size, and how often always predicting the more common class is right;</li>
-        <li>the input whose two histograms differ most between White wins and any other result;</li>
-        <li>inputs so closely correlated that they carry nearly the same information;</li>
-        <li>where in the scatter the two classes mix, and where one of them is more common.</li>
-      </ul>
+    <div class="prose intro">
+      <p>This part shows a separate sample of 2,000 games for the second problem: does White win? Every input is known before the first move.</p>
+      <p>Start with the class balance: White won 48.55% of the games and did not win the other 51.45%.</p>
+      <div class="callout"><p>Always predicting that White does not win is therefore right 51.45% of the time, and any model must beat that baseline.</p></div>
+      <p>Next, choose an input in the histograms by class and a pair of inputs in the scatter. Look for the input that best separates the classes. It is the rating difference, which averages +22.6 points when White wins and −16.1 otherwise.</p>
+      <p>Notice how much the two histograms still overlap, and how many games sit near a difference of zero: matchmaking pairs players of similar strength, which removes most of the signal.</p>
     </div>
 
     <div class="panel" id="p5-card">
@@ -1725,14 +1789,14 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-6" aria-labelledby="part-6-title">
   <div class="wrap">
     <h2 id="part-6-title"><span class="part-kicker">Part 6 · Classification</span>The four models</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 6 sets out the four candidate classifiers for white_win. M1, M2 and M3 combine the six inputs into one signal, <var>η</var>, and differ only in how they turn it into the probability that White wins: M1 uses <var>η</var> itself, M2 the logistic curve and M3 the normal curve. M4, k-nearest neighbors, has no equation: it looks up the most similar training games. Each model predicts a White win when its probability is at least 0.5. All four are estimated on the training partition chosen in Part 7: change the seed or the training share there, and the estimates here follow.</p>
-      <p>Look for:</p>
+    <div class="prose intro">
+      <p>This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal <var>η</var> and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.</p>
+      <p>Switch the estimates table between standardized inputs and original units, and change the seed or training share in Part 7 to re-estimate everything here.</p>
+      <p>At the default settings, look for three things:</p>
       <ul>
-        <li>how much larger the logit coefficients are than the probit ones, and how little their curves differ;</li>
-        <li>how many of M1's fitted values fall below 0 or above 1, where they cannot be probabilities;</li>
-        <li>how the fitted curves compare with the Elo expected score.</li>
+        <li>The linear probability model gives 6 training games a value below 0 or above 1, which cannot be a probability.</li>
+        <li>The logit coefficient on the rating difference is 1.64 times the probit one, and the other ratios are similar, yet the two curves almost coincide. The coefficients differ in scale, not in what they predict.</li>
+        <li>Both curves are flatter than the Elo formula: the same rating advantage raises White's chance of winning by less than Elo's expected score.</li>
       </ul>
     </div>
 
@@ -1745,9 +1809,14 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <table class="stack-table model-table" role="table" aria-labelledby="p6-title" id="p6-table"></table>
       </div>
       <div class="defs" id="p6-defs"></div>
-      <div class="prose is-draft" id="p6-coded-note">
-        <p class="draft-label">DRAFT placeholder</p>
-        <p id="p6-coded-text"></p>
+      <div class="prose" id="p6-coded-note">
+        <h3>Note on coded variables</h3>
+        <p><strong>Coded variables.</strong> The time class is the only input that enters as categories. Bullet, blitz and rapid/classical are labels, and numbering them 1, 2 and 3 would assume that the steps between them are equal.</p>
+        <ul>
+          <li><strong>Time class.</strong> It enters instead as two 0/1 indicators, one for bullet and one for rapid/classical. Blitz, the most common class (907 of 2,000 games), is the baseline; a third indicator would be redundant, because the three always add up to 1.</li>
+          <li><strong>The clock.</strong> The starting time and the increment are amounts of time, so they stay numeric; as categories, the 53 different clock settings would need 52 indicators, 42 of them resting on fewer than 10 games each.</li>
+          <li><strong>The output.</strong> The output is coded 1 for a White win and 0 for any other result, so a draw counts as 0.</li>
+        </ul>
       </div>
     </div>
 
@@ -1840,16 +1909,17 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-7" aria-labelledby="part-7-title">
   <div class="wrap">
     <h2 id="part-7-title"><span class="part-kicker">Part 7 · Classification</span>Partitioning, cross-validation and the benchmark table</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 7 benchmarks the four candidates for white_win on one partition and one set of folds. The metrics are accuracy, the share of games whose result is predicted correctly at the 0.5 threshold, and AUC, the chance that a White win gets a higher predicted probability than a game White did not win. Each model is estimated on the training rows; cross-validation re-estimates it K times, each time leaving one fold out, and selects the model on cross-validated accuracy; the holdout rows only report how the models do on games they never saw.</p>
-      <p>Set the seed, the training share and K in the first panel, and the threshold beside the confusion matrix. Look for:</p>
+    <div class="prose intro">
+      <p>This part compares the four classifiers on one partition, with the same three jobs as in Part 3: training rows estimate, folds select, and holdout rows check. Two metrics are shown:</p>
       <ul>
-        <li>how far each model's in-sample accuracy sits above its cross-validated accuracy;</li>
-        <li>whether AUC ranks the models the way accuracy does;</li>
-        <li>how moving the threshold trades sensitivity for specificity, in the matrix and along the ROC curves;</li>
-        <li>the straight boundaries of M1–M3 beside the irregular one of k-nearest neighbors.</li>
+        <li><strong>Accuracy</strong> is the share of games classified correctly at one threshold, 0.5. It selects the model, because the classes are nearly equal in size and both kinds of mistake cost about the same.</li>
+        <li><strong>AUC</strong> is the chance that a White win gets a higher predicted probability than a game White did not win. It judges the ranking of the games over all thresholds, and 0.5 is no better than chance.</li>
       </ul>
+      <p>Set the seed, the training share and K in the first panel, and move the threshold beside the confusion matrix. Look at how the threshold trades sensitivity against specificity, whether AUC ranks the models as accuracy does, and how the straight boundaries of the first three models compare with the irregular one of k-nearest neighbors.</p>
+      <h3>What the benchmark shows</h3>
+      <div class="callout"><p><strong>The logit is selected</strong> at the default settings, with the highest cross-validated accuracy (55.57%). Cross-validated AUC agrees and gives the same order: logit, probit, linear probability model, k-nearest neighbors. The first three are nearly tied, within 1% of each other and with the same number of parameters.</p></div>
+      <p>k-nearest neighbors repeats its pattern from Part 3: the highest in-sample accuracy (59.50%) and the lowest cross-validated accuracy (52.00%), a sign of high variance.</p>
+      <p>The signal is weak. The logit is right on 56.83% of the holdout games, so its expected out-of-sample error is about 43% of games misclassified, only a few points better than the 51.45% baseline. The choice of model also depends on the seed: over seeds 381 to 400, each of the four was selected at least once. The safer conclusion is that the three linear-signal models are equally good, not that the logit is best.</p>
     </div>
     <div data-partition-panel="classification"></div>
 
@@ -1957,10 +2027,17 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-8" aria-labelledby="part-8-title">
   <div class="wrap">
     <h2 id="part-8-title"><span class="part-kicker">Part 8 · Classification</span>Tuning and regularizing each model</h2>
-    <div class="prose intro is-draft">
-      <p class="draft-label">DRAFT placeholder</p>
-      <p>Part 8 tunes each of the four classifiers on the folds of Part 7 and asks whether tuning raises the accuracy on games the models never saw. M1, M2 and M3 get a penalty on the size of their coefficients, ridge or lasso, with its weight <var>λ</var> chosen by cross-validation. M4's <var>k</var> is chosen the same way.</p>
-      <p>Pick a model in the first panel. Look for the cross-validated accuracy rising and then falling as the tuning value moves, and for the vertical line at its highest point. For the penalized models, drag <var>λ</var> and watch the coefficients shrink. The table at the end compares each model's holdout accuracy and AUC before and after tuning.</p>
+    <div class="prose intro">
+      <p>This part tunes each classifier on the folds of Part 7. The linear probability model, the logit and the probit get a ridge or lasso penalty with weight <var>λ</var>, and k-nearest neighbors gets its number of neighbors <var>k</var>.</p>
+      <p>Choose a model and a penalty, then drag <var>λ</var> or <var>k</var>. The accuracy curves move in steps because accuracy counts whole games. Look for the coefficients that lasso sets to zero, and check in the last table whether a gain in cross-validation survives on the holdout.</p>
+      <h3>Did tuning help?</h3>
+      <p>Not reliably. At the default settings:</p>
+      <ul>
+        <li><strong>Lasso looks best in cross-validation and does worse on the holdout.</strong> It lifts the logit from 55.57% to 56.36% in cross-validation, then gets 7 fewer of the 600 holdout games right. It keeps only the rating difference and the bullet indicator, so the other inputs add little.</li>
+        <li><strong>Ridge changes almost nothing.</strong> The logit and the probit each gain 2 holdout games, and the linear probability model gains none.</li>
+        <li><strong>k-nearest neighbors</strong> goes from 25 to 69 neighbors. Its cross-validated accuracy rises from 52.00% to 55.00%, but its holdout accuracy stays the same.</li>
+      </ul>
+      <div class="callout"><p><strong>The ranking did not change.</strong> The best of many settings tried on the same folds is partly the luckiest one, so tuned cross-validated accuracy leans optimistic. The holdout games played no part in tuning, and they show no dependable gain.</p></div>
     </div>
 
     <div class="panel" id="p8-tune">
@@ -2047,7 +2124,27 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-9" aria-labelledby="part-9-title">
   <div class="wrap">
     <h2 id="part-9-title"><span class="part-kicker">Part 9</span>Closing comparison and recommendations</h2>
-    <!-- Part 9 content -->
+    <div class="prose intro">
+      <h3>What the two tasks had in common</h3>
+      <p>Both followed the same procedure: estimate on training rows, select by cross-validation, and check once on a holdout. Both gave the same lesson.</p>
+      <p>Simple models did as well as flexible ones, because the relationships are close to linear and the noise is large, so extra flexibility added more variance than it removed bias. k-nearest neighbors showed this most clearly, with the best in-sample results and the worst cross-validated results before tuning. Tuning added little that lasted on the holdout.</p>
+      <h3>What differed</h3>
+      <ul>
+        <li><strong>The error measure.</strong> The regression measures how far each prediction misses, in centipawns. The classification counts how often the predicted class is wrong.</li>
+        <li><strong>Thresholds.</strong> Accuracy depends on one threshold, while AUC covers all of them. The regression has no threshold to choose.</li>
+        <li><strong>Timing.</strong> The regression predicts after the game, so it can use the game's length. The classification predicts before the first move, so it has less to work with.</li>
+      </ul>
+      <h3>Recommendations</h3>
+      <div class="callout"><p><strong>Fair-play review: use the straight line in White's rating.</strong> It is within 1% of the lowest cross-validated error in Part 3 with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.</p></div>
+      <div class="callout"><p><strong>Pairing: use the logit without a penalty.</strong> It was selected in Part 7, its predictions always lie between 0 and 1, and no tuned version was dependably better. Use the probability rather than the yes-or-no prediction: a value near 0.5 marks a balanced game, which is what pairing needs.</p></div>
+      <h3>Limits</h3>
+      <ul>
+        <li>The regression describes analysed games only, about 9% of rated games. They may differ from games nobody chose to analyse.</li>
+        <li>Matchmaking already pairs similar ratings, so little signal is left for predicting a winner. The model could do better on uneven pairings, but this sample has few of them.</li>
+        <li>Both samples come from part of one day on one site.</li>
+        <li>The fitted curves in Part 6 are flatter than the Elo formula, but the two are not the same quantity: Elo counts a draw as half a point, this model counts it as no win, and Lichess ratings are not Elo ratings.</li>
+      </ul>
+    </div>
   </div>
 </section>
 
@@ -2063,11 +2160,1136 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     </div>
     <details class="script">
       <summary>R replication script</summary>
-      <pre><code id="script-r"></code></pre>
+      <pre><code id="script-r"># Reproduce the results shown in index.html, outside the browser.
+#
+# Regression (Parts 1-4): predict White's average centipawn loss, white_acpl.
+# Classification (Parts 5-8): predict whether White wins, white_win.
+#
+#   Rscript scripts/replication.R [partition.csv] [results.json] [--save r.json]
+#
+# The two files are optional and come from the buttons at the end of the page.
+# - partition.csv: the training rows and folds. The script loads them, rebuilds the same
+#   partition from the seed, and stops if the two differ. Without a path it looks for
+#   data/check/partition.csv; without that file it uses the partition rebuilt from the seed.
+# - results.json: every value on the page, to compare with this script's.
+# The seed, training share and K come from these files, and are the page's defaults without them.
+# --save writes this script's results in the format of results.json, so that
+# "python3 scripts/replication.py r.json" compares Python with R.
+# The data are data/clean/acpl.csv and data/clean/games.csv.
+#
+# Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
+# Rows are numbered from 1 here and in the page's downloads.
+
+args &lt;- commandArgs(trailingOnly = TRUE)
+file_arg &lt;- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
+root &lt;- if (length(file_arg)) dirname(dirname(normalizePath(file_arg[1]))) else "."
+
+# ---------------------------------------------------------------- settings
+settings &lt;- list(regression = list(seed = 381, share = 70, k = 5),        # share in percent; k folds, or "n" for leave-one-out
+                 classification = list(seed = 381, share = 70, k = 5))
+knots &lt;- 3; reg_k &lt;- 15                    # the spline's interior knots and segment 4's k
+cls_k &lt;- 25; threshold &lt;- 0.5              # M4's k; predict a White win when p &gt;= threshold
+tolerance &lt;- 0.01                          # selection: within 1% of the best, prefer fewer parameters
+tune_loo_k &lt;- 10                           # folds for tuning when the benchmark uses leave-one-out
+lambdas &lt;- c(0, signif(10^((0:50) / 10 - 3), 12))                         # 0, then 0.001 to 100
+knot_grid &lt;- 0:5
+reg_k_grid &lt;- seq(1, 201, by = 2)
+cls_k_grid &lt;- seq(1, 75, by = 2)
+
+save_at &lt;- match("--save", args)
+save_to &lt;- if (is.na(save_at)) NULL else args[save_at + 1]
+files &lt;- if (is.na(save_at)) args else args[-c(save_at, save_at + 1)]
+json_file &lt;- grep("[.]json$", files, value = TRUE); csv_file &lt;- grep("[.]csv$", files, value = TRUE)
+page &lt;- NULL
+if (length(json_file)) {
+  page &lt;- jsonlite::fromJSON(json_file[1], simplifyVector = FALSE)
+  for (task in names(page$settings)) {
+    s &lt;- page$settings[[task]]
+    settings[[task]] &lt;- list(seed = s$seed, share = round(100 * s$train_share), k = if (s$leave_one_out) "n" else s$k)
+  }
+  knots &lt;- page$results$part3.benchmark$settings$interior_knots
+  reg_k &lt;- page$results$part3.benchmark$settings$knn_k
+}
+export &lt;- NULL
+if (!length(csv_file) &amp;&amp; file.exists(file.path(root, "data/check/partition.csv"))) csv_file &lt;- file.path(root, "data/check/partition.csv")
+if (length(csv_file)) {
+  export &lt;- split(read.csv(csv_file[1]), ~task)
+  for (task in names(export)) {
+    e &lt;- export[[task]]
+    found &lt;- list(seed = e$seed[1], share = round(100 * e$train_share[1]), k = if (e$k[1] == nrow(e)) "n" else e$k[1])
+    if (!is.null(page) &amp;&amp; !isTRUE(all.equal(found, settings[[task]]))) stop(csv_file[1], " was exported at other ", task, " settings than ", json_file[1], ". Download both again.")
+    settings[[task]] &lt;- found
+  }
+}
+mine &lt;- list()                             # this script's results, under the page's own keys
+say &lt;- function(...) cat(sprintf(...), "\n", sep = "")
+
+# ---------------------------------------------------------------- partition and folds
+# The page's random numbers: mulberry32, a 32-bit generator. R has no unsigned 32-bit
+# integers, so they are kept as doubles and combined in 16-bit halves.
+two32 &lt;- 4294967296
+bits &lt;- function(f, a, b) f(a %/% 65536, b %/% 65536) * 65536 + f(a %% 65536, b %% 65536)
+xor32 &lt;- function(a, b) bits(bitwXor, a, b)
+or32 &lt;- function(a, b) bits(bitwOr, a, b)
+times32 &lt;- function(a, b) ((((a %/% 65536) * b) %% 65536) * 65536 + (a %% 65536) * b) %% two32
+mulberry32 &lt;- function(seed) {
+  a &lt;- seed %% two32
+  function() {
+    a &lt;&lt;- (a + 1831565813) %% two32                                       # 0x6D2B79F5
+    t &lt;- times32(xor32(a, a %/% 2^15), or32(a, 1))
+    t &lt;- xor32((t + times32(xor32(t, t %/% 2^7), or32(t, 61))) %% two32, t)
+    xor32(t, t %/% 2^14) / two32
+  }
+}
+shuffle &lt;- function(items, rng) {                                         # Fisher-Yates, from the last item down
+  for (i in length(items):2) {
+    j &lt;- floor(rng() * i) + 1
+    items[c(i, j)] &lt;- items[c(j, i)]
+  }
+  items
+}
+# The first share of the shuffled rows train. The same stream then shuffles the training rows,
+# which are dealt into folds like cards.
+make_partition &lt;- function(n, seed, share, k) {
+  rng &lt;- mulberry32(seed)
+  order &lt;- shuffle(1:n, rng)
+  n_train &lt;- floor(n * share / 100 + 0.5)
+  train &lt;- sort(order[1:n_train])
+  dealt &lt;- if (k == "n") train else shuffle(train, rng)
+  count &lt;- if (k == "n") n_train else k
+  list(train = train, holdout = sort(order[(n_train + 1):n]), folds = lapply(1:count, function(f) sort(dealt[seq(f, n_train, by = count)])))
+}
+partitions &lt;- function(n, task) {                                         # the benchmark's partition, and the one for tuning
+  s &lt;- settings[[task]]
+  part &lt;- make_partition(n, s$seed, s$share, s$k)
+  if (!is.null(export)) {                                                 # the partition exported from the page
+    e &lt;- export[[task]]
+    loaded &lt;- list(train = sort(e$row), holdout = setdiff(1:n, e$row), folds = lapply(1:max(e$fold), function(f) sort(e$row[e$fold == f])))
+    if (!isTRUE(all.equal(loaded, part))) stop(csv_file[1], ": the ", task, " rows or folds differ from the partition rebuilt from seed ", s$seed)
+    part &lt;- loaded
+    say("Partition, %s: %d training rows in %d folds loaded from %s; they match the partition rebuilt from seed %d", task, length(part$train), length(part$folds), basename(csv_file[1]), s$seed)
+  } else say("Partition, %s: rebuilt from seed %d (no partition.csv)", task, s$seed)
+  list(part = part, tune = if (s$k == "n") make_partition(n, s$seed, s$share, tune_loo_k) else part)
+}
+estimation &lt;- function(part, left) setdiff(part$train, left)              # fold rows left out: estimate on the others
+
+# ---------------------------------------------------------------- shared tools
+summarize &lt;- function(x) list(n = length(x), mean = mean(x), median = median(x), sd = sd(x), min = min(x), max = max(x))
+least_squares &lt;- function(X, y, w = rep(1, length(y))) unname(qr.solve(X * sqrt(w), y * sqrt(w)))
+
+# b0 + sum of slope x input, one input at a time and the intercept last, as on the page. Do not
+# replace this with a matrix product: it can round two identical rows differently, which breaks
+# exact ties between games and moves an AUC in the fifth decimal.
+signal &lt;- function(b, Z) {
+  s &lt;- numeric(nrow(Z))
+  for (j in seq_len(ncol(Z))) s &lt;- s + b[j + 1] * Z[, j]
+  b[1] + s
+}
+
+# A task's inputs, with time_class as two indicators (blitz is the baseline). They are
+# standardized with the mean and SD (n - 1) of the rows a model is estimated on.
+input_matrix &lt;- function(data, numeric) unname(cbind(as.matrix(data[numeric]), data$time_class == "bullet", data$time_class == "rapid_classical") * 1)
+scale_of &lt;- function(X, rows) list(mean = colMeans(X[rows, ]), sd = apply(X[rows, ], 2, sd))
+standardize &lt;- function(X, rows, sc) t((t(X[rows, , drop = FALSE]) - sc$mean) / sc$sd)
+original_units &lt;- function(b, sc) c(b[1] - sum(b[-1] * sc$mean / sc$sd), b[-1] / sc$sd)
+
+# k-nearest neighbors for every k in ks: the mean output of the k closest estimation rows. The
+# distance uses the raw differences divided by each input's SD, so rows equally far from a game
+# tie exactly; a tie goes to the row that comes first in the data. One row of the result per k.
+knn_predict &lt;- function(X, y, est, rows, ks) {
+  E &lt;- X[est, ]; inv &lt;- 1 / apply(E, 2, sd); ks &lt;- pmin(ks, length(est))
+  out &lt;- vapply(rows, function(i) {
+    d &lt;- numeric(length(est))
+    for (j in seq_len(ncol(E))) d &lt;- d + ((E[, j] - X[i, j]) * inv[j])^2
+    cumsum(y[est][order(d)])[ks] / ks                                     # order() keeps tied rows in data order
+  }, numeric(length(ks)))
+  matrix(out, nrow = length(ks))
+}
+
+# Ridge: minimize (1/n) sum w (yc - Xc b)^2 + lam sum b^2, which is least squares with p extra
+# rows sqrt(n lam) I.
+ridge &lt;- function(Xc, yc, w, lam) {
+  if (lam == 0) return(least_squares(Xc, yc, w))
+  p &lt;- ncol(Xc)
+  least_squares(rbind(Xc, sqrt(nrow(Xc) * lam) * diag(p)), c(yc, numeric(p)), c(w, rep(1, p)))
+}
+# Lasso: minimize (1/n) sum w (yc - Xc b)^2 + lam sum |b| by coordinate descent.
+lasso &lt;- function(Xc, yc, w, lam, b) {
+  S &lt;- crossprod(Xc * w, Xc) / nrow(Xc); s &lt;- drop(crossprod(Xc * w, yc)) / nrow(Xc)
+  for (sweep in 1:100000) {
+    moved &lt;- 0
+    for (j in seq_along(b)) {
+      u &lt;- s[j] - sum(S[, j] * b) + S[j, j] * b[j]
+      v &lt;- sign(u) * max(abs(u) - lam / 2, 0) / S[j, j]
+      moved &lt;- max(moved, abs(v - b[j])); b[j] &lt;- v
+    }
+    if (moved &lt;= 1e-12) return(b)
+  }
+  stop("coordinate descent did not converge")
+}
+# One penalized (weighted) least-squares problem. The intercept is not penalized: center the
+# columns and the output, solve for the slopes, then give the intercept its best value.
+penalized_step &lt;- function(Z, y, w, lam, penalty, start) {
+  xbar &lt;- colSums(w * Z) / sum(w); ybar &lt;- sum(w * y) / sum(w)
+  Xc &lt;- t(t(Z) - xbar)
+  b &lt;- if (penalty == "ridge") ridge(Xc, y - ybar, w, lam) else lasso(Xc, y - ybar, w, lam, start)
+  c(ybar - sum(b * xbar), b)
+}
+
+# ---------------------------------------------------------------- logit and probit
+# Each game's log-likelihood, its slope and minus its second derivative in eta.
+terms_of &lt;- function(link, eta, y) {
+  if (link == "logit") {
+    p &lt;- plogis(eta)
+    return(list(ll = ifelse(y == 1, plogis(eta, log.p = TRUE), plogis(-eta, log.p = TRUE)), s = y - p, w = p * (1 - p)))
+  }
+  q &lt;- 2 * y - 1
+  log_p &lt;- pnorm(q * eta, log.p = TRUE)
+  lam &lt;- q * exp(dnorm(eta, log = TRUE) - log_p)
+  list(ll = log_p, s = lam, w = lam * (lam + eta))
+}
+probability &lt;- function(model, eta) switch(model, lpm = eta, logit = plogis(eta), probit = pnorm(eta))
+
+# Newton-Raphson on C(b) = -(1/n) log-likelihood, plus lam sum b^2 or lam sum |b|. Each step is a
+# weighted least-squares problem on the working response, with 2 lam in place of lam because the
+# second-order approximation carries a factor 1/2. A step that would raise the cost is halved.
+# Stops after the first step that moves no coefficient by 1e-8.
+newton &lt;- function(Z, y, link, lam = 0, penalty = "ridge", b = numeric(ncol(Z) + 1)) {
+  cost &lt;- function(b) -mean(terms_of(link, signal(b, Z), y)$ll) + lam * sum(if (penalty == "ridge") b[-1]^2 else abs(b[-1]))
+  for (step in 1:100) {
+    eta &lt;- signal(b, Z); t &lt;- terms_of(link, eta, y)
+    target &lt;- penalized_step(Z, eta + t$s / t$w, t$w, 2 * lam, penalty, b[-1])
+    move &lt;- 1; old &lt;- cost(b)
+    while (cost(b + move * (target - b)) &gt; old + 1e-12 &amp;&amp; move &gt; 2^-20) move &lt;- move / 2
+    new &lt;- if (move == 1) target else b + move * (target - b)
+    change &lt;- max(abs(new - b)); b &lt;- new
+    if (change &lt; 1e-8) return(list(beta = b, steps = step))
+  }
+  stop("Newton-Raphson did not converge")
+}
+
+# The coefficients at every lambda, from the largest down, each fit starting from the one before.
+# "lpm" is any linear model: its cost is the mean squared error.
+penalized_path &lt;- function(Z, y, model, penalty) {
+  path &lt;- vector("list", length(lambdas)); b &lt;- numeric(ncol(Z) + 1)
+  for (i in length(lambdas):1) {
+    b &lt;- if (model == "lpm") penalized_step(Z, y, rep(1, length(y)), lambdas[i], penalty, b[-1]) else newton(Z, y, model, lambdas[i], penalty, b)$beta
+    path[[i]] &lt;- b
+  }
+  path
+}
+
+# ================================================================ REGRESSION
+acpl &lt;- read.csv(file.path(root, "data/clean/acpl.csv"))
+reg_numeric &lt;- c("white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds")
+reg_X &lt;- input_matrix(acpl, reg_numeric); reg_y &lt;- acpl$white_acpl; rating &lt;- acpl$white_rating
+mse &lt;- function(pred, rows) mean((pred - reg_y[rows])^2)
+rmse &lt;- function(pred, rows) sqrt(mse(pred, rows))
+
+cat("Part 1. Regression: the data\n")
+columns &lt;- c("white_acpl", reg_numeric)
+corr &lt;- unname(cor(acpl[columns]))
+mine$part1.summary &lt;- lapply(acpl[columns], summarize)
+mine$part1.correlation &lt;- list(matrix = lapply(1:6, function(i) corr[i, ]))
+for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
+
+# ---------------------------------------------------------------- the models of Part 2
+poly_columns &lt;- function(z, degree) outer(z, 0:degree, "^")
+# The natural cubic spline basis (Elements of Statistical Learning, eq. 5.4-5.5).
+spline_columns &lt;- function(z, xi) {
+  K &lt;- length(xi)
+  cube &lt;- function(u) pmax(u, 0)^3
+  d &lt;- function(k) (cube(z - xi[k]) - cube(z - xi[K])) / (xi[K] - xi[k])
+  cbind(1, z, if (K &gt; 2) matrix(sapply(1:(K - 2), function(k) d(k) - d(K - 1)), nrow = length(z)), deparse.level = 0)
+}
+# Least squares on functions of z, White's rating standardized with the rows' mean and SD.
+fit_key &lt;- function(rows, columns_of) {
+  m &lt;- mean(rating[rows]); s &lt;- sd(rating[rows])
+  X &lt;- function(rs) { z &lt;- (rating[rs] - m) / s; matrix(columns_of(z, m, s), nrow = length(z)) }
+  beta &lt;- least_squares(X(rows), reg_y[rows])
+  list(beta = beta, mean = m, sd = s, params = length(beta), predict = function(rs) drop(X(rs) %*% beta))
+}
+fit_poly &lt;- function(rows, degree) fit_key(rows, function(z, m, s) poly_columns(z, degree))
+# Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped.
+fit_spline &lt;- function(rows, interior) {
+  kn &lt;- unique(unname(quantile(rating[rows], (0:(interior + 1)) / (interior + 1), type = 7)))
+  c(fit_key(rows, function(z, m, s) spline_columns(z, (kn - m) / s)), list(knots = kn))
+}
+fit_linear &lt;- function(rows) {
+  sc &lt;- scale_of(reg_X, rows)
+  beta &lt;- least_squares(cbind(1, standardize(reg_X, rows, sc)), reg_y[rows])
+  list(beta = beta, scale = sc, params = length(beta), predict = function(rs) signal(beta, standardize(reg_X, rs, sc)))
+}
+fit_knn &lt;- function(rows, k) list(params = length(rows) / k, predict = function(rs) knn_predict(reg_X, reg_y, rows, rs, k)[1, ])
+
+both &lt;- partitions(nrow(acpl), "regression")
+part &lt;- both$part; tune_part &lt;- both$tune; train &lt;- part$train; hold &lt;- part$holdout
+reg_models &lt;- list(deg1 = function(r) fit_poly(r, 1), deg2 = function(r) fit_poly(r, 2), deg3 = function(r) fit_poly(r, 3), deg4 = function(r) fit_poly(r, 4),
+                   spline = function(r) fit_spline(r, knots), linear = fit_linear, knn = function(r) fit_knn(r, reg_k))
+fits &lt;- lapply(reg_models, function(f) f(train))
+
+say("\nPart 2. Regression: the models (seed %d, %d training games)", settings$regression$seed, length(train))
+for (i in names(fits)[1:6]) say("  %-7s %s", i, paste(sprintf("%.4f", fits[[i]]$beta), collapse = " "))
+mine$part2.models &lt;- list(
+  key_input = list(mean = fits$deg1$mean, sd = fits$deg1$sd),
+  polynomials = lapply(1:4, function(d) list(degree = d, beta = fits[[d]]$beta)),
+  spline = list(knots = fits$spline$knots, beta = fits$spline$beta),
+  linear = list(beta_standardized = fits$linear$beta, beta_original_units = original_units(fits$linear$beta, fits$linear$scale)))
+
+say("\nPart 3. Regression: the benchmark (RMSE in centipawns, K = %d)", length(part$folds))
+cv &lt;- sapply(reg_models, function(f) sqrt(mean(sapply(part$folds, function(left) mse(f(estimation(part, left))$predict(left), left)))))
+params &lt;- sapply(fits, function(f) f$params)
+near &lt;- names(cv)[cv &lt;= min(cv) * (1 + tolerance)]
+selected &lt;- near[order(params[near], cv[near])][1]                        # fewest parameters, then lowest error
+degree &lt;- unname(which.min(cv[1:4]))
+rows3 &lt;- lapply(names(fits), function(i) list(id = i, in_sample_rmse = rmse(fits[[i]]$predict(train), train), cv_rmse = cv[[i]],
+                                              holdout_rmse = rmse(fits[[i]]$predict(hold), hold)))      # the holdout rows only report
+for (r in rows3) say("  %-7s parameters %5.1f  in-sample %.4f  cross-validated %.4f  holdout %.4f%s", r$id, params[[r$id]], r$in_sample_rmse, r$cv_rmse, r$holdout_rmse, if (r$id == selected) "  &lt;- selected" else "")
+mine$part3.benchmark &lt;- list(rows = rows3, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
+
+# b &lt;- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
+gradient_descent &lt;- function(d, free, b, eta, tol, max_steps) {
+  fit &lt;- fit_poly(train, d)
+  X &lt;- poly_columns((rating[train] - fit$mean) / fit$sd, d)
+  G &lt;- crossprod(X) / length(train); g0 &lt;- drop(crossprod(X, reg_y[train])) / length(train); q &lt;- mean(reg_y[train]^2)
+  full &lt;- function(b) replace(fit$beta, free, b)
+  cost &lt;- function(b) q - 2 * sum(g0 * full(b)) + drop(full(b) %*% G %*% full(b))
+  grad &lt;- function(b) 2 * (drop(G %*% full(b)) - g0)[free]
+  first &lt;- cost(b); status &lt;- "converged"; steps &lt;- 0
+  while (sqrt(sum(grad(b)^2)) &gt;= tol) {
+    if (steps == max_steps) { status &lt;- "limit"; break }
+    b &lt;- b - eta * grad(b); steps &lt;- steps + 1
+    if (!is.finite(cost(b)) || cost(b) &gt; first * (1 + 1e-9)) { status &lt;- "diverged"; break }
+  }
+  solution &lt;- fit$beta[free]
+  list(status = status, steps = steps, stop = b, cost_at_stop = cost(b), least_squares = solution, cost_min = cost(solution),
+       distance_from_least_squares = sqrt(sum((b - solution)^2)), eta_limit = 1 / max(eigen(G[free, free])$values))
+}
+gd &lt;- list(eta = 0.1, tolerance = 0.001, max_steps = 10000); starts &lt;- list(c(0, 0), c(0, 0))
+if (!is.null(page)) {
+  gd &lt;- page$results$part3.gradient_descent$settings
+  starts &lt;- lapply(page$results$part3.gradient_descent$maps, function(m) unlist(m$start))
+}
+maps &lt;- list(list(d = 1, free = 1:2))                                     # b0 and b1
+if (degree &gt;= 2) maps[[2]] &lt;- list(d = degree, free = 2:3)                # b1 and b2; no second map when degree 1 is optimal
+mine$part3.gradient_descent &lt;- list(maps = lapply(seq_along(maps), function(i) gradient_descent(maps[[i]]$d, maps[[i]]$free, starts[[i]], gd$eta, gd$tolerance, gd$max_steps)))
+for (i in seq_along(maps)) with(mine$part3.gradient_descent$maps[[i]], say("  Gradient descent, degree %d, (b%d, b%d): %s after %d steps at (%.4f, %.4f); least squares (%.4f, %.4f)",
+  as.integer(maps[[i]]$d), maps[[i]]$free[1] - 1L, maps[[i]]$free[2] - 1L, status, as.integer(steps), stop[1], stop[2], least_squares[1], least_squares[2]))
+
+# ---------------------------------------------------------------- Part 4
+# z, z^2, ..., z^degree, with z standardized on the estimation rows and not standardized again.
+key_design &lt;- function(rows, est) poly_columns((rating[rows] - mean(rating[est])) / sd(rating[est]), degree)[, -1, drop = FALSE]
+linear_design &lt;- function(rows, est) standardize(reg_X, rows, scale_of(reg_X, est))
+# predict(estimation rows, rows) gives one row of predictions per grid value. The lowest
+# cross-validated error is the tuned value (the first on a tie).
+reg_curve &lt;- function(grid, predict) {
+  folds &lt;- sapply(tune_part$folds, function(left) apply(predict(estimation(tune_part, left), left), 1, mse, rows = left))
+  cv &lt;- sqrt(rowMeans(folds)); i &lt;- which.min(cv)
+  list(cv_rmse = cv, in_sample_rmse = apply(predict(train, train), 1, rmse, rows = train), tuned_index = i - 1, tuned_value = grid[i],
+       holdout_rmse_tuned = rmse(predict(train, hold)[i, ], hold))
+}
+by_row &lt;- function(items) do.call(rbind, items)
+part4 &lt;- list()
+for (model in c("polynomial", "linear")) for (penalty in c("ridge", "lasso")) {
+  design &lt;- if (model == "polynomial") key_design else linear_design
+  curve &lt;- reg_curve(lambdas, function(est, rows) { Z &lt;- design(rows, est); by_row(lapply(penalized_path(design(est, est), reg_y[est], "lpm", penalty), signal, Z = Z)) })
+  part4[[model]][[penalty]] &lt;- c(curve, list(coefficients = list(by_lambda = penalized_path(design(train, train), reg_y[train], "lpm", penalty))))
+}
+part4$spline &lt;- reg_curve(knot_grid, function(est, rows) by_row(lapply(knot_grid, function(g) fit_spline(est, g)$predict(rows))))
+part4$knn &lt;- reg_curve(reg_k_grid, function(est, rows) knn_predict(reg_X, reg_y, est, rows, reg_k_grid))
+
+say("\nPart 4. Regression: tuning (K = %d)", length(tune_part$folds))
+hold3 &lt;- setNames(sapply(rows3, `[[`, "holdout_rmse"), names(fits)); best_poly &lt;- paste0("deg", degree); zero &lt;- 0
+part4$summary &lt;- lapply(list(c("polynomial", "ridge", best_poly), c("polynomial", "lasso", best_poly), c("spline", NA, "spline"),
+                             c("linear", "ridge", "linear"), c("linear", "lasso", "linear"), c("knn", NA, "knn")), function(m) {
+  cur &lt;- if (is.na(m[2])) part4[[m[1]]] else part4[[m[1]]][[m[2]]]
+  i &lt;- cur$tuned_index + 1; i0 &lt;- if (!is.na(m[2])) 1 else if (m[1] == "spline") match(knots, knot_grid) else match(reg_k, reg_k_grid)
+  after &lt;- if (i == i0) hold3[[m[3]]] else cur$holdout_rmse_tuned
+  say("  %-17s tuned %-9.4g cross-validated %.4f -&gt; %.4f  holdout %.4f -&gt; %.4f", paste(m[1], if (is.na(m[2])) "" else m[2]), cur$tuned_value, cur$cv_rmse[i0], cur$cv_rmse[i], hold3[[m[3]]], after)
+  if (!is.na(m[2])) zero &lt;&lt;- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[3]]]$beta))
+  list(tuned_value = cur$tuned_value, cv_before = cur$cv_rmse[i0], cv_after = cur$cv_rmse[i], holdout_before = hold3[[m[3]]], holdout_after = after)
+})
+mine$part4.tuning &lt;- part4
+say("  lambda = 0 check: largest difference from least squares %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
+
+# ================================================================ CLASSIFICATION
+games &lt;- read.csv(file.path(root, "data/clean/games.csv"))
+cls_numeric &lt;- c("rating_diff", "avg_rating", "base_seconds", "increment_seconds")
+cls_X &lt;- input_matrix(games, cls_numeric); cls_y &lt;- games$white_win
+accuracy &lt;- function(p, rows) mean((p &gt;= threshold) == (cls_y[rows] == 1))
+# AUC: the chance that a White win gets a higher p than another result, ties counting half.
+auc &lt;- function(p, rows) {
+  win &lt;- cls_y[rows] == 1; n1 &lt;- sum(win); n0 &lt;- sum(!win)
+  (sum(rank(p)[win]) - n1 * (n1 + 1) / 2) / (n1 * n0)
+}
+
+cat("\nPart 5. Classification: the data\n")
+columns &lt;- c("white_win", cls_numeric)
+corr &lt;- unname(cor(games[columns])); share &lt;- mean(cls_y)
+mine$part5.class_balance &lt;- list(classes = list(list(games = sum(cls_y), share = share), list(games = sum(1 - cls_y), share = 1 - share)), majority_class_accuracy = max(share, 1 - share))
+mine$part5.summary &lt;- lapply(games[columns], summarize)
+mine$part5.correlation &lt;- list(matrix = lapply(1:5, function(i) corr[i, ]))
+mine$part5.by_class &lt;- lapply(games[cls_numeric], function(x) list(`0` = summarize(x[cls_y == 0])[1:4], `1` = summarize(x[cls_y == 1])[1:4]))
+say("  White wins %.2f%%, any other result %.2f%%", 100 * share, 100 * (1 - share))
+for (i in 1:4) with(mine$part5.by_class[[i]], say("  %-18s r with white_win %+.3f   mean when White wins %8.2f, otherwise %8.2f", cls_numeric[i], corr[1, i + 1], `1`$mean, `0`$mean))
+
+both &lt;- partitions(nrow(games), "classification")
+part &lt;- both$part; tune_part &lt;- both$tune; train &lt;- part$train; hold &lt;- part$holdout
+cls_z &lt;- function(rows, est) standardize(cls_X, rows, scale_of(cls_X, est))
+fit_classifier &lt;- function(rows, model) {
+  if (model == "knn") return(list(params = length(rows) / cls_k, predict = function(rs) knn_predict(cls_X, cls_y, rows, rs, cls_k)[1, ]))
+  fit &lt;- if (model == "lpm") list(beta = least_squares(cbind(1, cls_z(rows, rows)), cls_y[rows]), steps = 0) else newton(cls_z(rows, rows), cls_y[rows], model)
+  c(fit, list(params = length(fit$beta), predict = function(rs) probability(model, signal(fit$beta, cls_z(rs, rows)))))
+}
+cls_models &lt;- c(lpm = "M1 Linear probability model", logit = "M2 Logit", probit = "M3 Probit", knn = "M4 k-nearest neighbors")
+fits &lt;- sapply(names(cls_models), function(m) fit_classifier(train, m), simplify = FALSE)
+
+say("\nPart 6. Classification: the models (seed %d, %d training games, standardized inputs)", settings$classification$seed, length(train))
+say("  %-18s %9s %9s %9s  M2 / M3", "term", "M1", "M2", "M3")
+term_names &lt;- c("(intercept)", cls_numeric, "bullet", "rapid_classical")
+for (j in 1:7) say("  %-18s %9.4f %9.4f %9.4f  %6.2f", term_names[j], fits$lpm$beta[j], fits$logit$beta[j], fits$probit$beta[j], fits$logit$beta[j] / fits$probit$beta[j])
+mine$part6.models &lt;- lapply(fits[1:3], function(f) list(beta_standardized = f$beta, beta_original_units = original_units(f$beta, scale_of(cls_X, train))))
+fitted_lpm &lt;- fits$lpm$predict(train)
+mine$part6.models$lpm &lt;- c(mine$part6.models$lpm, list(fitted_below_0 = sum(fitted_lpm &lt; 0), fitted_above_1 = sum(fitted_lpm &gt; 1), fitted_min = min(fitted_lpm), fitted_max = max(fitted_lpm)))
+say("  M1 fitted values: %d below 0 and %d above 1", sum(fitted_lpm &lt; 0), sum(fitted_lpm &gt; 1))
+for (m in c("logit", "probit")) {
+  ll &lt;- sum(terms_of(m, signal(fits[[m]]$beta, cls_z(train, train)), cls_y[train])$ll)
+  mine$part6.models[[m]] &lt;- c(mine$part6.models[[m]], list(log_likelihood = ll, cost = -ll / length(train), newton = list(iterations = fits[[m]]$steps)))
+  say("  %s: %d Newton-Raphson steps, log-likelihood %.4f", cls_models[[m]], fits[[m]]$steps, ll)
+}
+
+say("\nPart 7. Classification: the benchmark (threshold %s, K = %d)", threshold, length(part$folds))
+rows7 &lt;- lapply(names(cls_models), function(m) {
+  left_out &lt;- lapply(part$folds, function(left) fit_classifier(estimation(part, left), m)$predict(left))
+  pooled &lt;- unlist(left_out)[order(unlist(part$folds))]                   # accuracy: mean over folds; AUC: pooled
+  p_in &lt;- fits[[m]]$predict(train); p_ho &lt;- fits[[m]]$predict(hold)
+  list(id = m, in_sample_accuracy = accuracy(p_in, train), cv_accuracy = mean(mapply(accuracy, left_out, part$folds)), holdout_accuracy = accuracy(p_ho, hold),
+       in_sample_auc = auc(p_in, train), cv_auc = auc(pooled, train), holdout_auc = auc(p_ho, hold))
+})
+cv &lt;- setNames(sapply(rows7, `[[`, "cv_accuracy"), names(cls_models)); params &lt;- sapply(fits, function(f) f$params)
+near &lt;- names(cv)[cv &gt;= max(cv) * (1 - tolerance)]
+selected &lt;- near[order(params[near], -cv[near], match(near, names(cv)))][1]
+for (r in rows7) say("  %-28s accuracy: in-sample %.4f  cross-validated %.4f  holdout %.4f   AUC: %.4f  %.4f  %.4f%s", cls_models[[r$id]], r$in_sample_accuracy, r$cv_accuracy,
+                     r$holdout_accuracy, r$in_sample_auc, r$cv_auc, r$holdout_auc, if (r$id == selected) "  &lt;- selected" else "")
+mine$part7.benchmark &lt;- list(rows = rows7, selected = selected)
+at &lt;- if (is.null(page)) threshold else page$results$part7.holdout$threshold
+win &lt;- cls_y[hold] == 1
+mine$part7.holdout &lt;- list(confusion = lapply(fits, function(f) { p &lt;- f$predict(hold); list(tn = sum(!win &amp; p &lt; at), fp = sum(!win &amp; p &gt;= at), fn = sum(win &amp; p &lt; at), tp = sum(win &amp; p &gt;= at)) }))
+for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
+
+# ---------------------------------------------------------------- Part 8
+# The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest).
+cls_curve &lt;- function(grid, predict) {
+  folds &lt;- sapply(tune_part$folds, function(left) apply(predict(estimation(tune_part, left), left), 1, accuracy, rows = left))
+  cv &lt;- rowMeans(folds); i &lt;- max(which(cv &gt;= max(cv) - 1e-12))
+  p_in &lt;- predict(train, train); p_ho &lt;- predict(train, hold)
+  list(cv_accuracy = cv, in_sample_accuracy = apply(p_in, 1, accuracy, rows = train), in_sample_auc = apply(p_in, 1, auc, rows = train),
+       holdout_accuracy = apply(p_ho, 1, accuracy, rows = hold), holdout_auc = apply(p_ho, 1, auc, rows = hold), tuned_index = i - 1, tuned_value = grid[i])
+}
+part8 &lt;- list()
+for (m in c("lpm", "logit", "probit")) for (penalty in c("ridge", "lasso")) {
+  curve &lt;- cls_curve(lambdas, function(est, rows) { Z &lt;- cls_z(rows, est); by_row(lapply(penalized_path(cls_z(est, est), cls_y[est], m, penalty), function(b) probability(m, signal(b, Z)))) })
+  part8[[m]][[penalty]] &lt;- c(curve, list(coefficients = list(by_lambda = penalized_path(cls_z(train, train), cls_y[train], m, penalty))))
+}
+part8$knn &lt;- cls_curve(cls_k_grid, function(est, rows) knn_predict(cls_X, cls_y, est, rows, cls_k_grid))
+
+say("\nPart 8. Classification: tuning (K = %d)", length(tune_part$folds))
+zero &lt;- 0; before7 &lt;- setNames(rows7, names(cls_models))
+part8$summary &lt;- lapply(list(c("lpm", "ridge"), c("lpm", "lasso"), c("logit", "ridge"), c("logit", "lasso"), c("probit", "ridge"), c("probit", "lasso"), c("knn", NA)), function(m) {
+  cur &lt;- if (is.na(m[2])) part8[[m[1]]] else part8[[m[1]]][[m[2]]]
+  b &lt;- before7[[m[1]]]; i &lt;- cur$tuned_index + 1; i0 &lt;- if (is.na(m[2])) match(cls_k, cls_k_grid) else 1
+  if (!is.na(m[2])) zero &lt;&lt;- max(zero, abs(cur$coefficients$by_lambda[[1]] - fits[[m[1]]]$beta))
+  say("  %-35s tuned %-8.3g cross-validated %.4f -&gt; %.4f  holdout %.4f -&gt; %.4f  holdout AUC %.4f -&gt; %.4f", paste0(cls_models[[m[1]]], if (is.na(m[2])) "" else paste0(", ", m[2])), cur$tuned_value,
+      cur$cv_accuracy[i0], cur$cv_accuracy[i], b$holdout_accuracy, cur$holdout_accuracy[i], b$holdout_auc, cur$holdout_auc[i])
+  list(tuned_value = cur$tuned_value, cv_accuracy_before = cur$cv_accuracy[i0], cv_accuracy_after = cur$cv_accuracy[i], holdout_accuracy_before = b$holdout_accuracy,
+       holdout_accuracy_after = cur$holdout_accuracy[i], holdout_auc_before = b$holdout_auc, holdout_auc_after = cur$holdout_auc[i])
+})
+mine$part8.tuning &lt;- part8
+say("  lambda = 0 check: largest difference from Part 6 %.1e (%s)", zero, if (zero &lt;= 1e-8) "passes" else "FAILS")
+
+# ================================================================ SAVE, AND CHECK AGAINST THE PAGE
+if (!is.null(save_to)) {
+  out &lt;- mine
+  out$part3.benchmark$settings &lt;- list(interior_knots = knots, knn_k = reg_k)
+  out$part3.gradient_descent$settings &lt;- gd
+  for (i in seq_along(maps)) out$part3.gradient_descent$maps[[i]]$start &lt;- starts[[i]]
+  out$part7.holdout$threshold &lt;- at
+  saved &lt;- lapply(settings, function(s) list(seed = s$seed, train_share = s$share / 100, k = s$k, leave_one_out = s$k == "n"))
+  jsonlite::write_json(list(source = "scripts/replication.R", settings = saved, results = out), save_to, auto_unbox = TRUE, digits = NA)
+  say("\nSaved to %s", save_to)
+}
+# Walk through this script's results beside the page's, and return every number's difference.
+compare &lt;- function(mine, theirs, path) {
+  if (is.list(mine) &amp;&amp; !is.null(names(mine))) return(unlist(lapply(names(mine), function(k) compare(mine[[k]], theirs[[k]], paste0(path, ".", k)))))
+  if (is.list(mine) || length(mine) &gt; 1) {
+    if (length(mine) != length(theirs)) stop(sprintf("%s: %d values here, %d on the page", path, length(mine), length(theirs)))
+    return(unlist(lapply(seq_along(mine), function(i) compare(mine[[i]], theirs[[i]], paste0(path, "[", i, "]")))))
+  }
+  theirs &lt;- unlist(theirs)
+  if (is.null(theirs)) stop(path, " is missing on the page")
+  setNames(if (is.character(mine)) (if (mine == theirs) 0 else Inf) else abs(mine - theirs) / max(abs(theirs), 1e-6), path)
+}
+if (!is.null(page)) {
+  cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
+  passed &lt;- TRUE
+  for (key in names(mine)) {
+    gaps &lt;- compare(mine[[key]], page$results[[key]], key); ok &lt;- max(gaps) &lt; 5e-4; passed &lt;- passed &amp;&amp; ok
+    say("  %-24s %5d values  %.1e  %s", key, length(gaps), max(gaps), if (ok) "agrees" else paste("DIFFERS at", names(which.max(gaps))))
+  }
+  cat(if (passed) "Every value agrees with the page to three significant digits.\n" else "Some values DIFFER from the page.\n")
+  quit(status = if (passed) 0 else 1)
+}
+</code></pre>
     </details>
     <details class="script">
       <summary>Python replication script</summary>
-      <pre><code id="script-python"></code></pre>
+      <pre><code id="script-python">"""Reproduce the results shown in index.html, outside the browser.
+
+Regression (Parts 1-4): predict White's average centipawn loss, white_acpl.
+Classification (Parts 5-8): predict whether White wins, white_win.
+
+    python3 scripts/replication.py [partition.csv] [results.json]
+
+Both files are optional and come from the buttons at the end of the page.
+- partition.csv: the training rows and folds. The script loads them, rebuilds the same
+  partition from the seed, and stops if the two differ. Without a path it looks for
+  data/check/partition.csv; without that file it uses the partition rebuilt from the seed.
+- results.json: every value on the page, to compare with this script's. The file that
+  "Rscript scripts/replication.R --save r.json" writes works too, and compares Python with R.
+The seed, training share and K come from these files, and are the page's defaults without them.
+The data are data/clean/acpl.csv and data/clean/games.csv.
+
+Needs numpy, pandas, scipy and scikit-learn. Every model is coded here by hand;
+scikit-learn only checks the penalized linear and logit fits (last section).
+"""
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from scipy.special import log_ndtr, ndtr
+from scipy.stats import rankdata
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# ---------------------------------------------------------------- settings
+SETTINGS = {
+    "regression": {"seed": 381, "share": 70, "k": 5},        # share in percent; k folds, or "n" for leave-one-out
+    "classification": {"seed": 381, "share": 70, "k": 5},
+}
+KNOTS, REG_K = 3, 15                  # the spline's interior knots and segment 4's k
+CLS_K, THRESHOLD = 25, 0.5            # M4's k; predict a White win when p &gt;= threshold
+TOLERANCE = 0.01                      # selection: within 1% of the best, prefer fewer parameters
+TUNE_LOO_K = 10                       # folds for tuning when the benchmark uses leave-one-out
+LAMBDAS = [0.0] + [float(f"{10 ** (j / 10 - 3):.12g}") for j in range(51)]    # 0, then 0.001 to 100
+KNOT_GRID = list(range(6))
+REG_K_GRID = list(range(1, 202, 2))
+CLS_K_GRID = list(range(1, 76, 2))
+
+files = {Path(a).suffix: Path(a) for a in sys.argv[1:]}
+PAGE = None
+if ".json" in files:
+    PAGE = json.loads(files[".json"].read_text(encoding="utf-8"))
+    for task, s in PAGE["settings"].items():
+        SETTINGS[task] = {"seed": s["seed"], "share": round(100 * s["train_share"]), "k": "n" if s["leave_one_out"] else s["k"]}
+    KNOTS = PAGE["results"]["part3.benchmark"]["settings"]["interior_knots"]
+    REG_K = PAGE["results"]["part3.benchmark"]["settings"]["knn_k"]
+EXPORT, export_path = None, files.get(".csv", ROOT / "data/check/partition.csv")
+if ".csv" in files or export_path.exists():
+    EXPORT = pd.read_csv(export_path)
+    for task, rows in EXPORT.groupby("task"):
+        first = rows.iloc[0]
+        found = {"seed": int(first["seed"]), "share": round(100 * first["train_share"]), "k": "n" if first["k"] == len(rows) else int(first["k"])}
+        if PAGE and found != SETTINGS[task]:
+            sys.exit(f"{export_path} was exported at other {task} settings than {files['.json']}: {found} against {SETTINGS[task]}. Download both again.")
+        SETTINGS[task] = found
+MINE = {}                             # this script's results, under the page's own keys
+
+
+# ---------------------------------------------------------------- partition and folds
+def mulberry32(seed):
+    """The page's random numbers: a 32-bit generator with the same stream for the same seed."""
+    a, mask = seed &amp; 0xFFFFFFFF, 0xFFFFFFFF
+    while True:
+        a = (a + 0x6D2B79F5) &amp; mask
+        t = ((a ^ (a &gt;&gt; 15)) * (a | 1)) &amp; mask
+        t = ((t + (((t ^ (t &gt;&gt; 7)) * (t | 61)) &amp; mask)) &amp; mask) ^ t
+        yield (t ^ (t &gt;&gt; 14)) / 4294967296
+
+
+def shuffle(items, rng):
+    """Fisher-Yates, from the last item down."""
+    items = list(items)
+    for i in range(len(items) - 1, 0, -1):
+        j = int(next(rng) * (i + 1))
+        items[i], items[j] = items[j], items[i]
+    return items
+
+
+def make_partition(n, seed, share, k):
+    """The first share of the shuffled rows train. The same stream then shuffles the training
+    rows, which are dealt into folds like cards. Rows are numbered from 0."""
+    rng = mulberry32(seed)
+    order = shuffle(range(n), rng)
+    n_train = int(n * share / 100 + 0.5)
+    train, holdout = sorted(order[:n_train]), sorted(order[n_train:])
+    dealt = train if k == "n" else shuffle(train, rng)
+    count = n_train if k == "n" else k
+    return {"train": np.array(train), "holdout": np.array(holdout), "folds": [np.array(sorted(dealt[f::count])) for f in range(count)]}
+
+
+def splits(part):
+    """(estimation rows, left-out rows) for every fold."""
+    return [(np.setdiff1d(part["train"], left), left) for left in part["folds"]]
+
+
+def load_partition(n, task):
+    """The partition exported from the page. Its rows and folds are numbered from 1."""
+    rows = EXPORT[EXPORT["task"] == task]
+    row, fold = rows["row"].to_numpy() - 1, rows["fold"].to_numpy() - 1
+    return {"train": np.sort(row), "holdout": np.setdiff1d(np.arange(n), row), "folds": [np.sort(row[fold == f]) for f in range(fold.max() + 1)]}
+
+
+def partitions(n, task):
+    """The benchmark's partition, and the one used for tuning."""
+    s = SETTINGS[task]
+    part = make_partition(n, s["seed"], s["share"], s["k"])
+    if EXPORT is not None:
+        loaded = load_partition(n, task)
+        same = all(np.array_equal(loaded[k], part[k]) for k in ("train", "holdout")) and \
+            len(loaded["folds"]) == len(part["folds"]) and all(map(np.array_equal, loaded["folds"], part["folds"]))
+        if not same:
+            sys.exit(f"{export_path}: the {task} rows or folds differ from the partition rebuilt from seed {s['seed']}")
+        part = loaded
+        print(f"Partition, {task}: {len(part['train'])} training rows in {len(part['folds'])} folds loaded from {export_path.name}; they match the partition rebuilt from seed {s['seed']}")
+    else:
+        print(f"Partition, {task}: rebuilt from seed {s['seed']} (no partition.csv)")
+    return part, make_partition(n, s["seed"], s["share"], TUNE_LOO_K) if s["k"] == "n" else part
+
+
+# ---------------------------------------------------------------- shared tools
+def summary(x):
+    x = np.asarray(x, float)
+    return {"n": len(x), "mean": x.mean(), "median": np.median(x), "sd": x.std(ddof=1), "min": x.min(), "max": x.max()}
+
+
+def least_squares(X, y, w=None):
+    """Least squares by QR; optional weights."""
+    r = np.ones(len(y)) if w is None else np.sqrt(w)
+    Q, R = np.linalg.qr(X * r[:, None])
+    return np.linalg.solve(R, Q.T @ (y * r))
+
+
+def add_intercept(X):
+    return np.column_stack([np.ones(len(X)), X])
+
+
+def signal(b0, slopes, Z):
+    """b0 + sum of slope x input, one input at a time and the intercept last, as on the page.
+    Do not replace this with a matrix product: it can round two identical rows differently,
+    which breaks exact ties between games and moves an AUC in the fifth decimal."""
+    s = np.zeros(len(Z))
+    for j in range(Z.shape[1]):
+        s = s + slopes[j] * Z[:, j]
+    return b0 + s
+
+
+class Inputs:
+    """A task's inputs, with time_class as two indicators (blitz is the baseline). They are
+    standardized with the mean and SD (n - 1) of the rows a model is estimated on."""
+
+    def __init__(self, data, numeric):
+        self.names = numeric + ["bullet", "rapid_classical"]
+        self.X = np.column_stack([data[v].to_numpy(float) for v in numeric] +
+                                 [(data["time_class"] == c).to_numpy(float) for c in ("bullet", "rapid_classical")])
+
+    def scale(self, rows):
+        return self.X[rows].mean(axis=0), self.X[rows].std(axis=0, ddof=1)
+
+    def z(self, rows, scale):
+        return (self.X[rows] - scale[0]) / scale[1]
+
+
+def original_units(beta, scale):
+    """Coefficients on standardized inputs, rewritten in the inputs' own units."""
+    slopes = beta[1:] / scale[1]
+    return np.concatenate([[beta[0] - np.sum(slopes * scale[0])], slopes])
+
+
+def knn_predict(inputs, y, est, rows, ks):
+    """k-nearest neighbors for every k in ks: the mean output of the k closest estimation rows.
+    The distance uses the raw differences divided by each input's SD, so rows equally far from
+    a game tie exactly; a tie goes to the row that comes first in the data."""
+    X, inv, out = inputs.X[est], 1 / inputs.scale(est)[1], np.empty((len(ks), len(rows)))
+    for t, q in enumerate(inputs.X[rows]):
+        d = np.zeros(len(est))
+        for j in range(X.shape[1]):
+            u = (X[:, j] - q[j]) * inv[j]
+            d += u * u
+        total = np.cumsum(y[est][np.argsort(d, kind="stable")])
+        out[:, t] = [total[min(k, len(est)) - 1] / min(k, len(est)) for k in ks]
+    return out
+
+
+def ridge(Xc, yc, w, lam):
+    """Minimize (1/n) sum w (yc - Xc b)^2 + lam sum b^2: least squares with p extra rows sqrt(n lam) I."""
+    n, p = Xc.shape
+    if lam == 0:
+        return least_squares(Xc, yc, w)
+    return least_squares(np.vstack([Xc, np.sqrt(n * lam) * np.eye(p)]), np.concatenate([yc, np.zeros(p)]), np.concatenate([w, np.ones(p)]))
+
+
+def lasso(Xc, yc, w, lam, start):
+    """Minimize (1/n) sum w (yc - Xc b)^2 + lam sum |b| by coordinate descent."""
+    n, p = Xc.shape
+    S, s, b = (Xc * w[:, None]).T @ Xc / n, (Xc * w[:, None]).T @ yc / n, start.copy()
+    for _ in range(100000):
+        moved = 0.0
+        for j in range(p):
+            u = s[j] - S[j] @ b + S[j, j] * b[j]
+            v = np.sign(u) * max(abs(u) - lam / 2, 0) / S[j, j]
+            moved, b[j] = max(moved, abs(v - b[j])), v
+        if moved &lt;= 1e-12:
+            return b
+    raise RuntimeError("coordinate descent did not converge")
+
+
+def penalized_step(Z, y, w, lam, penalty, start):
+    """One penalized (weighted) least-squares problem. The intercept is not penalized: center
+    the columns and the output, solve for the slopes, then give the intercept its best value."""
+    xbar, ybar = (w[:, None] * Z).sum(axis=0) / w.sum(), (w * y).sum() / w.sum()
+    b = ridge(Z - xbar, y - ybar, w, lam) if penalty == "ridge" else lasso(Z - xbar, y - ybar, w, lam, start)
+    return np.concatenate([[ybar - b @ xbar], b])
+
+
+def linear_path(Z, y, penalty):
+    """Ridge or lasso at every lambda, for C(b) = the mean squared error."""
+    path, b, ones = {}, np.zeros(Z.shape[1] + 1), np.ones(len(y))
+    for lam in reversed(LAMBDAS):
+        b = path[lam] = penalized_step(Z, y, ones, lam, penalty, b[1:])
+    return [path[lam] for lam in LAMBDAS]
+
+
+# ---------------------------------------------------------------- logit and probit
+def terms(link, eta, y):
+    """Each game's log-likelihood, its slope and minus its second derivative in eta."""
+    if link == "logit":
+        p = 1 / (1 + np.exp(-eta))
+        return y * eta - np.logaddexp(0, eta), y - p, p * (1 - p)
+    q = 2 * y - 1
+    log_p = log_ndtr(q * eta)
+    lam = q * np.exp(-0.5 * eta ** 2 - 0.5 * np.log(2 * np.pi) - log_p)
+    return log_p, lam, lam * (lam + eta)
+
+
+def probability(link, eta):
+    return eta if link == "lpm" else 1 / (1 + np.exp(-eta)) if link == "logit" else ndtr(eta)
+
+
+def newton(Z, y, link, lam=0.0, penalty="ridge", start=None):
+    """Newton-Raphson on C(b) = -(1/n) log-likelihood, plus lam sum b^2 or lam sum |b|. Each
+    step is a weighted least-squares problem on the working response, with 2 lam in place of
+    lam because the second-order approximation carries a factor 1/2. A step that would raise
+    the cost is halved. Stops after the first step that moves no coefficient by 1e-8."""
+    def cost(b):
+        size = np.sum(b[1:] ** 2) if penalty == "ridge" else np.sum(np.abs(b[1:]))
+        return -terms(link, signal(b[0], b[1:], Z), y)[0].sum() / len(y) + lam * size
+
+    b = np.zeros(Z.shape[1] + 1) if start is None else start
+    for step in range(1, 101):
+        eta = signal(b[0], b[1:], Z)
+        _, s, w = terms(link, eta, y)
+        target, move, old = penalized_step(Z, eta + s / w, w, 2 * lam, penalty, b[1:]), 1.0, cost(b)
+        while cost(b + move * (target - b)) &gt; old + 1e-12 and move &gt; 2 ** -20:
+            move /= 2
+        new = target if move == 1 else b + move * (target - b)
+        change, b = np.max(np.abs(new - b)), new
+        if change &lt; 1e-8:
+            return b, step
+    raise RuntimeError("Newton-Raphson did not converge")
+
+
+def classifier_path(Z, y, model, penalty):
+    if model == "lpm":
+        return linear_path(Z, y, penalty)
+    path, b = {}, None
+    for lam in reversed(LAMBDAS):
+        b, _ = newton(Z, y, model, lam, penalty, b)
+        path[lam] = b
+    return [path[lam] for lam in LAMBDAS]
+
+
+# ================================================================ REGRESSION
+acpl = pd.read_csv(ROOT / "data/clean/acpl.csv")
+REG_NUMERIC = ["white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds"]
+reg, reg_y, rating = Inputs(acpl, REG_NUMERIC), acpl["white_acpl"].to_numpy(float), acpl["white_rating"].to_numpy(float)
+rmse = lambda pred, rows: np.sqrt(np.mean((pred - reg_y[rows]) ** 2))
+mse = lambda pred, rows: np.mean((pred - reg_y[rows]) ** 2)
+
+print("Part 1. Regression: the data")
+columns = ["white_acpl"] + REG_NUMERIC
+corr = np.corrcoef(acpl[columns].to_numpy(float).T)
+MINE["part1.summary"] = {c: summary(acpl[c]) for c in columns}
+MINE["part1.correlation"] = {"matrix": corr}
+for c, r in zip(columns, corr[0]):
+    s = MINE["part1.summary"][c]
+    print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
+
+
+# ---------------------------------------------------------------- the models of Part 2
+def poly_columns(z, degree):
+    return np.column_stack([z ** j for j in range(degree + 1)])
+
+
+def spline_columns(z, xi):
+    """The natural cubic spline basis (Elements of Statistical Learning, eq. 5.4-5.5)."""
+    cube = lambda u: np.maximum(u, 0) ** 3
+    d = lambda k: (cube(z - xi[k]) - cube(z - xi[-1])) / (xi[-1] - xi[k])
+    return np.column_stack([np.ones(len(z)), z] + [d(k) - d(len(xi) - 2) for k in range(len(xi) - 2)])
+
+
+def fit_key(rows, columns_of):
+    """Least squares on functions of z, White's rating standardized with the rows' mean and SD."""
+    m, sd = rating[rows].mean(), rating[rows].std(ddof=1)
+    beta = least_squares(columns_of((rating[rows] - m) / sd, m, sd), reg_y[rows])
+    return {"beta": beta, "mean": m, "sd": sd, "params": len(beta), "predict": lambda rs: columns_of((rating[rs] - m) / sd, m, sd) @ beta}
+
+
+def fit_poly(rows, degree):
+    return fit_key(rows, lambda z, m, sd: poly_columns(z, degree))
+
+
+def fit_spline(rows, interior):
+    """Knots: the rows' lowest and highest rating, and evenly spaced quantiles; ties are dropped."""
+    knots = np.unique(np.quantile(rating[rows], np.arange(interior + 2) / (interior + 1)))
+    fit = fit_key(rows, lambda z, m, sd: spline_columns(z, (knots - m) / sd))
+    return {**fit, "knots": knots}
+
+
+def fit_linear(rows):
+    scale = reg.scale(rows)
+    beta = least_squares(add_intercept(reg.z(rows, scale)), reg_y[rows])
+    return {"beta": beta, "scale": scale, "params": len(beta), "predict": lambda rs: signal(beta[0], beta[1:], reg.z(rs, scale))}
+
+
+def fit_knn(rows, k):
+    return {"params": len(rows) / k, "predict": lambda rs: knn_predict(reg, reg_y, rows, rs, [k])[0]}
+
+
+part, tune_part = partitions(len(acpl), "regression")
+reg_train = part["train"]
+train, hold = part["train"], part["holdout"]
+REG_MODELS = [(f"deg{d}", f"Degree {d}", lambda rows, d=d: fit_poly(rows, d)) for d in (1, 2, 3, 4)] + [
+    ("spline", "Natural cubic spline", lambda rows: fit_spline(rows, KNOTS)),
+    ("linear", "Multivariate linear", fit_linear),
+    ("knn", "Multivariate k-nearest neighbors", lambda rows: fit_knn(rows, REG_K))]
+fits = {i: f(train) for i, _, f in REG_MODELS}
+
+s = SETTINGS["regression"]
+print(f"\nPart 2. Regression: the models (seed {s['seed']}, {len(train)} training games)")
+for i in ("deg1", "deg2", "deg3", "deg4", "spline", "linear"):
+    print(f"  {i:7s}", " ".join(f"{b:.4f}" for b in fits[i]["beta"]))
+MINE["part2.models"] = {
+    "key_input": {"mean": fits["deg1"]["mean"], "sd": fits["deg1"]["sd"]},
+    "polynomials": [{"degree": d, "beta": fits[f"deg{d}"]["beta"]} for d in (1, 2, 3, 4)],
+    "spline": {"knots": fits["spline"]["knots"], "beta": fits["spline"]["beta"]},
+    "linear": {"beta_standardized": fits["linear"]["beta"], "beta_original_units": original_units(fits["linear"]["beta"], fits["linear"]["scale"])}}
+
+print(f"\nPart 3. Regression: the benchmark (RMSE in centipawns, K = {len(part['folds'])})")
+fold_mse = {i: [mse(f(est)["predict"](left), left) for est, left in splits(part)] for i, _, f in REG_MODELS}
+cv = {i: np.sqrt(np.mean(v)) for i, v in fold_mse.items()}               # square root of the mean fold MSE
+params = {i: fits[i]["params"] for i in fits}
+near = [i for i in cv if cv[i] &lt;= min(cv.values()) * (1 + TOLERANCE)]
+selected = min(near, key=lambda i: (params[i], cv[i]))                   # fewest parameters, then lowest error
+degree = min((1, 2, 3, 4), key=lambda d: cv[f"deg{d}"])
+rows3 = []
+for i, label, _ in REG_MODELS:                                           # the holdout rows only report
+    e = [rmse(fits[i]["predict"](train), train), cv[i], rmse(fits[i]["predict"](hold), hold)]
+    rows3.append({"id": i, "in_sample_rmse": e[0], "cv_rmse": e[1], "holdout_rmse": e[2]})
+    print(f"  {label:33s} parameters {params[i]:5.1f}  in-sample {e[0]:.4f}  cross-validated {e[1]:.4f}  holdout {e[2]:.4f}{'  &lt;- selected' if i == selected else ''}")
+MINE["part3.benchmark"] = {"rows": rows3, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
+
+
+def gradient_descent(d, free, start, eta, tol, max_steps):
+    """b &lt;- b - eta grad C(b) over two coefficients; the others stay at their least-squares values."""
+    fit = fit_poly(train, d)
+    X = poly_columns((rating[train] - fit["mean"]) / fit["sd"], d)
+    G, c, q = X.T @ X / len(train), X.T @ reg_y[train] / len(train), np.mean(reg_y[train] ** 2)
+
+    def full(b):
+        beta = fit["beta"].copy()
+        beta[free] = b
+        return beta
+    cost = lambda b: q - 2 * c @ full(b) + full(b) @ G @ full(b)
+    grad = lambda b: 2 * (G @ full(b) - c)[free]
+    b, first, status, steps = np.array(start, float), cost(start), "converged", 0
+    while np.linalg.norm(grad(b)) &gt;= tol:
+        if steps == max_steps:
+            status = "limit"
+            break
+        b, steps = b - eta * grad(b), steps + 1
+        if not np.isfinite(cost(b)) or cost(b) &gt; first * (1 + 1e-9):
+            status = "diverged"
+            break
+    solution = fit["beta"][free]
+    return {"status": status, "steps": steps, "stop": b, "cost_at_stop": cost(b), "least_squares": solution, "cost_min": cost(solution),
+            "distance_from_least_squares": np.linalg.norm(b - solution), "eta_limit": 1 / np.linalg.eigvalsh(G[np.ix_(free, free)])[-1]}
+
+
+gd = {"eta": 0.1, "tolerance": 0.001, "max_steps": 10000}
+starts = [[0, 0], [0, 0]]
+if PAGE:
+    saved = PAGE["results"]["part3.gradient_descent"]
+    gd, starts = saved["settings"], [m["start"] for m in saved["maps"]] + [[0, 0]]
+maps = [(1, [0, 1])] + ([(degree, [1, 2])] if degree &gt;= 2 else [])       # no second map when degree 1 is optimal
+MINE["part3.gradient_descent"] = {"maps": [gradient_descent(d, free, st, gd["eta"], gd["tolerance"], gd["max_steps"]) for (d, free), st in zip(maps, starts)]}
+for (d, free), m in zip(maps, MINE["part3.gradient_descent"]["maps"]):
+    print(f"  Gradient descent, degree {d}, (b{free[0]}, b{free[1]}): {m['status']} after {m['steps']} steps at ({m['stop'][0]:.4f}, {m['stop'][1]:.4f}); least squares ({m['least_squares'][0]:.4f}, {m['least_squares'][1]:.4f})")
+
+
+# ---------------------------------------------------------------- Part 4
+def key_design(rows, est):
+    """z, z^2, ..., z^degree, with z standardized on the estimation rows and not standardized again."""
+    return poly_columns((rating[rows] - rating[est].mean()) / rating[est].std(ddof=1), degree)[:, 1:]
+
+
+def reg_curve(grid, predict):
+    """predict(estimation rows, rows) gives one prediction per grid value. The lowest
+    cross-validated error is the tuned value (the first on a tie)."""
+    folds = np.array([[mse(p, left) for p in predict(est, left)] for est, left in splits(tune_part)]).T
+    c = np.sqrt(folds.mean(axis=1))
+    i = int(np.argmin(c))
+    return {"cv_rmse": c, "in_sample_rmse": [rmse(p, train) for p in predict(train, train)], "tuned_index": i, "tuned_value": grid[i],
+            "holdout_rmse_tuned": rmse(predict(train, hold)[i], hold)}
+
+
+part4 = {}
+for model, design in (("polynomial", key_design), ("linear", lambda rows, est: reg.z(rows, reg.scale(est)))):
+    part4[model] = {}
+    for penalty in ("ridge", "lasso"):
+        def predict(est, rows):
+            Z = design(rows, est)
+            return [signal(b[0], b[1:], Z) for b in linear_path(design(est, est), reg_y[est], penalty)]
+        path = linear_path(design(train, train), reg_y[train], penalty)
+        part4[model][penalty] = {**reg_curve(LAMBDAS, predict), "coefficients": {"by_lambda": path}}
+part4["spline"] = reg_curve(KNOT_GRID, lambda est, rows: [fit_spline(est, g)["predict"](rows) for g in KNOT_GRID])
+part4["knn"] = reg_curve(REG_K_GRID, lambda est, rows: knn_predict(reg, reg_y, est, rows, REG_K_GRID))
+MINE["part4.tuning"] = part4
+
+print(f"\nPart 4. Regression: tuning (K = {len(tune_part['folds'])})")
+hold3 = {r["id"]: r["holdout_rmse"] for r in rows3}
+TUNED4 = [("polynomial", "ridge", f"deg{degree}"), ("polynomial", "lasso", f"deg{degree}"), ("spline", None, "spline"), ("linear", "ridge", "linear"), ("linear", "lasso", "linear"), ("knn", None, "knn")]
+rows4, zero = [], 0.0
+for model, penalty, before in TUNED4:
+    c = part4[model][penalty] if penalty else part4[model]
+    b0 = 0 if penalty else KNOT_GRID.index(KNOTS) if model == "spline" else REG_K_GRID.index(REG_K)
+    after = hold3[before] if c["tuned_index"] == b0 else c["holdout_rmse_tuned"]
+    rows4.append({"tuned_value": c["tuned_value"], "cv_before": c["cv_rmse"][b0], "cv_after": c["cv_rmse"][c["tuned_index"]], "holdout_before": hold3[before], "holdout_after": after})
+    print(f"  {model + (' ' + penalty if penalty else ''):17s} tuned {c['tuned_value']:&lt;9.4g} cross-validated {c['cv_rmse'][b0]:.4f} -&gt; {rows4[-1]['cv_after']:.4f}  holdout {hold3[before]:.4f} -&gt; {after:.4f}")
+    if penalty:
+        zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[before]["beta"])))
+part4["summary"] = rows4
+print(f"  lambda = 0 check: largest difference from least squares {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
+
+# ================================================================ CLASSIFICATION
+games = pd.read_csv(ROOT / "data/clean/games.csv")
+CLS_NUMERIC = ["rating_diff", "avg_rating", "base_seconds", "increment_seconds"]
+cls, cls_y = Inputs(games, CLS_NUMERIC), games["white_win"].to_numpy(float)
+accuracy = lambda p, rows: np.mean((p &gt;= THRESHOLD) == (cls_y[rows] == 1))
+
+
+def auc(p, rows):
+    """The chance that a White win gets a higher p than another result, ties counting half."""
+    win = cls_y[rows] == 1
+    n1, n0 = win.sum(), (~win).sum()
+    return (rankdata(p)[win].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)
+
+
+print("\nPart 5. Classification: the data")
+columns = ["white_win"] + CLS_NUMERIC
+corr = np.corrcoef(games[columns].to_numpy(float).T)
+share = cls_y.mean()
+MINE["part5.class_balance"] = {"classes": [{"games": int(cls_y.sum()), "share": share}, {"games": int((1 - cls_y).sum()), "share": 1 - share}], "majority_class_accuracy": max(share, 1 - share)}
+MINE["part5.summary"] = {c: summary(games[c]) for c in columns}
+MINE["part5.correlation"] = {"matrix": corr}
+MINE["part5.by_class"] = {c: {str(v): {k: x for k, x in summary(games.loc[cls_y == v, c]).items() if k in ("n", "mean", "median", "sd")} for v in (0, 1)} for c in CLS_NUMERIC}
+print(f"  White wins {100 * share:.2f}%, any other result {100 * (1 - share):.2f}%")
+for c, r in zip(CLS_NUMERIC, corr[0][1:]):
+    by = MINE["part5.by_class"][c]
+    print(f"  {c:18s} r with white_win {r:+.3f}   mean when White wins {by['1']['mean']:8.2f}, otherwise {by['0']['mean']:8.2f}")
+
+part, tune_part = partitions(len(games), "classification")
+train, hold = part["train"], part["holdout"]
+
+
+def fit_classifier(rows, model):
+    if model == "knn":
+        return {"params": len(rows) / CLS_K, "predict": lambda rs: knn_predict(cls, cls_y, rows, rs, [CLS_K])[0]}
+    scale, steps = cls.scale(rows), 0
+    if model == "lpm":
+        beta = least_squares(add_intercept(cls.z(rows, scale)), cls_y[rows])
+    else:
+        beta, steps = newton(cls.z(rows, scale), cls_y[rows], model)
+    return {"beta": beta, "scale": scale, "steps": steps, "params": len(beta), "predict": lambda rs: probability(model, signal(beta[0], beta[1:], cls.z(rs, scale)))}
+
+
+CLS_MODELS = {"lpm": "M1 Linear probability model", "logit": "M2 Logit", "probit": "M3 Probit", "knn": "M4 k-nearest neighbors"}
+fits = {m: fit_classifier(train, m) for m in CLS_MODELS}
+s = SETTINGS["classification"]
+print(f"\nPart 6. Classification: the models (seed {s['seed']}, {len(train)} training games, standardized inputs)")
+MINE["part6.models"] = {}
+print(f"  {'term':18s} {'M1':&gt;9s} {'M2':&gt;9s} {'M3':&gt;9s}  M2 / M3")
+for j, name in enumerate(["(intercept)"] + cls.names):
+    b = [fits[m]["beta"][j] for m in ("lpm", "logit", "probit")]
+    print(f"  {name:18s} {b[0]:9.4f} {b[1]:9.4f} {b[2]:9.4f}  {b[1] / b[2]:6.2f}")
+for m in ("lpm", "logit", "probit"):
+    MINE["part6.models"][m] = {"beta_standardized": fits[m]["beta"], "beta_original_units": original_units(fits[m]["beta"], fits[m]["scale"])}
+fitted = fits["lpm"]["predict"](train)
+MINE["part6.models"]["lpm"].update(fitted_below_0=int((fitted &lt; 0).sum()), fitted_above_1=int((fitted &gt; 1).sum()), fitted_min=fitted.min(), fitted_max=fitted.max())
+print(f"  M1 fitted values: {(fitted &lt; 0).sum()} below 0 and {(fitted &gt; 1).sum()} above 1")
+for m in ("logit", "probit"):
+    ll = terms(m, signal(fits[m]["beta"][0], fits[m]["beta"][1:], cls.z(train, fits[m]["scale"])), cls_y[train])[0].sum()
+    MINE["part6.models"][m].update(log_likelihood=ll, cost=-ll / len(train), newton={"iterations": fits[m]["steps"]})
+    print(f"  {CLS_MODELS[m]}: {fits[m]['steps']} Newton-Raphson steps, log-likelihood {ll:.4f}")
+
+print(f"\nPart 7. Classification: the benchmark (threshold {THRESHOLD}, K = {len(part['folds'])})")
+position = {r: i for i, r in enumerate(train)}
+cv, rows7, preds = {}, [], {}
+for m in CLS_MODELS:
+    pooled, fold_acc = np.empty(len(train)), []
+    for est, left in splits(part):
+        p = fit_classifier(est, m)["predict"](left)
+        fold_acc.append(accuracy(p, left))
+        pooled[[position[r] for r in left]] = p
+    p_in, p_ho = fits[m]["predict"](train), fits[m]["predict"](hold)
+    cv[m], preds[m] = np.mean(fold_acc), p_ho                            # accuracy: mean over folds; AUC: pooled
+    rows7.append({"id": m, "in_sample_accuracy": accuracy(p_in, train), "cv_accuracy": cv[m], "holdout_accuracy": accuracy(p_ho, hold),
+                  "in_sample_auc": auc(p_in, train), "cv_auc": auc(pooled, train), "holdout_auc": auc(p_ho, hold)})
+near = [m for m in cv if cv[m] &gt;= max(cv.values()) * (1 - TOLERANCE)]
+selected = min(near, key=lambda m: (fits[m]["params"], -cv[m], list(cv).index(m)))
+for r in rows7:
+    print(f"  {CLS_MODELS[r['id']]:28s} accuracy: in-sample {r['in_sample_accuracy']:.4f}  cross-validated {r['cv_accuracy']:.4f}  holdout {r['holdout_accuracy']:.4f}"
+          f"   AUC: {r['in_sample_auc']:.4f}  {r['cv_auc']:.4f}  {r['holdout_auc']:.4f}{'  &lt;- selected' if r['id'] == selected else ''}")
+MINE["part7.benchmark"] = {"rows": rows7, "selected": selected}
+at = PAGE["results"]["part7.holdout"]["threshold"] if PAGE else THRESHOLD
+MINE["part7.holdout"] = {"confusion": {}}
+win = cls_y[hold] == 1
+for m, p in preds.items():
+    c = {"tn": int((~win &amp; (p &lt; at)).sum()), "fp": int((~win &amp; (p &gt;= at)).sum()), "fn": int((win &amp; (p &lt; at)).sum()), "tp": int((win &amp; (p &gt;= at)).sum())}
+    MINE["part7.holdout"]["confusion"][m] = c
+    print(f"  Holdout confusion matrix at {at}, {CLS_MODELS[m]:28s}", c)
+
+
+# ---------------------------------------------------------------- Part 8
+def cls_curve(grid, predict):
+    """The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest)."""
+    folds = np.array([[accuracy(p, left) for p in predict(est, left)] for est, left in splits(tune_part)]).T
+    c = folds.mean(axis=1)
+    i = int(np.flatnonzero(c &gt;= c.max() - 1e-12)[-1])
+    p_in, p_ho = predict(train, train), predict(train, hold)
+    return {"cv_accuracy": c, "in_sample_accuracy": [accuracy(p, train) for p in p_in], "in_sample_auc": [auc(p, train) for p in p_in],
+            "holdout_accuracy": [accuracy(p, hold) for p in p_ho], "holdout_auc": [auc(p, hold) for p in p_ho], "tuned_index": i, "tuned_value": grid[i]}
+
+
+part8 = {}
+for m in ("lpm", "logit", "probit"):
+    part8[m] = {}
+    for penalty in ("ridge", "lasso"):
+        def predict(est, rows):
+            scale = cls.scale(est)
+            Z = cls.z(rows, scale)
+            return [probability(m, signal(b[0], b[1:], Z)) for b in classifier_path(cls.z(est, scale), cls_y[est], m, penalty)]
+        path = classifier_path(cls.z(train, cls.scale(train)), cls_y[train], m, penalty)
+        part8[m][penalty] = {**cls_curve(LAMBDAS, predict), "coefficients": {"by_lambda": path}}
+part8["knn"] = cls_curve(CLS_K_GRID, lambda est, rows: knn_predict(cls, cls_y, est, rows, CLS_K_GRID))
+MINE["part8.tuning"] = part8
+
+print(f"\nPart 8. Classification: tuning (K = {len(tune_part['folds'])})")
+before7, rows8, zero = {r["id"]: r for r in rows7}, [], 0.0
+for m, penalty in [(m, p) for m in ("lpm", "logit", "probit") for p in ("ridge", "lasso")] + [("knn", None)]:
+    c, b = part8[m][penalty] if penalty else part8[m], before7[m]
+    i, i0 = c["tuned_index"], 0 if penalty else CLS_K_GRID.index(CLS_K)
+    rows8.append({"tuned_value": c["tuned_value"], "cv_accuracy_before": c["cv_accuracy"][i0], "cv_accuracy_after": c["cv_accuracy"][i],
+                  "holdout_accuracy_before": b["holdout_accuracy"], "holdout_accuracy_after": c["holdout_accuracy"][i],
+                  "holdout_auc_before": b["holdout_auc"], "holdout_auc_after": c["holdout_auc"][i]})
+    r = rows8[-1]
+    print(f"  {CLS_MODELS[m] + (', ' + penalty if penalty else ''):35s} tuned {c['tuned_value']:&lt;8.3g} cross-validated {r['cv_accuracy_before']:.4f} -&gt; {r['cv_accuracy_after']:.4f}"
+          f"  holdout {r['holdout_accuracy_before']:.4f} -&gt; {r['holdout_accuracy_after']:.4f}  holdout AUC {r['holdout_auc_before']:.4f} -&gt; {r['holdout_auc_after']:.4f}")
+    if penalty:
+        zero = max(zero, np.max(np.abs(c["coefficients"]["by_lambda"][0] - fits[m]["beta"])))
+part8["summary"] = rows8
+print(f"  lambda = 0 check: largest difference from Part 6 {zero:.1e} ({'passes' if zero &lt;= 1e-8 else 'FAILS'})")
+
+# ================================================================ CHECK AGAINST SCIKIT-LEARN
+from sklearn.linear_model import Lasso, LinearRegression, LogisticRegression, Ridge
+
+print("\nscikit-learn at the tuned lambda (largest coefficient difference; allowed 1e-06)")
+sklearn_agrees = True
+
+
+def sk_linear(Z, y, lam, penalty):
+    """scikit-learn's Ridge minimizes sum (y - yhat)^2 + alpha sum b^2, n times this page's cost,
+    so alpha = n lambda. Its Lasso minimizes (1/2n) sum (y - yhat)^2 + alpha sum |b|, half this
+    page's cost, so alpha = lambda / 2."""
+    if lam == 0:
+        return LinearRegression().fit(Z, y)
+    return Ridge(alpha=len(y) * lam).fit(Z, y) if penalty == "ridge" else Lasso(alpha=lam / 2, tol=1e-12, max_iter=10 ** 6).fit(Z, y)
+
+
+def sk_logit(Z, y, lam, penalty):
+    """LogisticRegression minimizes sum(cross-entropy) + (alpha/2) sum b^2, or + alpha sum |b|.
+    This page's cost is (1/n) sum(cross-entropy) + lambda sum b^2 or sum |b|, so alpha is
+    2 n lambda for ridge and n lambda for lasso. Before version 1.10 the setting is C = 1 / alpha."""
+    alpha = (2 if penalty == "ridge" else 1) * len(y) * lam
+    strength = {"alpha": alpha} if "alpha" in LogisticRegression().get_params() else {"C": 1 / alpha if alpha else np.inf}
+    kind = {"l1_ratio": 1, "solver": "saga"} if penalty == "lasso" and lam &gt; 0 else {"l1_ratio": 0}
+    return LogisticRegression(**strength, **kind, tol=1e-10, max_iter=10 ** 6).fit(Z, y)
+
+
+Zr, Zc = reg.z(reg_train, reg.scale(reg_train)), cls.z(train, cls.scale(train))
+for label, solver, Z, y, curves in (("Multivariate linear", sk_linear, Zr, reg_y[reg_train], part4["linear"]),
+                                    ("M1", sk_linear, Zc, cls_y[train], part8["lpm"]), ("M2", sk_logit, Zc, cls_y[train], part8["logit"])):
+    for penalty in ("ridge", "lasso"):
+        c = curves[penalty]
+        fit = solver(Z, y, c["tuned_value"], penalty)
+        theirs = np.concatenate([np.atleast_1d(fit.intercept_), np.ravel(fit.coef_)])
+        gap = np.max(np.abs(theirs - c["coefficients"]["by_lambda"][c["tuned_index"]]))
+        sklearn_agrees &amp;= gap &lt; 1e-6
+        print(f"  {label:20s} {penalty}  lambda {c['tuned_value']:&lt;8.3g} {gap:.1e}  {'agrees' if gap &lt; 1e-6 else 'DIFFERS'}")
+
+# ================================================================ CHECK AGAINST THE PAGE, OR R
+def compare(mine, page, path, found):
+    """Walk through this script's results beside the other's; note every number's difference."""
+    if isinstance(mine, dict):
+        for k, v in mine.items():
+            compare(v, page[k], f"{path}.{k}", found)
+    elif isinstance(mine, (list, tuple, np.ndarray)):
+        if len(mine) != len(page):
+            raise SystemExit(f"{path}: {len(mine)} values here, {len(page)} in the file")
+        for i, v in enumerate(mine):
+            compare(v, page[i], f"{path}[{i}]", found)
+    elif isinstance(mine, str):
+        found.append((0.0 if mine == page else np.inf, path))
+    else:
+        found.append((abs(mine - page) / max(abs(page), 1e-6), path))
+
+
+if PAGE:
+    other = PAGE.get("source", "the page")
+    print(f"\nAgainst {other} (largest relative difference; 5e-04 is three significant digits)")
+    passed = sklearn_agrees
+    for key, value in MINE.items():
+        found = []
+        compare(value, PAGE["results"][key], key, found)
+        gap, where = max(found)
+        passed &amp;= gap &lt; 5e-4
+        print(f"  {key:24s} {len(found):5d} values  {gap:.1e}  {'agrees' if gap &lt; 5e-4 else 'DIFFERS at ' + where}")
+    print(f"Every value agrees with {other} to three significant digits." if passed else f"Some values DIFFER from {other} or from scikit-learn.")
+    sys.exit(0 if passed else 1)
+sys.exit(0 if sklearn_agrees else 1)
+</code></pre>
     </details>
   </div>
 </section>
@@ -7785,11 +9007,6 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
   const sub = (name, j) => `<var>${name}</var><sub>${j}</sub>`;
   const b = j => sub("β", j), z = "<var>z</var>", N = j => `${sub("N", j)}(${z})`;
   const k_ = "<var>k</var>", K_ = "<var>K</var>";                         // italic letters inside subscripts
-  const r = (a, c) => P1.corr[ACPL_NUMERIC.indexOf(a)][ACPL_NUMERIC.indexOf(c)];
-  const rKey = r(REG_OUTPUT, REG_KEY), rBlack = r(REG_OUTPUT, "black_rating"), rMoves = r(REG_OUTPUT, "n_moves");
-  const rRatings = r("white_rating", "black_rating");
-  const keyBands = bandAverages(P1.cols[REG_KEY], P1.cols[REG_OUTPUT], P1_BANDS);
-  const topTwo = keyBands[P1_BANDS - 2].n + keyBands[P1_BANDS - 1].n;
 
   function polyEquation(d) {
     let s = `white_acpl = ${b(0)}`;
@@ -7801,19 +9018,20 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
     for (let j = 3; j <= K; j++) s += ` + ${b(j)}${N(j)}`;
     return s;
   }
+  // The author's justifications (page-text.md, Part 2). Their numbers are for all 2,000 games.
   const POLY_WHY = [
-    `${REG_KEY} has the largest correlation with white_acpl of any numeric input (r = ${fmtNum(rKey, 2)}, Figure 1.2), and its band averages fall across the whole range of ratings (Figure 1.3), so a straight line is the baseline.`,
-    "In Figure 1.3 the band averages drop fastest at low ratings and level off at higher ones, a single bend that a quadratic can follow.",
-    `The curvature in Figure 1.3 changes along the range: the fall slows through the middle ratings, steepens again in the eighth band and reverses in the top two (only ${fmtInt(topTwo)} games), which a cubic can follow and a quadratic, with its constant curvature, cannot.`,
-    `The ${REG_KEY} histogram (Figure 1.1) has few games at either end, where a high-degree polynomial is free to swing; degree 4 tests whether more flexibility still pays, with as many parameters as the spline.`,
+    "White's rating has the strongest correlation with centipawn loss of any numeric input (r = −0.33, Figure 1.2) and the band averages in Figure 1.3 fall over most of the range, so a straight line is the natural baseline.",
+    "The band averages in Figure 1.3 drop quickly at low ratings and more slowly after that, a single bend that a quadratic can follow.",
+    "The band averages in Figure 1.3 level off, drop again in the eighth band and rise in the top two, so the direction of the bend may change, which takes a cubic; the top two bands hold only 14 games, though, so this may be noise.",
+    "White's rating has few games at either end (Figure 1.1, with White's rating chosen), where a flexible polynomial can swing freely, so degree 4 tests whether more flexibility still pays or only fits those few games.",
   ];
-  const SPLINE_WHY = "The band averages in Figure 1.3 change slope along the range rather than follow one curve, and a spline bends locally between its knots while staying straight beyond the thinly populated ends of the histogram.";
-  const LINEAR_WHY = `The correlation matrix (Figure 1.2) shows black_rating (r = ${fmtNum(rBlack, 2)}) and n_moves (r = ${fmtNum(rMoves, 2)}) also moving with white_acpl, so the other inputs may add to ${REG_KEY}, though the two ratings correlate at ${fmtNum(rRatings, 2)} and share most of their information.`;
-  const KNN_WHY = "The band averages in Figure 1.3 bend for white_rating and are uneven for n_moves, and k-nearest neighbors assumes no equation, so it can follow bends and interactions among the inputs that the linear model cannot.";
+  const SPLINE_WHY = "The band averages in Figure 1.3 fall at different rates in different stretches of the ratings, and a spline can bend in one stretch while leaving the rest largely alone.";
+  const LINEAR_WHY = "Black's rating (r = −0.32) and game length (r = −0.15) also move with centipawn loss (Figure 1.2), so the other inputs may add something, although the two ratings correlate at 0.93 and share most of their information.";
+  const KNN_WHY = "The band averages in Figure 1.3 are not a straight line for White's rating or for game length, and k-nearest neighbors assumes no equation, so it can follow bends and combinations of inputs that the linear model cannot.";
 
   const row = (model, eq, params, why) => `<tr role="row"><th scope="row" role="rowheader">${model}</th>` +
     `<td role="cell" class="eq" data-label="Equation or rule">${eq}</td><td role="cell" data-label="Parameters">${params}</td>` +
-    `<td role="cell" class="why" data-label="Why"><span class="draft-label">DRAFT placeholder</span>${why}</td></tr>`;   // rule 9: the author supplies the justifications
+    `<td role="cell" class="why" data-label="Why">${why}</td></tr>`;
   const segment = (n, title, question, rows) => `<tbody role="rowgroup"><tr role="row" class="seg-row"><th colspan="4" scope="rowgroup" role="rowheader">` +
     `Segment ${n} · ${title} <span class="seg-question">${question}</span></th></tr>${rows}</tbody>`;
 
@@ -7825,7 +9043,7 @@ function fitRegressionModels(rows, settings = REG_DEFAULTS) {
     const linearEq = `white_acpl = ${b(0)} + ` + linear.names.map((nm, j) => `${b(j + 1)} ${esc(nm)}`).join(" + ");
     document.getElementById("p2-table").innerHTML =
       '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th><th scope="col" role="columnheader">Equation or decision rule</th>' +
-      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate (from Part 1)</th></tr></thead>' +
+      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate</th></tr></thead>' +
       segment(1, `Polynomials in ${REG_KEY}`, "How much curvature does the relationship need?",
         polynomials.map((f, i) => row(`Degree ${f.degree}`, polyEquation(f.degree), `${f.params}`, esc(POLY_WHY[i]))).join("")) +
       segment(2, `Natural cubic spline in ${REG_KEY}`, "Does a spline predict better than the optimal polynomial?",
@@ -9476,30 +10694,22 @@ const clockWords = game => {
   const b = j => sub("β", j), eta = "<var>η</var>", ph = "<var>p̂</var>", k_ = "<var>k</var>";
   const C = "<var>C</var>(<var>β</var>)";
   const RD = "rating_diff";
-  const [WIN, NOWIN] = P5_BALANCE.classes;          // White wins, any other result
   const g = v => v.toPrecision(8);
   // v with d significant digits, without powers of ten: 0.0003947, −0.2810.
   const fmtSig = (v, d) => (v === 0 ? "0" : fmtNum(v, Math.min(10, Math.max(0, d - 1 - Math.floor(Math.log10(Math.abs(v)))))));
   const tolHTML = `10<sup>${MINUS}${Math.round(-Math.log10(NEWTON_TOL))}</sup>`;
 
-  // Facts from Part 5 that the justifications cite.
-  const rdByClass = P5_BY_CLASS[RD];
-  const rdTails = beyondEdges(P5.cols[RD], centralEdges(P5.cols[RD]));         // games beyond Figure 5.3's default bins
-  const tcGames = Object.fromEntries(TIME_CLASSES.map(c => [c, P5.cols.time_class.filter(v => v === c).length]));
-  const clockGames = new Map();
-  P5.cols.base_seconds.forEach((v, i) => { const key = `${v}+${P5.cols.increment_seconds[i]}`; clockGames.set(key, (clockGames.get(key) || 0) + 1); });
-  const rareClocks = [...clockGames.values()].filter(c => c < 10).length;
-
+  // The author's justifications (page-text.md, Part 6). Their numbers are for all 2,000 games.
   const WHY = {
-    lpm: `${RD} is the input most correlated with white_win (r = ${fmtNum(P5.ranked[0].r, 3)}, Figure 5.2), and White wins average a ${RD} of ${fmtNum(rdByClass[WIN.value].mean, 2)} against ${fmtNum(rdByClass[NOWIN.value].mean, 2)} for any other result (Figure 5.3), so a straight line in the inputs is the baseline: least squares on the 0/1 output, with nothing to keep its predictions between 0 and 1.`,
-    logit: `white_win takes only the values 0 and 1, with ${fmtNum(100 * WIN.share, 2)}% White wins (Part 5's class balance), so its expected value is a probability; the logistic curve keeps the predicted probability between 0 and 1 and flattens in the long tails of ${RD}, where Figure 5.3 leaves ${fmtInt(rdTails)} games beyond its 1st to 99th percentiles.`,
-    probit: `The probit tests whether the shape of the curve matters: the normal curve approaches 0 and 1 faster than the logistic one, so the two differ most for the ${fmtInt(rdTails)} games in the tails of ${RD} in Figure 5.3 and least where most games are.`,
-    knn: `In Figure 5.4 White wins and other results overlap across the whole ${RD} × avg_rating plane, with no line between them, and k-nearest neighbors assumes no equation, so it can follow a boundary that bends or depends on the clock, which one linear signal η cannot.`,
+    lpm: "The rating difference is the input most correlated with a White win (r = 0.176, Figure 5.2) and averages 22.59 for White wins against −16.09 for other results (Figure 5.3), so a straight line in the inputs is the simplest baseline, although nothing keeps its predictions between 0 and 1.",
+    logit: "The output is only ever 0 or 1, with 48.55% White wins (Part 5's class balance), so the prediction should be a probability, and the logistic curve keeps it between 0 and 1 even for the lopsided pairings in the tails of Figure 5.3.",
+    probit: "Most rating differences sit near zero, with long tails (Figure 5.1), and the normal and logistic curves differ mainly in the tails, so the probit tests whether the choice of curve matters.",
+    knn: "White wins and other results overlap across the whole of Figure 5.4 with no clear line between them, so k-nearest neighbors, which assumes no shape for the boundary, tests whether there is a pattern that one linear signal would miss.",
   };
 
   const row = (model, eq, params, why) => `<tr role="row"><th scope="row" role="rowheader">${model}</th>` +
     `<td role="cell" class="eq" data-label="Equation or rule">${eq}</td><td role="cell" data-label="Parameters">${params}</td>` +
-    `<td role="cell" class="why" data-label="Why"><span class="draft-label">DRAFT placeholder</span>${why}</td></tr>`;   // rule 9: the author supplies the justifications
+    `<td role="cell" class="why" data-label="Why">${why}</td></tr>`;
 
   function renderModels(part, fits) {
     const { lpm, knn } = fits, n = part.train.length;
@@ -9510,7 +10720,7 @@ const clockWords = game => {
     const eff = knn.effective;
     document.getElementById("p6-table").innerHTML =
       '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th><th scope="col" role="columnheader">Equation or decision rule</th>' +
-      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate (from Part 5)</th></tr></thead>' +
+      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate</th></tr></thead>' +
       '<tbody role="rowgroup">' +
       row("M1 · Linear probability model", `${ph} = ${eta}, estimated by least squares.${rule}`, coefs, esc(WHY.lpm)) +
       row("M2 · Logit", `${ph} = 1 / (1 + <var>e</var><sup>−<var>η</var></sup>), estimated by maximum likelihood with Newton–Raphson.${rule}`, coefs, esc(WHY.logit)) +
@@ -9522,20 +10732,12 @@ const clockWords = game => {
       "</tbody>";
 
     const etaEq = `${eta} = ${b(0)} + ` + lpm.names.map((nm, j) => `${b(j + 1)} ${esc(nm)}`).join(" + ");
-    const nClocks = clockGames.size;
     document.getElementById("p6-defs").innerHTML = `
       <p class="equation">${etaEq}</p>
       <p>${eta} is the signal that M1, M2 and M3 share. Each input in it is standardized with the training partition's mean and standard deviation (<var>n</var> − 1), the two indicators included,
         so each slope is the change in ${eta} for one standard deviation of its input; M4 measures its distances on the same standardized values.
         M1 chooses the ${sub("β", "<var>j</var>")} that minimize ${C} = (1/<var>n</var>) Σ (<var>y</var> − ${ph})², where <var>y</var> is white_win.
         M2 and M3 choose the ${sub("β", "<var>j</var>")} that maximize the log-likelihood, which is to minimize ${C} = −(1/<var>n</var>) Σ [<var>y</var> log ${ph} + (1 − <var>y</var>) log(1 − ${ph})].</p>`;
-    document.getElementById("p6-coded-text").innerHTML = `
-        <strong>Coded variables.</strong> time_class is the only input that enters as categories. Its values, bullet, blitz and rapid_classical, are names for ranges of clock, not amounts,
-        so it enters as two 0/1 indicators, bullet and rapid_classical. Blitz, the most common class (${fmtInt(tcGames.blitz)} of ${fmtInt(P5.n)} games), is the baseline, the class with both indicators at 0.
-        The indicators do not repeat the clock: Lichess sets time_class by thresholds on base + 40 × increment, a step that straight-line terms in base_seconds and increment_seconds cannot reproduce.
-        base_seconds and increment_seconds are coded clock settings too, but they enter as numbers, because they are amounts of time; as categories, the ${fmtInt(nClocks)} clock settings in the data
-        would need ${fmtInt(nClocks - 1)} indicators, ${fmtInt(rareClocks)} of them for settings with fewer than 10 games.
-        white_win, the output, is coded 1 for a White win and 0 for any other result, so a draw counts as 0.`;
   }
 
   /* Logit and probit estimates, side by side */
