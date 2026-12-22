@@ -1,4 +1,4 @@
-# Chess: BUAN/ECON 381 project
+# buan381-project
 
 One interactive HTML page with two tasks on Lichess data:
 
