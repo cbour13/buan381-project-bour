@@ -104,7 +104,7 @@ This part compares the seven models on one partition of the data.
 
 I measure error with root mean squared error (RMSE), which shows roughly how far off a model's predictions typically are. RMSE is in centipawns, the same unit as the output, so it is easy to interpret. It also fits how the models with coefficients are trained: they choose β to minimize C(β), the mean squared error on the training rows, and RMSE is the square root of mean squared error.
 
-To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52, the standard deviation of centipawn loss. A model is only useful if its RMSE is below 33.52, and the lower the better.
+To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52 across all 2,000 games, the standard deviation of centipawn loss. A model is only useful if its cross-validated or holdout RMSE is below what predicting the average would give on the same games, and the lower the better.
 
 RMSE has one drawback. Because errors are squared, large misses count the most, and those mostly come from very inaccurate games. A fair-play review looks for the opposite: unusually accurate games. A model could therefore improve its RMSE without getting better at the games that matter most here.
 

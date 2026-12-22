@@ -636,3 +636,13 @@ Constraints: Change no other sentence. Don't reword my text.
 
 Verify: Confirm the page matches page-text.md word for word and that no draft label is left where a reader can see it. Check every number in the new text against the page. Tell me if any statement in it is wrong. Then update CLAUDE.md and commit.
 ````
+
+## 2026-12-22
+
+````text
+Yes, replace that sentence with your version. In the sentence before it, add "across all 2,000 games" after "about 33.52".
+
+Also add one line under the Part 3 benchmark table giving the RMSE of predicting the training average for every game: expected in-sample, cross-validated and holdout. It updates with the partition, and both replication scripts cover it.
+
+Place the text again, recheck the numbers, rerun the scripts and commit.
+````

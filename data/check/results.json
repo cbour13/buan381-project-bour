@@ -1667,6 +1667,11 @@
           ]
         }
       ],
+      "predict_training_average": {
+        "in_sample_rmse": 33.93100913806758,
+        "cv_rmse": 33.933569985820476,
+        "holdout_rmse": 32.52154851066524
+      },
       "optimal_degree": 2,
       "lowest_cv": "linear",
       "selected": "deg1",

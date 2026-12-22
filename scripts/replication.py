@@ -412,7 +412,10 @@ for i, label, _ in REG_MODELS:                                           # the h
     if len(part["folds"]) <= 10:                                         # the page lists fold errors up to K = 10
         rows3[-1]["fold_mse"] = fold_mse[i]
     print(f"  {label:33s} parameters {params[i]:5.1f}  expected in-sample {e[0]:.4f}  cross-validated {e[1]:.4f}  holdout {e[2]:.4f}{'  <- selected' if i == selected else ''}")
-MINE["part3.benchmark"] = {"rows": rows3, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
+average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
+baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
+print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
 
 
 def gradient_descent(d, free, start, eta, tol, max_steps):

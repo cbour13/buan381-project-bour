@@ -324,7 +324,10 @@ rows3 <- lapply(names(fits), function(i) c(list(id = i), count_of(i, params[[i]]
                                               holdout_rmse = rmse(fits[[i]]$predict(hold), hold)),       # the holdout rows only report
                                            if (length(part$folds) <= 10) list(fold_mse = fold_mse[[i]])))  # the page lists fold errors up to K = 10
 for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-validated %.4f  holdout %.4f%s", r$id, params[[r$id]], r$in_sample_rmse, r$cv_rmse, r$holdout_rmse, if (r$id == selected) "  <- selected" else "")
-mine$part3.benchmark <- list(rows = rows3, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
+average <- mean(reg_y[train])                                             # the line under the table: the average as every prediction
+baseline <- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
+with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.benchmark <- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
 
 # b <- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
 gradient_descent <- function(d, free, b, eta, tol, max_steps) {

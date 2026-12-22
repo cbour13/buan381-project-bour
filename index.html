@@ -857,6 +857,7 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .bench-defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.625rem 1.5rem; margin: 0; font-size: 0.875rem; line-height: 1.45; }
 .bench-defs dt { font-weight: 650; }
 .bench-defs dd { margin: 0; color: var(--ink-2); }
+.bench-baseline { margin: 0; font-size: 0.9375rem; line-height: 1.45; }
 .bench-table td.num, .bench-table th.num { white-space: nowrap; }
 .bench-table tr.is-optimal td.cv { font-weight: 650; }
 .bench-table .tag { white-space: nowrap; }
@@ -1349,7 +1350,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     <div class="prose intro">
       <p>This part compares the seven models on one partition of the data.</p>
       <p>I measure error with root mean squared error (RMSE), which shows roughly how far off a model's predictions typically are. RMSE is in centipawns, the same unit as the output, so it is easy to interpret. It also fits how the models with coefficients are trained: they choose <var>β</var> to minimize <var>C</var>(<var>β</var>), the mean squared error on the training rows, and RMSE is the square root of mean squared error.</p>
-      <p>To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52, the standard deviation of centipawn loss. A model is only useful if its RMSE is below 33.52, and the lower the better.</p>
+      <p>To judge whether an RMSE is good, I compare it to a simple baseline. Predicting the average centipawn loss for every game would give an RMSE of about 33.52 across all 2,000 games, the standard deviation of centipawn loss. A model is only useful if its cross-validated or holdout RMSE is below what predicting the average would give on the same games, and the lower the better.</p>
       <p>RMSE has one drawback. Because errors are squared, large misses count the most, and those mostly come from very inaccurate games. A fair-play review looks for the opposite: unusually accurate games. A model could therefore improve its RMSE without getting better at the games that matter most here.</p>
       <p>Each partition has one job:</p>
       <div class="table-wrap prose-table">
@@ -1375,6 +1376,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <div class="table-wrap" role="region" aria-labelledby="p3-bench-title" tabindex="0">
           <table id="p3-table" aria-labelledby="p3-bench-title"></table>
         </div>
+        <p class="bench-baseline" id="p3-baseline"></p>
         <dl class="bench-defs">
           <div><dt>Expected in-sample error</dt><dd>RMSE on the training rows of the model estimated on all of them.</dd></div>
           <div><dt>Cross-validated error</dt><dd>The square root of the mean of the <var>K</var> fold MSEs; each fold is predicted by the model estimated on the other folds.</dd></div>
@@ -2615,7 +2617,10 @@ rows3 &lt;- lapply(names(fits), function(i) c(list(id = i), count_of(i, params[[
                                               holdout_rmse = rmse(fits[[i]]$predict(hold), hold)),       # the holdout rows only report
                                            if (length(part$folds) &lt;= 10) list(fold_mse = fold_mse[[i]])))  # the page lists fold errors up to K = 10
 for (r in rows3) say("  %-7s parameters %5.1f  expected in-sample %.4f  cross-validated %.4f  holdout %.4f%s", r$id, params[[r$id]], r$in_sample_rmse, r$cv_rmse, r$holdout_rmse, if (r$id == selected) "  &lt;- selected" else "")
-mine$part3.benchmark &lt;- list(rows = rows3, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
+average &lt;- mean(reg_y[train])                                             # the line under the table: the average as every prediction
+baseline &lt;- list(in_sample_rmse = rmse(average, train), cv_rmse = sqrt(mean(sapply(part$folds, function(left) mse(mean(reg_y[estimation(part, left)]), left)))), holdout_rmse = rmse(average, hold))
+with(baseline, say("  Predicting the training average  expected in-sample %.4f  cross-validated %.4f  holdout %.4f", in_sample_rmse, cv_rmse, holdout_rmse))
+mine$part3.benchmark &lt;- list(rows = rows3, predict_training_average = baseline, optimal_degree = degree, lowest_cv = names(which.min(cv)), selected = selected)
 
 # b &lt;- b - eta grad C(b) over two coefficients; the others stay at their least-squares values.
 gradient_descent &lt;- function(d, free, b, eta, tol, max_steps) {
@@ -3316,7 +3321,10 @@ for i, label, _ in REG_MODELS:                                           # the h
     if len(part["folds"]) &lt;= 10:                                         # the page lists fold errors up to K = 10
         rows3[-1]["fold_mse"] = fold_mse[i]
     print(f"  {label:33s} parameters {params[i]:5.1f}  expected in-sample {e[0]:.4f}  cross-validated {e[1]:.4f}  holdout {e[2]:.4f}{'  &lt;- selected' if i == selected else ''}")
-MINE["part3.benchmark"] = {"rows": rows3, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
+average = reg_y[train].mean()                                            # the line under the table: the average as every prediction
+baseline = {"in_sample_rmse": rmse(average, train), "cv_rmse": np.sqrt(np.mean([mse(reg_y[est].mean(), left) for est, left in splits(part)])), "holdout_rmse": rmse(average, hold)}
+print(f"  {'Predicting the training average':50s}  expected in-sample {baseline['in_sample_rmse']:.4f}  cross-validated {baseline['cv_rmse']:.4f}  holdout {baseline['holdout_rmse']:.4f}")
+MINE["part3.benchmark"] = {"rows": rows3, "predict_training_average": baseline, "optimal_degree": degree, "lowest_cv": min(cv, key=cv.get), "selected": selected}
 
 
 def gradient_descent(d, free, start, eta, tol, max_steps):
@@ -9575,11 +9583,16 @@ const rmseOf = (pred, rows) => Math.sqrt(sumSquaredErrors(pred, rows) / rows.len
 // Final fits on the training rows; K-fold cross-validation on the partition's folds, with the
 // cross-validated RMSE the square root of the mean of the fold MSEs (design decision 8); and
 // the holdout RMSE. The holdout rows are only predicted, after selection is fixed.
+// The baseline predicts the average white_acpl of the rows it is estimated on for every game, on the
+// same rows and folds. It only gives the errors a scale, and is not a candidate.
 function benchmarkRegression(part, settings) {
   const K = part.K, foldMSE = REG_CANDIDATES.map(() => new Float64Array(K));
+  const average = rows => { const m = mean(outputOf(rows)); return rs => new Float64Array(rs.length).fill(m); };
+  const averageMSE = new Float64Array(K);
   for (let f = 0; f < K; f++) {
     const { estimation, left } = foldSplit(part, f);
     REG_CANDIDATES.forEach((c, m) => { foldMSE[m][f] = sumSquaredErrors(c.fit(estimation, settings).predict(left), left) / left.length; });
+    averageMSE[f] = sumSquaredErrors(average(estimation)(left), left) / left.length;
   }
   const rows = REG_CANDIDATES.map((c, m) => {
     const fit = c.fit(part.train, settings);
@@ -9599,7 +9612,9 @@ function benchmarkRegression(part, settings) {
   const selected = near.reduce((a, b) => (b.complexity < a.complexity || (b.complexity === a.complexity && b.cv < a.cv) ? b : a));
   // Selection is fixed; only now are the holdout rows predicted.
   for (const r of rows) { r.hoPred = r.fit.predict(part.holdout); r.holdout = rmseOf(r.hoPred, part.holdout); }
-  return { part, settings: { ...settings }, rows, optimal, best, selected };
+  const predictAverage = average(part.train);
+  const baseline = { inSample: rmseOf(predictAverage(part.train), part.train), cv: Math.sqrt(mean(averageMSE)), holdout: rmseOf(predictAverage(part.holdout), part.holdout) };
+  return { part, settings: { ...settings }, rows, optimal, best, selected, baseline };
 }
 
 (function () {
@@ -9635,6 +9650,7 @@ function benchmarkRegression(part, settings) {
         return `<tr role="row"${cls ? ` class="${cls}"` : ""}><th scope="row" role="rowheader">${esc(r.label)}${tags}</th>` +
           cell(0, esc(r.paramsText)) + cell(1, f2(r.inSample)) + cell(2, f2(r.cv), " cv") + cell(3, f2(r.holdout)) + `</tr>`;
       }).join("") + "</tbody>";
+    $("p3-baseline").textContent = `Predicting the training average for every game gives an RMSE of ${f2(b.baseline.inSample)} (expected in-sample), ${f2(b.baseline.cv)} (cross-validated) and ${f2(b.baseline.holdout)} (holdout).`;
     const why = selected === best
       ? `it has the lowest cross-validated RMSE of the seven, ${f2(selected.cv)} centipawns`
       : `its cross-validated RMSE, ${f2(selected.cv)}, is within 1% of the lowest, ${f2(best.cv)} for ${best.label}, and it has fewer parameters (${fmtValue(selected.complexity)} against ${fmtValue(best.complexity)})`;
@@ -9729,15 +9745,17 @@ function benchmarkRegression(part, settings) {
         id: r.id, label: r.label, parameters: r.fit.params, effective_parameters: r.fit.kind === "knn" ? r.fit.effective : undefined,
         in_sample_rmse: r.inSample, cv_rmse: r.cv, holdout_rmse: r.holdout, fold_mse: part.K <= 10 ? r.foldMSE : undefined,
       })),
+      predict_training_average: { in_sample_rmse: b.baseline.inSample, cv_rmse: b.baseline.cv, holdout_rmse: b.baseline.holdout },
       optimal_degree: optimal.degree, lowest_cv: best.id, selected: selected.id, selection_rule: "lowest cross-validated RMSE; within 1% of it, fewer parameters (k-NN counts n/k)",
     });
   }
 
-  // Verify: all 21 error values.
+  // Verify: all 21 error values, and the baseline's three.
   function log(b) {
     const { part, rows } = b;
     console.log(`Part 3 benchmark, RMSE in centipawns (seed ${part.seed}, ${part.sharePct}%, K = ${part.k === "n" ? `n = ${part.K}` : part.K}, ${b.settings.knots} interior knots, k = ${b.settings.k}):`);
     for (const r of rows) console.log(`  ${r.label.padEnd(33)} params ${r.paramsText.padEnd(15)} expected in-sample ${r.inSample.toFixed(6)}   CV ${r.cv.toFixed(6)}   holdout ${r.holdout.toFixed(6)}`);
+    console.log(`  ${"Predicting the training average".padEnd(55)} expected in-sample ${b.baseline.inSample.toFixed(6)}   CV ${b.baseline.cv.toFixed(6)}   holdout ${b.baseline.holdout.toFixed(6)}`);
     console.log(`  Ranking by cross-validated RMSE: ${[...rows].sort((a, c) => a.cv - c.cv).map(r => r.label).join(" < ")}`);
     console.log(`  Optimal degree: ${b.optimal.degree}. Selected: ${b.selected.label}.`);
   }
