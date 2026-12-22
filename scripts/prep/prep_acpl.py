@@ -16,8 +16,10 @@ Steps
    a clock (TimeControl is not "-"); at least --min-moves full moves; time class bullet,
    blitz, rapid or classical.
 3. Draw a seeded simple random sample of --n eligible games. Save it untouched, without
-   the usernames (White, Black), to data/raw/acpl_raw_sample.csv.
-4. Build data/clean/acpl.csv from that file alone.
+   the usernames (White, Black), to data/raw/untouched/acpl_raw_sample.csv, which git ignores,
+   and without the game and tournament links, titles and start times to
+   data/raw/acpl_raw_sample.csv, which is committed.
+4. Build data/clean/acpl.csv from the committed file alone.
 
 "Rated" (the same test as prep_games.py): the dataset mirrors Lichess's database of rated
 games. Arena and one-off games say "Rated ..." in Event (an unrated game would say
@@ -63,13 +65,16 @@ CLEAN = ROOT / "data" / "clean"
 CHECK = ROOT / "data" / "check"
 
 DATASET = "Lichess/standard-chess-games"
-RAW_SAMPLE = RAW / "acpl_raw_sample.csv"
+RAW_SAMPLE = RAW / "acpl_raw_sample.csv"                       # committed: see published()
+UNTOUCHED = RAW / "untouched" / "acpl_raw_sample.csv"          # not committed: git ignores untouched/
 SOURCE_META = RAW / "acpl_source.json"
 CLEAN_OUT = CLEAN / "acpl.csv"
 LOG_OUT = CHECK / "acpl_prep_log.json"
 PLOT_OUT = CHECK / "acpl_vs_white_rating.png"
 
 USERNAMES = ["White", "Black"]
+IDENTIFYING = ["Site", "WhiteTitle", "BlackTitle", "UTCTime"]    # not in the committed sample
+EVENT_LINK = r"\s*https?://\S+"                                  # the address after "Rated Blitz tournament"
 CAP = 1000
 CLASSES = ("bullet", "blitz", "rapid", "classical")   # Lichess speeds kept by the filter
 # Decision of 2026-12-21: classical has too few games, so merge it with rapid.
@@ -198,6 +203,13 @@ def acpl_detail(movetext):
     if not losses:
         raise ValueError("no scored White move")
     return rows, float(np.mean(losses)), plies
+
+
+def published(sample):
+    """The raw sample as committed: without the link to each game, the players' titles, the start
+    time and the tournament links inside Event. The full sample stays in data/raw/untouched/."""
+    event = pc.replace_substring_regex(sample["Event"], EVENT_LINK, "")
+    return sample.set_column(sample.schema.get_field_index("Event"), "Event", event).drop_columns(IDENTIFYING)
 
 
 def clean_row(g):
@@ -337,23 +349,26 @@ def main():
     path, meta = ensure_file(a.month, a.part)
     sample, c, span, schema = sample_games(path, a.seed, a.n, a.min_moves)
 
-    # Save the sample untouched (minus usernames) and check it reads back identical.
-    pcsv.write_csv(sample, RAW_SAMPLE)
-    back = pcsv.read_csv(RAW_SAMPLE, convert_options=pcsv.ConvertOptions(
+    # Save the sample untouched (minus usernames) on this machine and check it reads back identical;
+    # then save the version that is committed.
+    UNTOUCHED.parent.mkdir(parents=True, exist_ok=True)
+    pcsv.write_csv(sample, UNTOUCHED)
+    pcsv.write_csv(published(sample), RAW_SAMPLE)
+    back = pcsv.read_csv(UNTOUCHED, convert_options=pcsv.ConvertOptions(
         column_types=sample.schema, strings_can_be_null=True, quoted_strings_can_be_null=False))
     identical = back.equals(sample)
     meta |= {"covers_utc": span["file"], "rows": c["total"]}
     SOURCE_META.write_text(json.dumps(meta, indent=2) + "\n")
 
-    # Build the clean file from the saved raw sample alone.
+    # Build the clean file from the committed raw sample alone.
     raw = pd.read_csv(RAW_SAMPLE, dtype=str, keep_default_na=False)
     out, dropped, first = [], [], None
     n_scored_ok = n_mates = 0
-    for g in raw.to_dict("records"):
+    for i, g in enumerate(raw.to_dict("records"), start=1):
         try:
             row, detail = clean_row(g)
         except ValueError as e:
-            dropped.append({"Site": g["Site"], "reason": str(e)})
+            dropped.append({"row": i, "reason": str(e)})
             continue
         out.append(row)
         n_scored_ok += sum(r["loss"] is not None for r in detail) == row["n_moves"] - 1
@@ -381,11 +396,11 @@ def main():
     print(f"Share of rated games with evaluations: {c['eval']:,} / {c['rated']:,} = {c['eval'] / c['rated']:.2%}")
     print(f"Eligible games started {span['eligible'][0]} to {span['eligible'][1]} UTC")
 
-    print(f"\nSample: {sample.num_rows:,} games, seed {a.seed} -> {rel(RAW_SAMPLE)} "
-          f"(usernames removed; reads back identical to the source rows: {identical})")
+    print(f"\nSample: {sample.num_rows:,} games, seed {a.seed} -> {rel(RAW_SAMPLE)} (no links, titles or start times) "
+          f"and {rel(UNTOUCHED)} (usernames removed; reads back identical to the source rows: {identical})")
     print(f"Rows dropped while building: {len(dropped)}")
     for d in dropped:
-        print(f"  {d['Site']}: {d['reason']}")
+        print(f"  row {d['row']}: {d['reason']}")
     print(f"White moves scored = n_moves - 1 in {n_scored_ok:,} of {len(clean):,} games; "
           f"games ending in White's checkmate (scored 0): {n_mates:,}")
     tc_ok = int(sum(recode(class_from_clock(b, i)) == t for b, i, t in
@@ -436,7 +451,7 @@ def main():
     print(f"Scatter saved to {rel(PLOT_OUT)}\n")
 
     g, detail = first
-    print(working(g["Site"], f"{g['TimeControl']} ({event_class(g['Event'])}), White {g['WhiteElo']} vs "
+    print(working("row 1", f"{g['TimeControl']} ({event_class(g['Event'])}), White {g['WhiteElo']} vs "
                              f"Black {g['BlackElo']}, {len(detail)} full moves", detail))
 
     log = {"source": meta, "seed": a.seed, "n": a.n, "min_moves": a.min_moves, "filters": c,

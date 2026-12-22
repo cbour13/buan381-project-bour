@@ -523,3 +523,15 @@ Then:
 
 Verify: rerun both scripts against the page and the R-against-Python comparison, and re-export data/check/partition.csv and results.json. Then commit.
 ````
+
+## 2026-12-21
+
+````text
+Option 2, and yes, rewrite the Git history so the old versions are gone. I have a backup copy of the whole project folder.
+
+- Keep the untouched raw samples on my machine in a folder that .gitignore excludes, so I still hold the originals.
+- Remove the 2 links from docs/audit-items.md as well. Search every file and the whole history for any other Lichess game link, tournament link or username, and tell me what you find.
+- Codebook: record this as a cleaning step. Say what was removed and why, that the published raw samples are therefore not untouched, where the untouched copies are kept, and that the moves and ratings could still be matched to the public dataset.
+
+Verify: both clean files must be byte-identical before and after. Both replication scripts must pass. Tell me whether the prep scripts still run from the published raw samples or need the untouched ones. Search the rewritten history and confirm no link remains. Show me git log when you finish.
+````

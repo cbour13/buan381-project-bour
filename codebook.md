@@ -61,7 +61,7 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
 2. **Sample**.
    - **Seed: 381.**
    - Method: a simple random sample of 2,000 of the 114,667 eligible games, drawn without replacement. Each eligible game, in file order, gets a uniform key from `numpy.random.default_rng(381)`, and the 2,000 smallest keys are kept.
-   - Saved in file order to `data/raw/acpl_raw_sample.csv`, untouched except that the usernames (White, Black) are removed. The CSV is written by pyarrow, so dates look like 2025-06-01, times like 00:00:27.000, and missing values are empty.
+   - Saved in file order to `data/raw/untouched/acpl_raw_sample.csv`, untouched except that the usernames (White, Black) are removed. The CSV is written by pyarrow, so dates look like 2025-06-01, times like 00:00:27.000, and missing values are empty. This copy is not published; `data/raw/acpl_raw_sample.csv` is the published version (see "Links and identifying columns removed" below).
    - On every run, the script reads the file back and checks it is identical to the source rows.
    - Rerunning gives byte-identical output files.
    - The sample includes 54 swiss games.
@@ -82,8 +82,27 @@ All steps are in `scripts/prep/prep_acpl.py`. The script reads the file in batch
    - In all 2,000 games, White's scored moves number exactly n_moves − 1.
    - 326 games end in White's checkmate, and those mating moves are scored as 0.
    - time_class (read from Event) agrees with Lichess's clock rule in all 2,000 games.
-   - **Missing values: none.** Every cell of `data/clean/acpl.csv` (2,000 rows × 7 columns) is filled, so no value was imputed and no row was dropped for one. In the raw sample, only columns that are not used have empty cells: WhiteTitle (1,968) and BlackTitle (1,965), empty when a player has no title, and the two rating changes (21 games).
+   - **Missing values: none.** Every cell of `data/clean/acpl.csv` (2,000 rows × 7 columns) is filled, so no value was imputed and no row was dropped for one. In the untouched raw sample, only columns that are not used have empty cells: WhiteTitle (1,968) and BlackTitle (1,965), empty when a player has no title, and the two rating changes (21 games).
    - Outputs: `data/check/acpl_prep_log.json` and `data/check/acpl_vs_white_rating.png`.
+
+### Links and identifying columns removed (cleaning step, 2026-12-21)
+
+This applies to the raw samples of both tasks and to the archived puzzle sample.
+
+**The published raw samples are not untouched.** These parts were removed from them:
+
+| File | Removed |
+|---|---|
+| `data/raw/acpl_raw_sample.csv` | Site (the link to each game), WhiteTitle, BlackTitle, UTCTime (the start time), and the tournament or swiss link inside Event (239 games) |
+| `data/raw/games_raw_sample.csv` | The same columns, and the link inside Event (208 games) |
+| `archive/puzzles/data/raw/puzzles_raw_sample.csv` | GameUrl (the link to the game a puzzle comes from) |
+| `data/check/acpl_raw_sample_2025-06_part00000.csv` and `data/check/acpl_sample_2025-06_part00000.csv` | Both files deleted: they were exploration output with a link to every game |
+
+- **Why:** a link opens a public game page that names both players. Row *i* of `acpl.csv` is row *i* of the raw sample, so each link tied a named player to an accuracy figure, in a project about fair play. Titles and start times make a player easier to identify. No analysis uses any of these columns.
+- **What did not change:** every other column, every row and the row order. `data/clean/acpl.csv`, `data/clean/games.csv` and `puzzles.csv` are byte-identical before and after.
+- **Where the untouched copies are:** in `data/raw/untouched/` and `archive/puzzles/data/raw/untouched/`, on the author's machine only. `.gitignore` excludes both folders, so they are not in the repository, and the earlier versions were also removed from its history. The prep scripts recreate them from the public download.
+- **What remains possible:** this is not full anonymity. The published samples keep the moves, the ratings, the result and the date, because `white_acpl` and the inputs are computed from them. Someone could still match a game to the public Lichess dataset, which includes the usernames. In the same way, the puzzle sample keeps PuzzleId and the moves, which Lichess's public puzzle database links to a game.
+- **Do the prep scripts need the untouched copies?** No. `prep_acpl.py` and `prep_games.py` start from the public download, write both versions, and build the clean files from the published one.
 
 ### Scoring conventions for white_acpl
 
@@ -147,7 +166,7 @@ Interior knots at evenly spaced quantiles j/(K + 1), computed on all 2,000 rows:
 
 ## Exploration checks
 
-- 2026-12-21: ran `scripts/prep/explore_acpl.py` to test White's average centipawn loss (white_acpl) as a replacement regression output. It used one file of Lichess/standard-chess-games (2025-06, file 0 of 65) and a sample of 2,000 games drawn with seed 381. Outputs are in `data/check/acpl_*_2025-06_part00000.*`; nothing was written to `data/clean/`. Exploration only. It used the earlier rated test (Event starts with "Rated "), which dropped swiss games.
+- 2026-12-21: ran `scripts/prep/explore_acpl.py` to test White's average centipawn loss (white_acpl) as a replacement regression output. It used one file of Lichess/standard-chess-games (2025-06, file 0 of 65) and a sample of 2,000 games drawn with seed 381. Outputs are in `data/check/acpl_*_2025-06_part00000.*`, except the two files with a link to each game, which are no longer published (see "Links and identifying columns removed"); nothing was written to `data/clean/`. Exploration only. It used the earlier rated test (Event starts with "Rated "), which dropped swiss games.
 
 ## Archived: puzzle rating (dropped 2026-12-21)
 
@@ -155,7 +174,7 @@ This section is kept as a record. Nothing on the page or in the replication scri
 
 **Why it was dropped:** the key input, solution_moves, has only 8 distinct values. Its interior knots at evenly spaced quantiles tie for K = 3, 4 and 5; for example, the K = 3 knots are 2, 2 and 3. So the spline design has rank 6 for every K from 2 to 5, and those fits are identical. The puzzle data can't support the spline, so the regression task moved to White's average centipawn loss (above).
 
-**Files:** the script and its files are in `archive/puzzles/`, in the same layout. The paths below are relative to that folder, and `archive/puzzles/scripts/prep/prep_puzzles.py` still runs there unchanged.
+**Files:** the script and its files are in `archive/puzzles/`, in the same layout. The paths below are relative to that folder, and `archive/puzzles/scripts/prep/prep_puzzles.py` still runs there. Since 2026-12-21 it writes the published sample without GameUrl.
 
 
 Source: Lichess puzzle database. One row per puzzle.
@@ -200,7 +219,7 @@ All steps are in `scripts/prep/prep_puzzles.py`. The script reads the file in ch
 3. **Sample** (`prep_puzzles.py build --max-rd 80 --min-plays 100 --seed 381 --n 2000`).
    - **Sampling seed: 381.**
    - Method: a simple random sample of 2,000 filtered puzzles, drawn without replacement. Each filtered puzzle, in file order, gets a uniform key from `numpy.random.default_rng(381)`, and the 2,000 smallest keys are kept.
-   - Saved untouched, in file order, with all 11 columns, to `data/raw/puzzles_raw_sample.csv`. All 2,000 lines and the header were checked byte-identical to the source file.
+   - Saved untouched, in file order, with all 11 columns, to `data/raw/untouched/puzzles_raw_sample.csv`, which is not published. All 2,000 lines and the header were checked byte-identical to the source file. The published `data/raw/puzzles_raw_sample.csv` is the same without GameUrl.
    - Rerunning the command gives byte-identical output files.
 4. **Build** `data/clean/puzzles.csv` from `data/raw/puzzles_raw_sample.csv`.
    - **Rows dropped: 0 of 2,000.** A row would have been dropped if its FEN failed to parse, the opponent's first move were illegal in the FEN, any solution move were illegal, or Themes had more than one phase tag.
@@ -316,7 +335,7 @@ The source is the same file as the regression task (see its Source table above).
 2. **Sample**.
    - **Seed: 381.**
    - Method: a simple random sample of 2,000 of the 1,382,596 eligible games, drawn without replacement. Each eligible game, in file order, gets a uniform key from `numpy.random.default_rng(381)`, and the 2,000 smallest keys are kept.
-   - Saved in file order to `data/raw/games_raw_sample.csv`, untouched except that the usernames (White, Black) are removed. The CSV is written by pyarrow, as for the regression sample.
+   - Saved in file order to `data/raw/untouched/games_raw_sample.csv`, untouched except that the usernames (White, Black) are removed. The CSV is written by pyarrow, as for the regression sample. This copy is not published; `data/raw/games_raw_sample.csv` is the published version (see "Links and identifying columns removed" in the regression section).
    - On every run, the script reads the file back and checks it is identical to the source rows.
    - Rerunning gives byte-identical output files.
    - The sample includes 26 swiss games.
@@ -338,7 +357,7 @@ The source is the same file as the regression task (see its Source table above).
    - Row *i* of `data/clean/games.csv` is row *i* of `data/raw/games_raw_sample.csv`.
 4. **Checks**:
    - time_class (read from Event) agrees with Lichess's clock rule in all 2,000 games.
-   - **Missing values: none.** Every cell of `data/clean/games.csv` (2,000 rows × 6 columns) is filled, so no value was imputed and no row was dropped for one. In the raw sample, only columns that are not used have empty cells: WhiteTitle (1,985) and BlackTitle (1,977), the two rating changes (8 games) and ECO (1 game).
+   - **Missing values: none.** Every cell of `data/clean/games.csv` (2,000 rows × 6 columns) is filled, so no value was imputed and no row was dropped for one. In the untouched raw sample, only columns that are not used have empty cells: WhiteTitle (1,985) and BlackTitle (1,977), the two rating changes (8 games) and ECO (1 game).
    - Every other number in this section is in `data/check/games_prep_log.json`.
 
 ### Variables (`data/clean/games.csv`, 2,000 rows)

@@ -145,7 +145,9 @@ def main():
     cut_acc = best_cut_accuracy(acpl["white_acpl"].to_numpy(), win.to_numpy()) if aligned else float("nan")
     r_win_acpl = float(acpl["white_acpl"].corr(win)) if aligned else float("nan")
     separate = "white_acpl" not in games.columns and "white_win" not in acpl.columns
-    overlap = len(set(raw_acpl["Site"]) & set(raw_games["Site"]))
+    # The committed samples have no game ID, so a shared game is one with the same date, ratings and moves.
+    same = ["UTCDate", "WhiteElo", "BlackElo", "movetext"]
+    overlap = len(set(map(tuple, raw_acpl[same].to_numpy())) & set(map(tuple, raw_games[same].to_numpy())))
     ok = separate and aligned and cut_acc < 1.0
     detail = (f"different source fields (Result vs evals); best cut of white_acpl reproduces "
               f"white_win for {cut_acc:.1%} of ACPL games; shared games: {overlap}")

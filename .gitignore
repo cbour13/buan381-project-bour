@@ -21,3 +21,9 @@ __pycache__/
 
 # Screenshots of the page, for checking only
 data/check/screenshots/
+
+# Untouched raw samples, with links to each game: kept on this machine only (see codebook.md)
+untouched/
+# Output of scripts/prep/explore_acpl.py that holds links to each game
+data/check/acpl_raw_sample_*.csv
+data/check/acpl_sample_*.csv

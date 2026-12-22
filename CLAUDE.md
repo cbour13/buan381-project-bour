@@ -166,7 +166,7 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 ## Layout
 
 - `index.html`: the deliverable page.
-- `data/raw/`: Lichess downloads, untouched. The full downloads (`*.parquet`, `*.zst`, `*.pgn`) are gitignored (too large for GitHub).
+- `data/raw/`: the Lichess download and the raw samples. The full downloads (`*.parquet`, `*.zst`, `*.pgn`) are gitignored (too large for GitHub). The committed raw samples have no game or tournament links, titles or start times; the untouched copies are in `data/raw/untouched/` (and `archive/puzzles/data/raw/untouched/`), gitignored. **Never commit anything from an `untouched/` folder, a Lichess game or tournament link, or a username, in any file, commit message or log.** The history was rewritten on 2026-12-21 to remove them. The prep scripts write both versions and build the clean files from the committed one.
 - `scripts/prep/`: scripts that turn `data/raw/` into `data/clean/`. `prep_acpl.py` builds `data/clean/acpl.csv`; `explore_acpl.py` was the exploration that preceded it.
 - `data/clean/`: the cleaned samples the page embeds.
 - `page-text.md`: the user's text for Parts 0–9.

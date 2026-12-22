@@ -11,7 +11,8 @@ Run from anywhere; paths are relative to the project root. Two stages:
         python3 scripts/prep/prep_puzzles.py explore
 
   2. build    Apply the chosen filter, draw a seeded random sample, save it
-              untouched as data/raw/puzzles_raw_sample.csv, build
+              untouched as data/raw/untouched/puzzles_raw_sample.csv and, without
+              GameUrl, as data/raw/puzzles_raw_sample.csv, build
               data/clean/puzzles.csv, and write the checks to data/check/.
 
         python3 scripts/prep/prep_puzzles.py build --max-rd R --min-plays P [--seed 381] [--n 2000]
@@ -48,7 +49,8 @@ CHECK = ROOT / "data" / "check"
 URL = "https://database.lichess.org/lichess_db_puzzle.csv.zst"
 ZST = RAW / "lichess_db_puzzle.csv.zst"
 META = RAW / "puzzles_download.json"
-RAW_SAMPLE = RAW / "puzzles_raw_sample.csv"
+RAW_SAMPLE = RAW / "puzzles_raw_sample.csv"                    # committed, without GameUrl
+UNTOUCHED = RAW / "untouched" / "puzzles_raw_sample.csv"       # not committed: git ignores untouched/
 CLEAN_OUT = CLEAN / "puzzles.csv"
 LOG_OUT = CHECK / "puzzles_prep_log.json"
 
@@ -341,7 +343,9 @@ def build(max_rd, min_plays, seed, n_sample):
         raise SystemExit(f"Only {n_ok:,} puzzles pass the filter; cannot sample {n_sample:,}.")
 
     sample = keep.sort_values("_row")            # file order
-    sample[header].to_csv(RAW_SAMPLE, index=False, lineterminator="\n")
+    UNTOUCHED.parent.mkdir(parents=True, exist_ok=True)
+    sample[header].to_csv(UNTOUCHED, index=False, lineterminator="\n")
+    sample[header].drop(columns="GameUrl").to_csv(RAW_SAMPLE, index=False, lineterminator="\n")
 
     # Build the clean file from the saved raw sample, so it depends on nothing else.
     raw = pd.read_csv(RAW_SAMPLE, dtype=str, keep_default_na=False)

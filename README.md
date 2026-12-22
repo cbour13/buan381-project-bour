@@ -17,7 +17,7 @@ Both tasks use the same file, one parquet file of the Hugging Face dataset [Lich
 - **Classification.** `python3 scripts/prep/prep_games.py` reads the same file, draws a random sample of 2,000 games (seed 381), and builds `data/clean/games.csv`. It never downloads, so run `prep_acpl.py` first if the file is missing.
   - The sample is drawn from the 1,382,596 games that had a clock and ended normally or on time, ultrabullet excluded. Games with and without engine evaluations are both kept.
 
-The full download goes in `data/raw/`. It is too large for GitHub, so `.gitignore` excludes it. The two raw samples of 2,000 games are committed there, without the usernames.
+The full download goes in `data/raw/`. It is too large for GitHub, so `.gitignore` excludes it. The two raw samples of 2,000 games are committed there without the usernames, the links to each game, the players' titles and the start times, so they are not untouched. The untouched copies stay on the author's machine in `data/raw/untouched/`, which `.gitignore` excludes; the prep scripts recreate them from the download. The moves and ratings could still be matched to the public dataset. `codebook.md` gives the details.
 
 `codebook.md` documents every step, variable and scoring convention.
 

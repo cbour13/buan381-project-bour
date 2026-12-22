@@ -11,8 +11,10 @@ Steps
    time (Termination is "Normal" or "Time forfeit"); time class bullet, blitz, rapid or
    classical. Games with and without engine evaluations are both kept.
 3. Draw a seeded simple random sample of --n eligible games. Save it untouched, without
-   the usernames (White, Black), to data/raw/games_raw_sample.csv.
-4. Build data/clean/games.csv from that file alone.
+   the usernames (White, Black), to data/raw/untouched/games_raw_sample.csv, which git ignores,
+   and without the game and tournament links, titles and start times to
+   data/raw/games_raw_sample.csv, which is committed.
+4. Build data/clean/games.csv from the committed file alone.
 
 "Rated": the dataset mirrors Lichess's database of rated games. Arena and one-off games say
 "Rated ..." in Event (an unrated game would say "Casual ..."); swiss games say
@@ -43,11 +45,14 @@ RAW = ROOT / "data" / "raw"
 CLEAN = ROOT / "data" / "clean"
 CHECK = ROOT / "data" / "check"
 
-RAW_SAMPLE = RAW / "games_raw_sample.csv"
+RAW_SAMPLE = RAW / "games_raw_sample.csv"                       # committed: see published()
+UNTOUCHED = RAW / "untouched" / "games_raw_sample.csv"          # not committed: git ignores untouched/
 CLEAN_OUT = CLEAN / "games.csv"
 LOG_OUT = CHECK / "games_prep_log.json"
 
 USERNAMES = ["White", "Black"]
+IDENTIFYING = ["Site", "WhiteTitle", "BlackTitle", "UTCTime"]    # not in the committed sample
+EVENT_LINK = r"\s*https?://\S+"                                  # the address after "Rated Blitz tournament"
 TERMINATIONS = ["Normal", "Time forfeit"]
 CLASSES = ("bullet", "blitz", "rapid", "classical")   # Lichess speeds kept by the filter
 # Decision of 2026-12-21: classical has too few games, so merge it with rapid.
@@ -142,6 +147,13 @@ def sample_games(path, seed, n):
     return sample, c, {k: [str(v[0]), str(v[1])] for k, v in span.items()}
 
 
+def published(sample):
+    """The raw sample as committed: without the link to each game, the players' titles, the start
+    time and the tournament links inside Event. The full sample stays in data/raw/untouched/."""
+    event = pc.replace_substring_regex(sample["Event"], EVENT_LINK, "")
+    return sample.set_column(sample.schema.get_field_index("Event"), "Event", event).drop_columns(IDENTIFYING)
+
+
 def clean_row(g):
     if g["Result"] not in RESULTS:
         raise ValueError(f"Result {g['Result']!r} is not 1-0, 0-1 or 1/2-1/2")
@@ -162,20 +174,23 @@ def main():
     path = find_file(a.month, a.part)
     sample, c, span = sample_games(path, a.seed, a.n)
 
-    # Save the sample untouched (minus usernames) and check it reads back identical.
-    pcsv.write_csv(sample, RAW_SAMPLE)
-    back = pcsv.read_csv(RAW_SAMPLE, convert_options=pcsv.ConvertOptions(
+    # Save the sample untouched (minus usernames) on this machine and check it reads back identical;
+    # then save the version that is committed.
+    UNTOUCHED.parent.mkdir(parents=True, exist_ok=True)
+    pcsv.write_csv(sample, UNTOUCHED)
+    pcsv.write_csv(published(sample), RAW_SAMPLE)
+    back = pcsv.read_csv(UNTOUCHED, convert_options=pcsv.ConvertOptions(
         column_types=sample.schema, strings_can_be_null=True, quoted_strings_can_be_null=False))
     identical = back.equals(sample)
 
-    # Build the clean file from the saved raw sample alone.
+    # Build the clean file from the committed raw sample alone.
     raw = pd.read_csv(RAW_SAMPLE, dtype=str, keep_default_na=False)
     out, dropped = [], []
-    for g in raw.to_dict("records"):
+    for i, g in enumerate(raw.to_dict("records"), start=1):
         try:
             out.append(clean_row(g))
         except ValueError as e:
-            dropped.append({"Site": g["Site"], "reason": str(e)})
+            dropped.append({"row": i, "reason": str(e)})
     clean = pd.DataFrame(out, columns=CLEAN_COLUMNS)
     CLEAN.mkdir(parents=True, exist_ok=True)
     clean.to_csv(CLEAN_OUT, index=False, lineterminator="\n")
@@ -192,15 +207,15 @@ def main():
         print(f"  {label:<36} {k:>9,}" + ("" if prev is None else f"   dropped {prev - k:>7,}  ({why})"))
         prev = k
     print(f"Eligible games started {span['eligible'][0]} to {span['eligible'][1]} UTC")
-    print(f"\nSample: {sample.num_rows:,} games, seed {a.seed} -> {rel(RAW_SAMPLE)} "
-          f"(usernames removed; reads back identical to the source rows: {identical})")
+    print(f"\nSample: {sample.num_rows:,} games, seed {a.seed} -> {rel(RAW_SAMPLE)} (no links, titles or start times) "
+          f"and {rel(UNTOUCHED)} (usernames removed; reads back identical to the source rows: {identical})")
     has_eval = int(raw["movetext"].str.contains("[%eval ", regex=False).sum())
     print(f"  of which with engine evaluations: {has_eval:,} ({has_eval / len(raw):.1%})")
     res = raw["Result"].value_counts()
     print("  Result: " + ", ".join(f"{k} {v:,} ({v / len(raw):.1%})" for k, v in res.items()))
     print(f"Rows dropped while building: {len(dropped)}")
     for d in dropped:
-        print(f"  {d['Site']}: {d['reason']}")
+        print(f"  row {d['row']}: {d['reason']}")
     tc_ok = int(sum(recode(class_from_clock(b, i)) == t for b, i, t in
                     zip(clean.base_seconds, clean.increment_seconds, clean.time_class)))
     print(f"time_class agrees with Lichess's clock rule (base + 40 x increment) in {tc_ok:,} of {len(clean):,}")
