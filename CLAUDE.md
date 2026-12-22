@@ -177,7 +177,7 @@ The regression data, its filters and the white_acpl scoring conventions are in `
 - `data/check/`: outputs used to verify the page's numbers. `data/check/screenshots/` is gitignored: never commit it.
 - `scripts/replication.py`, `scripts/replication.R`: reproduce the page's results outside the browser.
 - `codebook.md`: variable definitions. `prompt-log.md`: every prompt, verbatim, dated.
-- `docs/`: course instructions and reference material. `docs/audit-items.md` is the audit of the page against the rubric (2026-12-21).
+- `docs/`: empty. The audit of the page against the rubric (2026-12-21) was removed on 2026-12-22 at the user's request; the Git history still has it.
 - `archive/puzzles/`: the dropped puzzle-rating task, in the same layout; its script still runs there.
 
 ## Environment

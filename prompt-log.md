@@ -658,3 +658,9 @@ Constraints: Don't change the activity, the data or the scripts. Don't commit th
 
 Verify: Show me git status after the push and the link to the commit.
 ````
+
+## 2026-12-22
+
+````text
+remove docs/audit-items.md from the current version and push it is not required by the professor
+````

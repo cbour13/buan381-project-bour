@@ -127,7 +127,6 @@ Rscript scripts/replication.R partition.csv results.json
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |
-| `docs/` | The audit of the page against the rubric (`audit-items.md`) |
 | `archive/puzzles/` | The dropped puzzle-rating task (script and data, same layout) |
 | `codebook.md` | Sources, preparation steps and variable definitions |
 | `page-text.md` | The explanatory text placed on the page |
