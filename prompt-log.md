@@ -687,3 +687,26 @@ Verify: results.json must be identical before and after, at the default settings
 ````text
 Everything works in other browsers, only more slowly, so no fix is needed. Add a small note to the page footer and to README.md: "Works best in Chrome." Commit, then push both commits. Confirm the live page shows the changes and loads with no console errors.
 ````
+
+## 2026-12-22
+
+````text
+Yes. Add the icon line to index.html, commit and push. Then reload the live page in Chrome and confirm the console is completely clean, and check that opening the file from disk still works with no errors. 
+
+Context: Prompt 21's fixes are committed. Read CLAUDE.md first.
+
+Ask: Make the findings easier to see.
+- Figure 3.1: the three errors sit far apart on one axis, so changes between degrees are barely visible. Draw three small panels that share the degree axis, one per error, each with its own scale.
+- Beside Figures 3.2 and 7.1, add a dot plot of each model's gap from the best cross-validated value. Keep the zero-based bars.
+- Figure 3.3: draw the games smaller and fainter and the fitted curves thicker with a white outline, and add a "Dim the games" checkbox.
+- Figures 4.1 and 8.1: add a toggle that zooms the vertical axis around the tuned value.
+- Figure 1.3: for base_seconds and increment_seconds, band by clock setting instead of equal widths.
+- Figure 7.3: add a "Color games by" choice, partition or class, using the Part 5 class colors for class.
+- Give time_class three colors of its own, different from the model colors.
+- Move each scatter's jitter seed controls into a collapsed "Advanced" group.
+- Captions: cut each to at most two sentences and move the rest into a collapsed "Details" under its figure. Move the text; don't delete or reword it.
+
+Constraints: As in Prompt 21. Rule 9 still applies: don't remove any DRAFT label.
+
+Verify: As in Prompt 21.
+````
