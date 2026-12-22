@@ -739,3 +739,9 @@ Rerun both scripts, re-export data/check/results.json, and commit. Don't push un
 ````text
 Remove the "Works best in Chrome." note from the footer and from README.md, and don't replace it with anything. Commit, but don't push until I've looked at the page.
 ````
+
+## 2026-12-22
+
+````text
+I've looked at the page. Push all waiting commits, then confirm the live page matches index.html and loads with a clean console.
+````
