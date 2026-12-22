@@ -50,12 +50,11 @@
   --div-neg: #6a4ce2;
   --div-mid: #efefef;
   --div-pos: #f47230;
-  /* time_class, where points are colored by it (Part 1's scatter): the first three
-     categorical slots, in the order bullet, blitz, rapid_classical. All pairs pass
-     colorblind separation; below 3:1 on white, so a legend and tooltips name them. */
-  --tc-bullet: var(--model-1);
-  --tc-blitz: var(--model-2);
-  --tc-rapid_classical: var(--model-3);
+  /* time_class, where points are colored by it (Part 1's scatter): three colors of its own, clear
+     of every other color here. All pairs pass colorblind separation and 3:1 on white. */
+  --tc-bullet: #e151e1;
+  --tc-blitz: #54428b;
+  --tc-rapid_classical: #7e9900;
 
   /* Ink and surfaces */
   --ink: #191919;
@@ -702,6 +701,8 @@ figcaption {
   color: var(--ink-2);
 }
 figcaption .fig-num { font-weight: 600; color: var(--ink); }
+.figure .caption-more > summary { min-height: 2.25rem; font-size: 0.875rem; }
+.figure .caption-more > p { margin: 0; }
 
 .legend {
   display: flex;
@@ -726,6 +727,7 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .key-line::before    { width: 1.25rem; height: 0; border-top: 2px solid var(--key-color, var(--ink)); }
 .key-bar::before     { border-radius: 2px; background: var(--key-color, var(--all)); }
 .key-all::before     { border-radius: 50%; background: var(--all); }
+.key-all-tri::before { background: var(--all); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .key-dot::before     { border-radius: 50%; background: var(--key-color, var(--all)); }
 .key-marker::before  {        /* a line with a marker on it */
   width: 1.25rem;
@@ -773,6 +775,9 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .chart .pt-train   { fill: var(--train); stroke: var(--surface); stroke-width: 1; }
 .chart .pt-holdout { fill: var(--holdout); stroke: var(--surface); stroke-width: 1; }
 .chart .pt-all     { fill: var(--all); fill-opacity: 0.6; stroke: var(--surface); stroke-width: 0.75; }
+/* Figure 3.3: the games step back so the fitted curves stand out; "Dim the games" goes further */
+.chart .pt-light { fill-opacity: 0.45; stroke: none; }
+.chart .pt-dim   { fill-opacity: 0.14; stroke: none; }
 /* Class scatter (Part 5): colored by class, hollow or filled */
 .chart .pt-win     { fill: var(--surface); stroke: var(--class-win); stroke-width: 1.75; }
 .chart .pt-nowin   { fill: var(--class-nowin); stroke: var(--class-nowin-edge); stroke-width: 0.75; }
@@ -820,6 +825,8 @@ figcaption .fig-num { font-weight: 600; color: var(--ink); }
 .chart .pt-tc-rapid_classical { fill: var(--tc-rapid_classical); }
 /* A white casing under a line drawn over dense points */
 .chart .casing { fill: none; stroke: var(--surface); stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.chart .casing-wide { stroke-width: 6.5; }
+.chart .fit-wide { stroke-width: 3.25; }
 
 .tooltip {
   position: absolute;
@@ -868,6 +875,8 @@ details.more > summary {
   cursor: pointer;
 }
 details.more .table-wrap { margin-top: 0.25rem; }
+.panel-output > details.more { min-width: 0; }      /* so a wide table scrolls inside the panel */
+.advanced[open] > summary { margin-bottom: 0.25rem; }
 
 /* Part 2: the table of candidate models and the definitions under it */
 .model-table .seg-row > th {
@@ -924,6 +933,7 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .chart .coef-line { fill: none; stroke: var(--ink-2); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; }
 .key-region::before  { border-radius: 50%; background: rgba(25, 25, 25, 0.06); box-shadow: inset 0 0 0 1.5px var(--ink); }
 .key-diamond::before { border-radius: 1px; transform: rotate(45deg) scale(0.78); background: rgba(25, 25, 25, 0.06); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.fig-tool { justify-self: start; }
 .tune-result { margin: 0; max-width: var(--measure); font-variant-numeric: tabular-nums; }
 .tune-result + .note { margin: 0; }
 /* The tuning controls stay in view beside the display they move. On a phone, where the column
@@ -982,7 +992,16 @@ details.more .table-wrap { margin-top: 0.25rem; }
    maps of predicted class */
 .p7-table .group-head { text-align: center; }
 .p7-table .group-start { border-left: 1px solid var(--grid); }
-.p7-bars { margin-top: 1.25rem; }
+/* Figures 3.1, 3.2 and 7.1: small panels, and the dot plot of each model's gap from the best */
+.mini-title { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 600; }
+.deg-hint { margin: 0; }
+.deg-panels { display: grid; gap: 1.25rem; }
+@media (min-width: 48rem) { .deg-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.deg-panels > div, .gap-figure .panel-row > div { min-width: 0; }
+.gap-figure { margin-top: 1.5rem; }
+.chart .gap-dot { fill: var(--ink); }
+.chart .gap-stem { stroke: var(--axis); stroke-width: 1.5; }
+.chart .gap-near { fill: var(--ink); fill-opacity: 0.05; }
 .roc-figure { max-width: 46rem; }
 .cm-block { display: grid; gap: 0.75rem; align-content: start; min-width: 0; }
 .cm-title { margin: 0; }
@@ -1305,20 +1324,25 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             </div>
             <div class="field">
               <label class="check"><input type="checkbox" id="p1-sc-color"> Color points by time_class</label>
-              <label class="check"><input type="checkbox" id="p1-sc-bands"> Average white_acpl in 10 equal-width bands</label>
+              <label class="check"><input type="checkbox" id="p1-sc-bands"> <span id="p1-sc-bands-label"></span></label>
             </div>
-            <div class="field">
-              <label for="p1-sc-seed">Jitter seed</label>
-              <input type="number" id="p1-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p1-sc-seed-hint">
-            </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" id="p1-sc-lock" aria-describedby="p1-sc-seed-hint"> Lock seed</label>
-            </div>
-            <div class="field">
-              <button type="button" class="btn btn-quiet" id="p1-sc-rejitter">New jitter</button>
-            </div>
+            <details class="more advanced">
+              <summary>Advanced</summary>
+              <div class="controls">
+                <div class="field">
+                  <label for="p1-sc-seed">Jitter seed</label>
+                  <input type="number" id="p1-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p1-sc-seed-hint">
+                </div>
+                <div class="field">
+                  <label class="check"><input type="checkbox" id="p1-sc-lock" aria-describedby="p1-sc-seed-hint"> Lock seed</label>
+                </div>
+                <div class="field">
+                  <button type="button" class="btn btn-quiet" id="p1-sc-rejitter">New jitter</button>
+                </div>
+                <p class="hint" id="p1-sc-seed-hint">The seed sets the small random sideways shift given to n_moves, base_seconds and increment_seconds. New jitter moves to the next seed; Lock seed holds the current one.</p>
+              </div>
+            </details>
           </div>
-          <p class="hint" id="p1-sc-seed-hint">The seed sets the small random sideways shift given to n_moves, base_seconds and increment_seconds. New jitter moves to the next seed; Lock seed holds the current one.</p>
         </div>
         <div class="panel-output">
           <figure class="figure">
@@ -1331,7 +1355,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <div class="table-wrap" role="region" aria-labelledby="p1-sc-bands-caption" tabindex="0">
               <table>
                 <caption id="p1-sc-bands-caption"></caption>
-                <thead><tr><th scope="col">Band</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th><th scope="col" class="num">Games</th><th scope="col" class="num">Average white_acpl</th></tr></thead>
+                <thead id="p1-sc-bands-head"></thead>
                 <tbody id="p1-sc-bands-body"></tbody>
               </table>
             </div>
@@ -1424,18 +1448,24 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         </dl>
       </div>
       <p class="selection-note" id="p3-selection" aria-live="polite"></p>
-      <div class="panel-row">
-        <figure class="figure">
-          <div id="p3-deg-legend"></div>
-          <div id="p3-deg-chart"></div>
-          <figcaption id="p3-deg-caption"></figcaption>
-        </figure>
-        <figure class="figure">
-          <div id="p3-bars-legend"></div>
-          <div id="p3-bars-chart"></div>
-          <figcaption id="p3-bars-caption"></figcaption>
-        </figure>
-      </div>
+      <figure class="figure">
+        <p class="hint deg-hint">Each panel has its own vertical scale: compare the shapes, not the heights.</p>
+        <div class="deg-panels" id="p3-deg-panels"></div>
+        <figcaption id="p3-deg-caption"></figcaption>
+      </figure>
+      <figure class="figure gap-figure">
+        <div class="panel-row">
+          <div>
+            <div id="p3-bars-legend"></div>
+            <div id="p3-bars-chart"></div>
+          </div>
+          <div>
+            <h4 class="mini-title">Gap from the lowest cross-validated error</h4>
+            <div id="p3-gap-chart"></div>
+          </div>
+        </div>
+        <figcaption id="p3-bars-caption"></figcaption>
+      </figure>
       <p class="status" role="status"></p>
     </div>
 
@@ -1468,6 +1498,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label class="check"><input type="checkbox" id="p3-curve-deg4"> Degree 4</label>
               <label class="check"><input type="checkbox" id="p3-curve-spline"> Spline</label>
             </fieldset>
+            <label class="check"><input type="checkbox" id="p3-fits-dim"> Dim the games</label>
             <div class="field tune-slider">
               <label class="field-label" for="p3-knots"><span>Interior knots</span><output id="p3-knots-out" for="p3-knots"></output></label>
               <input type="range" id="p3-knots" min="1" max="5" step="1" aria-describedby="p3-knots-hint">
@@ -1636,6 +1667,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <p class="hint at-note" id="p4-at-note"></p>
           </div>
           <figure class="figure">
+            <label class="check fig-tool"><input type="checkbox" id="p4-zoom"> Zoom around the tuned value</label>
             <div id="p4-err-legend"></div>
             <div id="p4-err-chart"></div>
             <figcaption id="p4-err-caption"></figcaption>
@@ -1855,18 +1887,23 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label for="p5-sc-y">Input on the vertical axis</label>
               <select id="p5-sc-y"></select>
             </div>
-            <div class="field">
-              <label for="p5-sc-seed">Jitter seed</label>
-              <input type="number" id="p5-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p5-sc-seed-hint">
-            </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" id="p5-sc-lock" aria-describedby="p5-sc-seed-hint"> Lock seed</label>
-            </div>
-            <div class="field">
-              <button type="button" class="btn btn-quiet" id="p5-sc-rejitter">New jitter</button>
-            </div>
+            <details class="more advanced">
+              <summary>Advanced</summary>
+              <div class="controls">
+                <div class="field">
+                  <label for="p5-sc-seed">Jitter seed</label>
+                  <input type="number" id="p5-sc-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p5-sc-seed-hint">
+                </div>
+                <div class="field">
+                  <label class="check"><input type="checkbox" id="p5-sc-lock" aria-describedby="p5-sc-seed-hint"> Lock seed</label>
+                </div>
+                <div class="field">
+                  <button type="button" class="btn btn-quiet" id="p5-sc-rejitter">New jitter</button>
+                </div>
+                <p class="hint" id="p5-sc-seed-hint">The seed sets the small random shift given to base_seconds and increment_seconds: sideways on the horizontal axis, up or down on the vertical. New jitter moves to the next seed; Lock seed holds the current one.</p>
+              </div>
+            </details>
           </div>
-          <p class="hint" id="p5-sc-seed-hint">The seed sets the small random shift given to base_seconds and increment_seconds: sideways on the horizontal axis, up or down on the vertical. New jitter moves to the next seed; Lock seed holds the current one.</p>
         </div>
         <div class="panel-output">
           <figure class="figure">
@@ -1991,18 +2028,23 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <div class="panel-side">
           <dl class="stat-list" id="p6-lpm-stats" aria-live="polite"></dl>
           <div class="controls">
-            <div class="field">
-              <label for="p6-lpm-seed">Jitter seed</label>
-              <input type="number" id="p6-lpm-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p6-lpm-seed-hint">
-            </div>
-            <div class="field">
-              <label class="check"><input type="checkbox" id="p6-lpm-lock" aria-describedby="p6-lpm-seed-hint"> Lock seed</label>
-            </div>
-            <div class="field">
-              <button type="button" class="btn btn-quiet" id="p6-lpm-rejitter">New jitter</button>
-            </div>
+            <details class="more advanced">
+              <summary>Advanced</summary>
+              <div class="controls">
+                <div class="field">
+                  <label for="p6-lpm-seed">Jitter seed</label>
+                  <input type="number" id="p6-lpm-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p6-lpm-seed-hint">
+                </div>
+                <div class="field">
+                  <label class="check"><input type="checkbox" id="p6-lpm-lock" aria-describedby="p6-lpm-seed-hint"> Lock seed</label>
+                </div>
+                <div class="field">
+                  <button type="button" class="btn btn-quiet" id="p6-lpm-rejitter">New jitter</button>
+                </div>
+                <p class="hint" id="p6-lpm-seed-hint">The seed sets the small random shift that moves each game toward the middle of the chart, so the games do not stack on two lines. New jitter moves to the next seed; Lock seed holds the current one.</p>
+              </div>
+            </details>
           </div>
-          <p class="hint" id="p6-lpm-seed-hint">The seed sets the small random shift that moves each game toward the middle of the chart, so the games do not stack on two lines. New jitter moves to the next seed; Lock seed holds the current one.</p>
         </div>
         <div class="panel-output">
           <figure class="figure">
@@ -2077,9 +2119,17 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       </div>
       <p class="selection-note" id="p7-selection" aria-live="polite"></p>
       <p class="key-statement" id="p7-auc-statement"></p>
-      <figure class="figure p7-bars">
-        <div id="p7-bars-legend"></div>
-        <div id="p7-bars-chart"></div>
+      <figure class="figure gap-figure">
+        <div class="panel-row">
+          <div>
+            <div id="p7-bars-legend"></div>
+            <div id="p7-bars-chart"></div>
+          </div>
+          <div>
+            <h4 class="mini-title">Gap from the highest cross-validated accuracy</h4>
+            <div id="p7-gap-chart"></div>
+          </div>
+        </div>
         <figcaption id="p7-bars-caption"></figcaption>
       </figure>
       <p class="status" role="status"></p>
@@ -2153,6 +2203,13 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <div class="check-row">
                 <label class="check"><input type="checkbox" id="p7-show-train"> Training rows</label>
                 <label class="check"><input type="checkbox" id="p7-show-holdout"> Holdout rows</label>
+              </div>
+            </fieldset>
+            <fieldset class="field">
+              <legend>Color games by</legend>
+              <div class="segmented">
+                <input type="radio" id="p7-color-partition" name="p7-color" value="partition"><label for="p7-color-partition">Partition</label>
+                <input type="radio" id="p7-color-class" name="p7-color" value="class"><label for="p7-color-class">Class</label>
               </div>
             </fieldset>
           </div>
@@ -2261,6 +2318,7 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <p class="hint at-note" id="p8-at-note"></p>
           </div>
           <figure class="figure">
+            <label class="check fig-tool"><input type="checkbox" id="p8-zoom"> Zoom around the tuned value</label>
             <div id="p8-err-legend"></div>
             <div id="p8-err-chart"></div>
             <figcaption id="p8-err-caption"></figcaption>
@@ -8288,11 +8346,13 @@ function fingerprint(text) {
    heatmap(el, { rows, cols, values, color, format, outline, strongRows, strongCols, aria })
    levelMap(el, { x, y, box, fn, levels, levelFormat, path, start, stop, target, tipAt, aria,
                   region, emphasis, trace, point })
+   mountChart(el, "dots", { rows, x, near, aria }) draws one dot per row from 0 (see renderDots)
    mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
    startLabel, a label on the line at its first point (its box edged in the line's color), and a polygons layer fills shapes,
    items: [{ points: [[x, y], …], cls }].
    x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
-   chart for screen readers and is required. legendHTML(items) writes the HTML legend. */
+   chart for screen readers and is required. legendHTML(items) writes the HTML legend, and
+   setCaption(el, html, keep) a caption of two sentences with the rest under "Details". */
 
 const CHART = { charW: 6.8, minWidth: 260 };
 let chartCount = 0;
@@ -8507,7 +8567,7 @@ function renderXY(spec, W, id) {
       }
       s += `<path class="${esc(L.cls || "fit")}" d="${d}" clip-path="url(#${clip})"${styleAttr("stroke", L.color)}${L.dash ? ' stroke-dasharray="6 4"' : ""}/>`;
       if (L.markers) for (const [vx, vy] of L.points) {
-        if (!Number.isFinite(vy)) continue;
+        if (!Number.isFinite(vy) || vy < yd[0] - 1e-9 || vy > yd[1] + 1e-9) continue;       // off a zoomed scale
         const px = x(vx), py = y(vy);
         s += `<circle class="marker" cx="${r1(px)}" cy="${r1(py)}" r="4"${styleAttr("fill", L.color || "var(--ink)")}/>`;
         hover.push({ x: px, y: py, pri: true, tip: L.tip ? L.tip(vx, vy) : `${L.name || ""}\n${spec.x.label || "x"}: ${fmtAuto(vx)}\n${spec.y.label || "y"}: ${fmtAuto(vy)}`.trim() });
@@ -8609,6 +8669,34 @@ function renderBars(spec, W) {
   });
   s += `<line class="axis-line" x1="${left}" x2="${W - right}" y1="${r1(y(0))}" y2="${r1(y(0))}"/>`;
   return { svg: s + "</svg>", hover: [] };
+}
+
+// --- Renderer: one dot per row on a horizontal axis from 0, with its value printed ---
+//   { rows: [{ label, value, text, strong, tip }], x: { label, format }, near: { to, label }, aria }
+
+function renderDots(spec, W) {
+  const rows = spec.rows, names = Math.min(W * 0.4, Math.max(...rows.map(r => r.label.length)) * CHART.charW + 8);
+  const lines = rows.map(r => wrapText(r.label, names)), rowH = 34, top = 24, left = Math.round(names) + 12, right = 16;
+  const bottom = 28 + (spec.x.label ? 22 : 0), H = top + rowH * rows.length + bottom;
+  const textW = Math.max(...rows.map(r => r.text.length)) * CHART.charW + 14;             // a column for the values, right of the plot
+  const hi = Math.max(...rows.map(r => r.value), spec.near.to), count = Math.max(2, Math.round((W - left - right) / 80));
+  const x = scaleLinear([0, hi], [left + 6, W - textW - right]), ticks = tickValues(0, hi, count), base = H - bottom;
+  const format = spec.x.format || (v => fmtNum(v, ticks.digits));
+  let s = svgOpen(W, H, spec.aria);
+  s += `<rect class="gap-near" x="${r1(x(0))}" y="${top - 6}" width="${r1(x(spec.near.to) - x(0))}" height="${base - top + 6}"/>`;
+  for (const v of ticks.values) s += `<line class="gridline" x1="${r1(x(v))}" x2="${r1(x(v))}" y1="${top - 6}" y2="${base}"/><text x="${r1(x(v))}" y="${base + 19}" text-anchor="middle">${esc(format(v))}</text>`;
+  const limit = r1(x(spec.near.to));
+  s += `<line class="ref-line" x1="${limit}" x2="${limit}" y1="${top - 6}" y2="${base}"/><text x="${limit}" y="${top - 11}" text-anchor="middle">${esc(spec.near.label)}</text>`;
+  s += `<line class="axis-line" x1="${r1(x(0))}" x2="${r1(x(hi) + 6)}" y1="${base}" y2="${base}"/>`;
+  if (spec.x.label) s += `<text class="axis-title" x="${r1((x(0) + x(hi)) / 2)}" y="${H - 6}" text-anchor="middle">${esc(spec.x.label)}</text>`;
+  const hover = rows.map((r, i) => {
+    const cy = top + rowH * (i + 0.5), cx = x(r.value), n = lines[i].length;
+    s += `<text class="${r.strong ? "direct-label" : ""}" x="0" y="${r1(cy + 4 - 7 * (n - 1))}">${lines[i].map((l, k) => `<tspan x="0" dy="${k ? 14 : 0}">${esc(l)}</tspan>`).join("")}</text>` +
+      `<line class="gap-stem" x1="${r1(x(0))}" x2="${r1(cx)}" y1="${r1(cy)}" y2="${r1(cy)}"/><circle class="gap-dot" cx="${r1(cx)}" cy="${r1(cy)}" r="5"/>` +
+      `<text class="${r.strong ? "direct-label" : ""}" x="${W - 2}" y="${r1(cy + 4)}" text-anchor="end">${esc(r.text)}</text>`;
+    return { x: cx, y: cy, tip: r.tip };
+  });
+  return { svg: s + "</svg>", hover };
 }
 
 // --- Renderer: heatmap with the value printed in every cell ---
@@ -8847,7 +8935,7 @@ function renderLevels(spec, W, id) {
   };
 }
 
-const RENDERERS = { xy: renderXY, bars: renderBars, heatmap: renderHeatmap, levels: renderLevels };
+const RENDERERS = { xy: renderXY, bars: renderBars, dots: renderDots, heatmap: renderHeatmap, levels: renderLevels };
 
 // --- The helpers panels call ---
 
@@ -8944,6 +9032,20 @@ function heatmap(el, spec) { mountChart(el, "heatmap", spec); }
 function levelMap(el, spec) { mountChart(el, "levels", spec); }
 
 // items: [{ label, key: "train" | "holdout" | "win" | "nowin" | "region-win" | "region-nowin" | "line" | "bar", color, dash }]
+// A figure's caption: its number, its first sentence and one more (keep picks it; by default the
+// second). The other sentences, unchanged and in order, go into a collapsed "Details" under the
+// figure, which stays open or closed while a control redraws the caption.
+function setCaption(el, html, keep) {
+  const cut = html.indexOf("</span>") + "</span>".length;
+  const [first, ...rest] = html.slice(cut).trim().split(/(?<=\.) +/);
+  const at = Math.max(0, keep ? rest.findIndex(s => keep.test(s)) : 0);
+  const [second = ""] = rest.splice(at, 1);
+  if (!el.querySelector(".caption-more")) el.innerHTML = '<span class="caption-lead"></span><details class="more caption-more"><summary>Details</summary><p></p></details>';
+  el.querySelector(".caption-lead").innerHTML = `${html.slice(0, cut)} ${[first, second].join(" ").trim()}`;
+  const more = el.querySelector(".caption-more");
+  more.hidden = !rest.length;
+  more.querySelector("p").innerHTML = rest.join(" ");
+}
 function legendHTML(items) {
   return '<ul class="legend">' + items.map(it =>
     `<li class="key key-${esc(it.key)}${it.dash ? " key-dash" : ""}"${it.color ? ` style="--key-color:${esc(it.color)}"` : ""}>${esc(it.label)}</li>`
@@ -9071,14 +9173,14 @@ function distributionExplorer({ prefix, D, fig, mark, defaultVar, rangeOption = 
       hint.textContent = `In ${info.axis}. The standard deviation divides by n − 1.`;
       const bins = `in ${edges.length - 1} bins ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide. Each bin holds its left edge, and the last bin both edges.`;
       if (!rangeOption) {
-        caption.innerHTML = `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} Hover over a bar for its count.`;
+        setCaption(caption, `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} Hover over a bar for its count.`, /^The .* beyond them/);
       } else if (!limited) {
-        caption.innerHTML = `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} The bins cover every game, from ${fmtAuto(s.min)} to ${fmtAuto(s.max)}. Hover over a bar for its count.`;
+        setCaption(caption, `${figNum}Histogram of ${esc(name)} over all ${fmtInt(D.n)} games, ${bins} The bins cover every game, from ${fmtAuto(s.min)} to ${fmtAuto(s.max)}. Hover over a bar for its count.`, /^The .* beyond them/);
       } else {
         const out = beyondEdges(D.cols[name], edges);
-        caption.innerHTML = `${figNum}Histogram of ${esc(name)}, ${bins} The bins run from ${fmtAuto(edges[0])} to ${fmtAuto(edges.at(-1))}, the ones that cover the 1st to 99th percentiles of all ${fmtInt(D.n)} games. ` +
+        setCaption(caption, `${figNum}Histogram of ${esc(name)}, ${bins} The bins run from ${fmtAuto(edges[0])} to ${fmtAuto(edges.at(-1))}, the ones that cover the 1st to 99th percentiles of all ${fmtInt(D.n)} games. ` +
           (out ? `The ${out === 1 ? "one game" : `${fmtInt(out)} games`} beyond them ${out === 1 ? "is" : "are"} not drawn; tick Show the full range to include ${out === 1 ? "it" : "them"}.` : "Every game lies within them.") +
-          " Hover over a bar for its count.";
+          " Hover over a bar for its count.", /^The .* beyond them/);
       }
     } else if (kind === "binary") {
       const classes = info.classes, values = D.cols[name];
@@ -9091,7 +9193,7 @@ function distributionExplorer({ prefix, D, fig, mark, defaultVar, rangeOption = 
       // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
       stats.innerHTML = statItems(labels.map((l, i) => [l, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / D.n, 2)}% of games`]));
       hint.textContent = `${name} is 0 or 1, so the panel shows each class's count and share. Its mean, ${fmtNum(D.summary[name].mean, 4)}, is ${info.meanIs}.`;
-      caption.innerHTML = `${figNum}Games in each class of ${esc(name)}, out of ${fmtInt(D.n)}. ${esc(info.classNote)} Hover over a bar for its count.`;
+      setCaption(caption, `${figNum}Games in each class of ${esc(name)}, out of ${fmtInt(D.n)}. ${esc(info.classNote)} Hover over a bar for its count.`, /^The .* beyond them/);
     } else {
       const counts = D.classCounts;
       barChart(chart, {
@@ -9102,7 +9204,7 @@ function distributionExplorer({ prefix, D, fig, mark, defaultVar, rangeOption = 
       // Shares to two decimals: exact for 2,000 rows, so no rounding rule is involved.
       stats.innerHTML = statItems(TIME_CLASSES.map((c, i) => [c, fmtInt(counts[i]), `${fmtNum(100 * counts[i] / D.n, 2)}% of games`]));
       hint.textContent = "A categorical variable has no mean, median or standard deviation, so the panel shows each class's count and share.";
-      caption.innerHTML = `${figNum}Games in each ${esc(name)}, out of ${fmtInt(D.n)}. Rapid and classical games are counted together. Hover over a bar for its count.`;
+      setCaption(caption, `${figNum}Games in each ${esc(name)}, out of ${fmtInt(D.n)}. Rapid and classical games are counted together. Hover over a bar for its count.`, /^The .* beyond them/);
     }
   }
   sel.addEventListener("change", () => { state.variable = sel.value; draw(); });
@@ -9183,9 +9285,9 @@ distributionExplorer({ prefix: "p1-dist", D: P1, fig: "1.1", mark: KEY_MARK, def
 /* Correlation matrix */
 (function () {
   correlationHeatmap(document.getElementById("p1-corr-chart"), P1);
-  document.getElementById("p1-corr-caption").innerHTML = `<span class="fig-num">Figure 1.2.</span> ` +
+  setCaption(document.getElementById("p1-corr-caption"), `<span class="fig-num">Figure 1.2.</span> ` +
     `Pearson correlations over all ${fmtInt(P1.n)} games. Violet cells are negative, orange positive and gray near 0; the value is printed in each cell. ` +
-    `The outlined cells pair ${esc(ACPL_OUTPUT)} with the key input, whose name is in bold.`;
+    `The outlined cells pair ${esc(ACPL_OUTPUT)} with the key input, whose name is in bold.`, /^The outlined cells/);
   const [first, second] = P1.ranked;
   document.getElementById("p1-key-statement").innerHTML =
     `<strong>Key input: ${esc(first.name)}.</strong> Of the ${ACPL_NUM_INPUTS.length} numeric inputs, it has the largest correlation with ${esc(ACPL_OUTPUT)} in absolute value: ` +
@@ -9210,6 +9312,16 @@ function bandAverages(x, y, k) {
     n: count[b], mean: count[b] ? sum[b] / count[b] : NaN,
   }));
 }
+// The two clock inputs take a few standard settings, bunched at the low end, so equal widths would
+// put most games in one band. Figure 1.3 gives them one band per setting instead; the line joins
+// the settings with at least CLOCK_BAND_MIN games.
+const CLOCK_INPUTS = ["base_seconds", "increment_seconds"], CLOCK_BAND_MIN = 20;
+function settingAverages(x, y) {
+  const groups = new Map();
+  x.forEach((v, i) => { const g = groups.get(v) || { n: 0, sum: 0 }; g.n++; g.sum += y[i]; groups.set(v, g); });
+  return [...groups].sort((a, b) => a[0] - b[0]).map(([v, g], b) => ({ band: b + 1, from: v, to: v, mid: v, n: g.n, mean: g.sum / g.n }));
+}
+// results.json keeps the equal-width bands of all five inputs.
 reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name => [name, bandAverages(P1.cols[name], P1.cols[ACPL_OUTPUT], P1_BANDS).map(b => ({ from: b.from, to: b.to, n: b.n, mean: b.n ? b.mean : null }))])));   // Figure 1.3
 
 (function () {
@@ -9245,17 +9357,20 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
       cls: state.color ? `pt-tc pt-tc-${tc[i]}` : "pt-all",
       tip: `Row ${i + 1}\n${name}: ${fmtValue(v)}\n${ACPL_OUTPUT}: ${fy(y[i])}\ntime_class: ${tc[i]}`,
     }));
-    const bandRows = bandAverages(x, y, P1_BANDS), width = bandRows[0].to - bandRows[0].from;
+    const bySetting = CLOCK_INPUTS.includes(name), bandRows = bySetting ? settingAverages(x, y) : bandAverages(x, y, P1_BANDS);
+    const width = bySetting ? 1 : bandRows[0].to - bandRows[0].from, rare = bySetting ? bandRows.filter(b => b.n < CLOCK_BAND_MIN) : [];
+    const bandWords = bySetting ? `at each ${name} setting` : `in ${P1_BANDS} equal-width bands`;
+    $("bands-label").textContent = `Average ${ACPL_OUTPUT} ${bandWords}`;
     const fx = v => fmtNum(v, width >= 100 ? 0 : 1);   // band edges: whole numbers once bands are 100 wide
     const lines = [];
     if (state.bands) {
-      const pts = bandRows.map(b => [b.mid, b.mean]);
+      const pts = bandRows.filter(b => !rare.includes(b)).map(b => [b.mid, b.mean]);
       lines.push({ points: pts, cls: "casing" });
       lines.push({
         points: pts, cls: "line", color: "var(--ink)", markers: true,
         tip: vx => {
           const b = bandRows.find(r => Math.abs(r.mid - vx) < width * 1e-6);
-          return `Band ${b.band}: ${name} ${fx(b.from)} to ${fx(b.to)}\nAverage ${ACPL_OUTPUT}: ${fy(b.mean)}\nGames: ${fmtInt(b.n)}`;
+          return `${bySetting ? `${name} = ${fmtInt(b.from)}` : `Band ${b.band}: ${name} ${fx(b.from)} to ${fx(b.to)}`}\nAverage ${ACPL_OUTPUT}: ${fy(b.mean)}\nGames: ${fmtInt(b.n)}`;
         },
       });
     }
@@ -9266,13 +9381,13 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
       x: xAxis, y: { label: yLabel, zero: true }, points, lines, r: 3.5,
       height: W => Math.round(Math.min(460, Math.max(260, W * 0.62))),
       aria: `Scatter of ${ACPL_OUTPUT} against ${name} for ${P1.n} games${state.color ? ", colored by time_class" : ""}` +
-        (state.bands ? `, with the average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name}` : ""),
+        (state.bands ? `, with the average ${ACPL_OUTPUT} ${bySetting ? bandWords : `in ${P1_BANDS} equal-width bands of ${name}`}` : ""),
     });
 
     const legend = state.color
       ? TIME_CLASSES.map((c, i) => ({ key: "dot", color: `var(--tc-${c})`, label: `${c} (${fmtInt(P1.classCounts[i])})` }))
       : [{ key: "all", label: "One game" }];
-    if (state.bands) legend.push({ key: "marker", label: `Average ${ACPL_OUTPUT} in each of ${P1_BANDS} equal-width bands` });
+    if (state.bands) legend.push({ key: "marker", label: bySetting ? `Average ${ACPL_OUTPUT} at each setting with ${CLOCK_BAND_MIN} games or more` : `Average ${ACPL_OUTPUT} in each of ${P1_BANDS} equal-width bands` });
     $("legend").innerHTML = legendHTML(legend);
 
     const nDistinct = P1.distinct[name];
@@ -9280,17 +9395,21 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
       ? `${name} takes only ${fmtInt(nDistinct)} values, so many games share each one: every point is shifted sideways at random by up to ±${jitter.text} (jitter seed ${state.seed}), so stacked points show. Hover over a point for its true value.`
       : `${name} takes ${fmtInt(nDistinct)} different values, so points rarely stack and are drawn where they are, without jitter.`;
     const empty = bandRows.filter(b => b.n === 0).length;
-    const bandText = state.bands
+    const bandText = state.bands && bySetting
+      ? ` The ink line joins the average ${ACPL_OUTPUT} at each ${name} setting with at least ${CLOCK_BAND_MIN} games.` +
+        ` The other ${rare.length} settings hold ${fmtInt(rare.reduce((s, b) => s + b.n, 0))} games between them, too few for an average to mean much, so only the table below lists them. Hover over a marker for its count.`
+      : state.bands
       ? ` The ink line joins the average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name}, each ${fx(width)} ${info.axis} wide, at the middle of each band` +
         (empty ? `; ${empty === 1 ? "one band holds" : `${empty} bands hold`} no games and ${empty === 1 ? "is" : "are"} skipped` : "") +
         ". Bands with few games are noisy: hover over a marker, or open the table below, for each band's count."
       : "";
-    $("caption").innerHTML = `<span class="fig-num">Figure 1.3.</span> ${esc(ACPL_OUTPUT)} against ${esc(name)} for all ${fmtInt(P1.n)} games${state.color ? ", colored by time_class" : ""}. ` +
-      esc(jitterText) + esc(bandText);
+    setCaption($("caption"), `<span class="fig-num">Figure 1.3.</span> ${esc(ACPL_OUTPUT)} against ${esc(name)} for all ${fmtInt(P1.n)} games${state.color ? ", colored by time_class" : ""}. ` +
+      esc(jitterText) + esc(bandText), /^The ink line/);
 
     $("bands-details").hidden = !state.bands;
-    $("bands-caption").textContent = `Average ${ACPL_OUTPUT} in ${P1_BANDS} equal-width bands of ${name} (${info.axis})`;
-    $("bands-body").innerHTML = bandRows.map(b => `<tr><th scope="row">${b.band}</th><td class="num">${fx(b.from)}</td><td class="num">${fx(b.to)}</td>` +
+    $("bands-caption").textContent = `Average ${ACPL_OUTPUT} ${bySetting ? bandWords : `in ${P1_BANDS} equal-width bands of ${name}`} (${info.axis})`;
+    $("bands-head").innerHTML = `<tr>${bySetting ? `<th scope="col">${esc(name)}</th>` : '<th scope="col">Band</th><th scope="col" class="num">From</th><th scope="col" class="num">To</th>'}<th scope="col" class="num">Games</th><th scope="col" class="num">Average white_acpl</th></tr>`;
+    $("bands-body").innerHTML = bandRows.map(b => (bySetting ? `<tr><th scope="row">${fmtInt(b.from)}</th>` : `<tr><th scope="row">${b.band}</th><td class="num">${fx(b.from)}</td><td class="num">${fx(b.to)}</td>`) +
       `<td class="num">${fmtInt(b.n)}</td><td class="num">${b.n ? fy(b.mean) : "no games"}</td></tr>`).join("");
   }
 
@@ -9781,8 +9900,9 @@ function* benchmarkRegression(part, settings) {
   const $ = id => document.getElementById(id);
   const CURVES = [...REG_DEGREES.map(d => ({ id: `deg${d}`, label: `Degree ${d}`, cls: `fit m${d}`, color: `var(--model-${d})` })),
     { id: "spline", label: "Spline", cls: "fit spline", color: "var(--ink)" }];
-  const FITS_DEFAULTS = Object.freeze({ curves: Object.freeze(Object.fromEntries(CURVES.map(c => [c.id, true]))), knots: REG_DEFAULTS.knots });
+  const FITS_DEFAULTS = Object.freeze({ curves: Object.freeze(Object.fromEntries(CURVES.map(c => [c.id, true]))), knots: REG_DEFAULTS.knots, dim: false });
   const curvesOn = { ...FITS_DEFAULTS.curves };
+  let dimGames = FITS_DEFAULTS.dim;
   const ERR = [
     { key: "inSample", name: "Expected in-sample error", color: "var(--train)", bar: "bar-train" },
     { key: "cv", name: "Cross-validated error", color: "var(--ink)", bar: "bar-cv" },
@@ -9818,17 +9938,21 @@ function* benchmarkRegression(part, settings) {
   }
 
   function renderErrorCharts(b) {
-    const { rows, optimal, selected } = b, degrees = rows.filter(r => r.segment === 1);
-    $("p3-deg-legend").innerHTML = errorLegend("line");
-    linePlot($("p3-deg-chart"), {
+    const { rows, optimal, selected, best } = b, degrees = rows.filter(r => r.segment === 1);
+    // One small panel per error on the same degree axis, each with its own vertical scale. A panel's
+    // title is its legend.
+    const panels = $("p3-deg-panels");
+    if (!panels.childElementCount) panels.innerHTML = ERR.map(e =>
+      `<div><h4 class="mini-title"><span class="key key-line" style="--key-color:${e.color}">${esc(e.name)}</span></h4><div id="p3-deg-${e.key}"></div></div>`).join("");
+    for (const e of ERR) linePlot($(`p3-deg-${e.key}`), {
       x: { label: "Polynomial degree", ticks: REG_DEGREES, format: v => String(v), domain: [0.75, 4.25] },
-      y: { label: "RMSE (centipawns)" },
-      series: ERR.map(e => ({ name: e.name, color: e.color, points: degrees.map(r => [r.degree, r[e.key]]),
-        tip: (vx, vy) => `Degree ${vx}\n${e.name}: ${f2(vy)}` })),
+      y: { label: "RMSE (centipawns)", domain: niceDomain(...extentOf(degrees.map(r => r[e.key])), 3), nice: false, format: f2 },
+      series: [{ name: e.name, color: e.color, points: degrees.map(r => [r.degree, r[e.key]]), tip: (vx, vy) => `Degree ${vx}\n${e.name}: ${f2(vy)}` }],
       vlines: [{ x: optimal.degree, cls: "ref-line", tip: `Degree ${optimal.degree}: lowest cross-validated error, ${f2(optimal.cv)}` }],
-      aria: `Line plot of the three errors against polynomial degree. The lowest cross-validated error is at degree ${optimal.degree}.`,
+      height: () => 220,
+      aria: `Line plot of the ${e.name.toLowerCase()} against polynomial degree, on its own scale: ${degrees.map(r => `degree ${r.degree} ${f2(r[e.key])}`).join(", ")}. The lowest cross-validated error is at degree ${optimal.degree}.`,
     });
-    $("p3-deg-caption").innerHTML = `<span class="fig-num">Figure 3.1.</span> The three errors of the four polynomials. The dashed line marks degree ${optimal.degree}, the lowest cross-validated error. Hover over a point for its value.`;
+    setCaption($("p3-deg-caption"), `<span class="fig-num">Figure 3.1.</span> The three errors of the four polynomials. The dashed line marks degree ${optimal.degree}, the lowest cross-validated error. Hover over a point for its value.`);
     const compared = [optimal, ...rows.filter(r => r.segment > 1)];
     const cats = compared.map(r => (r === optimal ? `${r.label} (optimal polynomial)` : r.label));
     $("p3-bars-legend").innerHTML = errorLegend("bar");
@@ -9837,28 +9961,36 @@ function* benchmarkRegression(part, settings) {
       y: { label: "RMSE (centipawns)" }, format: f2, highlight: compared.indexOf(selected),
       aria: `Grouped bars of the three errors for ${cats.join(", ")}.`,
     });
-    $("p3-bars-caption").innerHTML = `<span class="fig-num">Figure 3.2.</span> The optimal polynomial, the spline and the two multivariate models. ` +
-      `${compared.includes(selected) ? "The selected model's name is in bold. " : ""}Bars start at 0, so small differences look small; the table gives the values.`;
+    setCaption($("p3-bars-caption"), `<span class="fig-num">Figure 3.2.</span> The optimal polynomial, the spline and the two multivariate models. ` +
+      `${compared.includes(selected) ? "The selected model's name is in bold. " : ""}Bars start at 0, so small differences look small; the table gives the values. ` +
+      `The dot plot gives each of the seven models' gap from the lowest cross-validated error, ${f2(best.cv)}; the shaded band holds the models within 1% of it, where the selection rule prefers fewer parameters.`, /^The dot plot/);
+    // Each model's gap from the best cross-validated error, on a scale that shows it.
+    mountChart($("p3-gap-chart"), "dots", {
+      rows: rows.map(r => ({ label: r.label, value: r.cv - best.cv, text: r === best ? "lowest" : `+${f2(r.cv - best.cv)}`, strong: r === selected,
+        tip: `${r.label}\nCross-validated error: ${f2(r.cv)}\n${r === best ? "The lowest of the seven" : `${f2(r.cv - best.cv)} above the lowest (${fmtNum(100 * (r.cv / best.cv - 1), 2)}%)`}` })),
+      x: { label: "Gap in RMSE (centipawns)" }, near: { to: best.cv * SELECTION_TOLERANCE, label: "within 1%" },
+      aria: `Dot plot of each model's gap from the lowest cross-validated error, ${f2(best.cv)}: ${rows.map(r => `${r.label} ${f2(r.cv - best.cv)}`).join(", ")}. Selected: ${selected.label}.`,
+    });
   }
 
   function renderFits(b) {
     if (!b) return;
     const { part, rows } = b, spline = rows.find(r => r.id === "spline").fit;
-    const x = REG_KEY_X, yv = REG_Y;
+    const x = REG_KEY_X, yv = REG_Y, faint = dimGames ? "pt-dim" : "pt-light";
     const points = [
-      ...part.train.map(i => ({ x: x[i], y: yv[i], cls: "pt-train", tip: `Row ${i + 1}, training (fold ${part.foldOf[i] + 1})\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
-      ...part.holdout.map(i => ({ x: x[i], y: yv[i], cls: "pt-holdout", shape: "triangle", tip: `Row ${i + 1}, holdout\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+      ...part.train.map(i => ({ x: x[i], y: yv[i], cls: `pt-train ${faint}`, tip: `Row ${i + 1}, training (fold ${part.foldOf[i] + 1})\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+      ...part.holdout.map(i => ({ x: x[i], y: yv[i], cls: `pt-holdout ${faint}`, shape: "triangle", tip: `Row ${i + 1}, holdout\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
     ];
     const [lo, hi] = extentOf(x), grid = Array.from({ length: 241 }, (_, j) => lo + (hi - lo) * j / 240), pad = 0.02 * (hi - lo);
     const lines = [];
     for (const c of CURVES) {
       if (!curvesOn[c.id]) continue;
       const fit = rows.find(r => r.id === c.id).fit, pts = grid.map(v => [v, fit.at(v)]);
-      lines.push({ points: pts, cls: "casing" }, { points: pts, cls: c.cls });
+      lines.push({ points: pts, cls: "casing casing-wide" }, { points: pts, cls: `${c.cls} fit-wide` });
     }
     const vlines = curvesOn.spline ? spline.knots.map((v, j) => ({ x: v, cls: "knot" })) : [];
     scatterPlot($("p3-fits-chart"), {
-      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), zero: true }, points, lines, vlines, r: 3.5,
+      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), zero: true }, points, lines, vlines, r: 2.25,
       height: W => Math.round(Math.min(480, Math.max(280, W * 0.62))),
       aria: `Scatter of white_acpl against ${REG_KEY}: ${part.train.length} training rows and ${part.holdout.length} holdout rows, with ${CURVES.filter(c => curvesOn[c.id]).map(c => c.label).join(", ") || "no"} fitted curves.`,
     });
@@ -9867,10 +9999,10 @@ function* benchmarkRegression(part, settings) {
     if (curvesOn.spline) legend.push({ key: "line", color: "var(--ink-2)", dash: true, label: "Knot" });
     $("p3-fits-legend").innerHTML = legendHTML(legend);
     const interior = spline.knots.slice(1, -1).map(fmtValue), probs = spline.probs.map(p => `${fmtNum(100 * p, Number.isInteger(100 * p) ? 0 : 1)}%`);
-    $("p3-fits-caption").innerHTML = `<span class="fig-num">Figure 3.3.</span> Training rows are blue dots and holdout rows red triangles. Each curve is estimated on the training rows. ` +
+    setCaption($("p3-fits-caption"), `<span class="fig-num">Figure 3.3.</span> Training rows are blue dots and holdout rows red triangles. Each curve is estimated on the training rows. ` +
       (curvesOn.spline ? `The dashed lines are the spline's knots: the boundary knots at the training minimum and maximum, ${fmtValue(spline.knots[0])} and ${fmtValue(spline.knots.at(-1))}, ` +
         `and ${interior.length} interior knot${interior.length === 1 ? "" : "s"} at the ${probs.join(", ")} quantile${probs.length === 1 ? "" : "s"}, ${interior.join(", ")}` +
-        (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots.");
+        (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots."));
   }
 
   // Figures 3.6 and 3.7. Predictions are averages, so they cover a much narrower range than the
@@ -9911,7 +10043,7 @@ function* benchmarkRegression(part, settings) {
         height: W => Math.round(Math.min(420, Math.max(260, W * 0.8))),
         aria: `${residuals ? "Residuals against predicted white_acpl" : "Predicted against actual white_acpl"} for ${r.label}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}.`,
       });
-      $(`p3-pva-${r.id}-caption`).innerHTML = `<span class="fig-num">Figure 3.${6 + n}.</span> ${esc(r.label)}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}, as RMSE in centipawns. ${scaleText}`;
+      setCaption($(`p3-pva-${r.id}-caption`), `<span class="fig-num">Figure 3.${6 + n}.</span> ${esc(r.label)}: expected in-sample error ${f2(r.inSample)}, holdout error ${f2(r.holdout)}, as RMSE in centipawns. ${scaleText}`);
     });
   }
 
@@ -9963,14 +10095,17 @@ function* benchmarkRegression(part, settings) {
   const knots = $("p3-knots"), knotsOut = $("p3-knots-out");
   function showControls() {
     for (const c of CURVES) $(`p3-curve-${c.id}`).checked = curvesOn[c.id];
+    $("p3-fits-dim").checked = dimGames;
     knots.value = REG_SETTINGS.knots;
     knotsOut.textContent = String(REG_SETTINGS.knots);
     knots.setAttribute("aria-valuetext", `${REG_SETTINGS.knots} interior knot${REG_SETTINGS.knots === 1 ? "" : "s"}`);
   }
   for (const c of CURVES) $(`p3-curve-${c.id}`).addEventListener("change", e => { curvesOn[c.id] = e.target.checked; renderFits(last); });
   knots.addEventListener("input", () => { setRegSettings({ knots: Number(knots.value) }); showControls(); });
+  $("p3-fits-dim").addEventListener("change", e => { dimGames = e.target.checked; renderFits(last); });
   $("p3-fits-restore").addEventListener("click", () => {
     Object.assign(curvesOn, FITS_DEFAULTS.curves);
+    dimGames = FITS_DEFAULTS.dim;
     showControls();
     if (REG_SETTINGS.knots !== FITS_DEFAULTS.knots) setRegSettings({ knots: FITS_DEFAULTS.knots }); else renderFits(last);
     showControls();
@@ -10153,7 +10288,7 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
   function run({ now = false } = {}) {
     lastRuns = maps.map(m => ({ m, run: gradientDescent(m.problem, m.start, state.eta, state.tol) }));
     for (const { m, run } of lastRuns) draw(m, run);
-    maps.forEach(m => { $(`p3-map${m.n}-caption`).innerHTML = caption(m); });
+    maps.forEach(m => { setCaption($(`p3-map${m.n}-caption`), caption(m), /^(On this map|The steep direction)/); });
     report();
     if (now) log(); else logSoon();
   }
@@ -10481,6 +10616,9 @@ function* tuneRegression(part, degree) {
 // λ on a log axis, with λ = 0 set apart at the left past a break (Parts 4 and 8).
 const ZERO_AT = -3.6;
 const lambdaPos = lam => (lam === 0 ? ZERO_AT : Math.log10(lam));
+// Figures 4.1 and 8.1, zoomed: a window centered on the tuned cross-validated value cv, 1% of it
+// (the selection rule's tolerance) to each side, or as much as the expected in-sample value there needs.
+const tunedWindow = (cv, inSample) => { const half = Math.max(0.01 * cv, 1.25 * Math.abs(inSample - cv)); return [cv - half, cv + half]; };
 const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", domain: [-3.78, 2.18], ticks: [ZERO_AT, -3, -2, -1, 0, 1, 2],
   format: v => (v < -3.3 ? "0" : fmtLambda(10 ** v)), breakAt: -3.3, nice: false });
 
@@ -10488,8 +10626,8 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   const tunePanel = document.getElementById("p4-tune"), sumPanel = document.getElementById("p4-summary");
   const $ = id => document.getElementById(id);
   const PENALIZED = ["polynomial", "linear"];
-  const DEFAULTS = Object.freeze({ model: "polynomial", penalty: "ridge" });
-  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, lambdaIndex: 0, knotIndex: 0, kIndex: 0 };
+  const DEFAULTS = Object.freeze({ model: "polynomial", penalty: "ridge", zoom: false });
+  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, zoom: DEFAULTS.zoom, lambdaIndex: 0, knotIndex: 0, kIndex: 0 };
   const f2 = v => fmtNum(v, 2), f4 = v => fmtNum(v, 4);
   const SUBS = "₀₁₂₃₄", SUPS = ["", "", "²", "³", "⁴"];
   const lambdaSlider = $("p4-lambda"), lambdaOut = $("p4-lambda-out"), knotSlider = $("p4-knots"), kSlider = $("p4-k");
@@ -10606,8 +10744,8 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
       });
       $("p4-fit-legend").innerHTML = legendHTML([...games, { key: "line", color, label: `Fitted curve at ${name(i)}` },
         ...(compare ? [{ key: "line", color: "var(--ink-2)", dash: true, label: `At the tuned ${name(r.tuned)}` }] : []), ...(m === "spline" ? [{ key: "line", color: "var(--ink-2)", dash: true, label: "Knot (vertical)" }] : [])]);
-      $("p4-fit-caption").innerHTML = `<span class="fig-num">Figure 4.4.</span> The fitted curve of ${esc(modelNoun(m))} at ${esc(name(i))}, estimated on the training rows${isPenalized() ? ` with a ${state.penalty} penalty` : ""}: ${errs}, as RMSE in centipawns. ` +
-        (m === "spline" ? "The vertical dashed lines are its knots, the two outer ones at the lowest and highest training rating. " : "A larger λ flattens the curve toward the average training game. ") + "Drag the slider to move it.";
+      setCaption($("p4-fit-caption"), `<span class="fig-num">Figure 4.4.</span> The fitted curve of ${esc(modelNoun(m))} at ${esc(name(i))}, estimated on the training rows${isPenalized() ? ` with a ${state.penalty} penalty` : ""}: ${errs}, as RMSE in centipawns. ` +
+        (m === "spline" ? "The vertical dashed lines are its knots, the two outer ones at the lowest and highest training rating. " : "A larger λ flattens the curve toward the average training game. ") + "Drag the slider to move it.");
     } else {
       const inPred = m === "knn" ? r.inPred[i] : predictPenalized(r.path[i], tuned.penalized.linear.trainF), hoPred = m === "knn" ? r.hoPred[i] : predictPenalized(r.path[i], tuned.penalized.linear.holdF);
       const domain = niceDomain(0, Math.max(...REG_Y), 6);
@@ -10618,8 +10756,8 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
         aria: `Predicted against actual white_acpl for ${modelNoun(m)} at ${name(i)}: ${errs}.`,
       });
       $("p4-fit-legend").innerHTML = legendHTML([...games, { key: "line", color: "var(--ink)", dash: true, label: "Predicted = actual" }]);
-      $("p4-fit-caption").innerHTML = `<span class="fig-num">Figure 4.4.</span> Predicted against actual white_acpl for ${esc(modelNoun(m))} at ${esc(name(i))}${isPenalized() ? ` with a ${state.penalty} penalty` : ""}: ${errs}, as RMSE in centipawns. ` +
-        (m === "knn" ? "At <var>k</var> = 1 each training game is its own nearest neighbor, so the blue dots lie on the line; a larger <var>k</var> pulls every prediction toward the average game. " : "A larger λ pulls every prediction toward the average training game. ") + "Drag the slider to move the predictions.";
+      setCaption($("p4-fit-caption"), `<span class="fig-num">Figure 4.4.</span> Predicted against actual white_acpl for ${esc(modelNoun(m))} at ${esc(name(i))}${isPenalized() ? ` with a ${state.penalty} penalty` : ""}: ${errs}, as RMSE in centipawns. ` +
+        (m === "knn" ? "At <var>k</var> = 1 each training game is its own nearest neighbor, so the blue dots lie on the line; a larger <var>k</var> pulls every prediction toward the average game. " : "A larger λ pulls every prediction toward the average training game. ") + "Drag the slider to move the predictions.");
     }
   }
 
@@ -10630,7 +10768,8 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
     // the rest (k-nearest neighbors at its smallest k) runs off the chart.
     const lowest = r.cv[r.tuned], vals = [];
     r.grid.forEach((_, i) => { if (r.cv[i] <= 1.1 * lowest) vals.push(r.cv[i], r.inSample[i]); });
-    const yd = niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    const yd = state.zoom ? tunedWindow(lowest, r.inSample[r.tuned]) : niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    $("p4-zoom").checked = state.zoom;
     const xAxis = pen ? LAMBDA_AXIS
       : m === "spline" ? { label: "Interior knots", domain: [-0.35, 5.35], ticks: KNOT_GRID, format: v => String(v), nice: false }
         : { label: "k, the number of neighbors", domain: [-5, 207], ticks: [1, 51, 101, 151, 201], format: v => String(v), nice: false };
@@ -10656,7 +10795,8 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
     ]);
     const off = r.grid.map((_, i) => i).filter(i => r.cv[i] > yd[1] || r.inSample[i] < yd[0] || r.cv[i] < yd[0] || r.inSample[i] > yd[1]);
     const offList = !off.length ? "" : off.length === 1 ? name(off[0]) : `${name(off[0])} ${off.length === 2 ? "and" : "to"} ${name(off.at(-1))}`;
-    const offText = off.length ? ` The scale covers the settings whose cross-validated error is within 10% of the lowest; ${offList} ${off.length === 1 ? "runs" : "run"} off the chart ` +
+    const offText = state.zoom ? ` Zoomed around the tuned value, the vertical axis runs from ${f2(yd[0])} to ${f2(yd[1])} centipawns; what lies outside it runs off the chart.`
+      : off.length ? ` The scale covers the settings whose cross-validated error is within 10% of the lowest; ${offList} ${off.length === 1 ? "runs" : "run"} off the chart ` +
       `(at ${name(off[0])}, expected in-sample error ${f2(r.inSample[off[0]])} and cross-validated error ${f2(r.cv[off[0]])}).` : "";
     const tunedText = `The dashed line marks the tuned value, ${esc(name(r.tuned))}, the lowest cross-validated error.`;
     let text;
@@ -10670,7 +10810,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
       text = `Expected in-sample error (blue) and cross-validated error (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 201. A larger <var>k</var> averages more games, so the fit is smoother and the expected in-sample error rises; ` +
         `it is lowest at <var>k</var> = 1, where each training game is its own nearest neighbor. ${tunedText}` + (showCurrent ? " The solid gray line is the <var>k</var> set by the slider." : "");
     }
-    $("p4-err-caption").innerHTML = `<span class="fig-num">Figure 4.1.</span> ${text}${offText} Hover for the values.`;
+    setCaption($("p4-err-caption"), `<span class="fig-num">Figure 4.1.</span> ${text}${offText} Hover for the values.`, /^The dashed line marks/);
   }
 
   function renderCoefficients() {
@@ -10700,7 +10840,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
         (powers.length ? ` The penalty acts on the powers of <var>z</var> without standardizing each power again: <var>z</var> is standardized once, and ${powerList} ${powers.length === 1 ? "enters as it is" : "enter as they are"}, ` +
           "so the coefficients stay on the scale of Parts 2 and 3." : "")
       : "The inputs are standardized, so each coefficient is the change in white_acpl, in centipawns, for one standard deviation of its input, and they share one scale.";
-    $("p4-coef-caption").innerHTML = `<span class="fig-num">Figure 4.2.</span> Each penalized coefficient of ${esc(modelNoun(m))} against λ, on the axis of Figure 4.1, labeled at its least-squares value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`;
+    setCaption($("p4-coef-caption"), `<span class="fig-num">Figure 4.2.</span> Each penalized coefficient of ${esc(modelNoun(m))} against λ, on the axis of Figure 4.1, labeled at its least-squares value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`, /^(Ridge|Lasso) shrinks/);
 
     // The coefficients at λ = 0 and at the slider's λ.
     const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
@@ -10788,10 +10928,10 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
     const region = ridge
       ? `The shaded circle holds every (<var>β</var><sub>1</sub>, <var>β</var><sub>2</sub>) with <var>β</var><sub>1</sub>² + <var>β</var><sub>2</sub>² no larger than at the regularized solution.`
       : `The shaded diamond holds every (<var>β</var><sub>1</sub>, <var>β</var><sub>2</sub>) with |<var>β</var><sub>1</sub>| + |<var>β</var><sub>2</sub>| no larger than at the regularized solution. Its corners lie on the axes, so the lasso solution often has a coefficient of exactly 0.`;
-    $("p4-map-caption").innerHTML = `<span class="fig-num">Figure 4.3.</span> Level curves of <var>C</var>(<var>β</var>), the mean squared error on the training rows, over <var>β</var><sub>1</sub> and <var>β</var><sub>2</sub>, with both axes on the same scale. ` +
+    setCaption($("p4-map-caption"), `<span class="fig-num">Figure 4.3.</span> Level curves of <var>C</var>(<var>β</var>), the mean squared error on the training rows, over <var>β</var><sub>1</sub> and <var>β</var><sub>2</sub>, with both axes on the same scale. ` +
       `The intercept is not penalized, so at every point <var>β</var><sub>0</sub> takes its best value; that is why these curves differ from Figure 3.5, where <var>β</var><sub>0</sub> was held at its least-squares value.${heldText} ` +
       `${region} The regularized solution is the point of the region with the lowest <var>C</var>(<var>β</var>), where a level curve${lam > 0 ? ", drawn darker," : ""} touches the region's edge. ` +
-      `The colored line traces the solution over the grid, from least squares at λ = 0 toward the origin as λ grows.`;
+      `The colored line traces the solution over the grid, from least squares at λ = 0 toward the origin as λ grows.`, /^The regularized solution/);
   }
 
   function summaryRows() {
@@ -10961,6 +11101,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   });
   knotSlider.addEventListener("input", () => { if (tuned) { state.knotIndex = Number(knotSlider.value); renderSetting(); } });
   kSlider.addEventListener("input", () => { if (tuned) { state.kIndex = Number(kSlider.value); renderSetting(); } });
+  $("p4-zoom").addEventListener("change", e => { state.zoom = e.target.checked; if (tuned) renderErrors(); });
   $("p4-restore").addEventListener("click", () => {
     if (!tuned) return;
     Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
@@ -11063,10 +11204,10 @@ distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top,
 (function () {
   correlationHeatmap(document.getElementById("p5-corr-chart"), P5);
   document.getElementById("p5-corr-key").textContent = `${GAMES_OUTPUT} with ${P5.top}`;
-  document.getElementById("p5-corr-caption").innerHTML = `<span class="fig-num">Figure 5.2.</span> ` +
+  setCaption(document.getElementById("p5-corr-caption"), `<span class="fig-num">Figure 5.2.</span> ` +
     `Pearson correlations over all ${fmtInt(P5.n)} games. ${GAMES_OUTPUT} is 0 or 1, so its correlation with an input is the point-biserial correlation. ` +
     "Violet cells are negative, orange positive and gray near 0; the value is printed in each cell. " +
-    `The outlined cells pair ${esc(GAMES_OUTPUT)} with ${esc(P5.top)}, the input most correlated with it, whose name is in bold.`;
+    `The outlined cells pair ${esc(GAMES_OUTPUT)} with ${esc(P5.top)}, the input most correlated with it, whose name is in bold.`, /^The outlined cells/);
   const [first, second] = P5.ranked;
   document.getElementById("p5-corr-statement").innerHTML =
     `<strong>${esc(first.name)} moves most with ${esc(GAMES_OUTPUT)}.</strong> Of the ${P5.inputs.length} numeric inputs, it has the largest correlation with ${esc(GAMES_OUTPUT)} in absolute value: ` +
@@ -11123,9 +11264,9 @@ distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top,
       : ` The bins run from ${fmtAuto(E[0])} to ${fmtAuto(E[nb])}, the ones that cover the 1st to 99th percentiles of all ${fmtInt(P5.n)} games. ` +
         (outAll ? `The ${outAll === 1 ? "one game" : `${fmtInt(outAll)} games`} beyond them (${outText(outWin, outNo)}) ${outAll === 1 ? "is" : "are"} not drawn, so each class's bars add up to a little less than 100%; tick Show the full range to include ${outAll === 1 ? "it" : "them"}.`
           : "Every game lies within them.");
-    $("caption").innerHTML = `<span class="fig-num">Figure 5.3.</span> Histograms of ${esc(name)} for the two classes on the same bins, ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide: ` +
+    setCaption($("caption"), `<span class="fig-num">Figure 5.3.</span> Histograms of ${esc(name)} for the two classes on the same bins, ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide: ` +
       "White wins as hollow green bars over the filled amber bars of any other result. " +
-      `Each bar is a percent of its own class's games, so the two shapes compare although the classes differ in size. Each bin holds its left edge, and the last bin both edges.${esc(rangeText)} Hover over a bin for its counts.`;
+      `Each bar is a percent of its own class's games, so the two shapes compare although the classes differ in size. Each bin holds its left edge, and the last bin both edges.${esc(rangeText)} Hover over a bin for its counts.`, /^The .* beyond them/);
     $("by-class").textContent = `${name} by class (${info.axis})`;
     const byClass = P5_BY_CLASS[name];
     $("by-class-body").innerHTML = [["Mean", "mean"], ["Median", "median"], ["Standard deviation", "sd"]].map(([label, k]) =>
@@ -11195,9 +11336,9 @@ distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top,
     const plain = [[xn, jx], [yn, jy]].filter(([, j]) => !j).map(([name]) => name);
     const plainText = plain.length === 2 ? `Neither ${plain[0]} nor ${plain[1]} is jittered: ratings are drawn where they are.`
       : plain.length === 1 ? `${plain[0]} is not jittered.` : "";
-    $("caption").innerHTML = `<span class="fig-num">Figure 5.4.</span> ${esc(yn)} against ${esc(xn)} for all ${fmtInt(n)} games: a hollow green circle for a White win and a filled amber circle for any other result. ` +
+    setCaption($("caption"), `<span class="fig-num">Figure 5.4.</span> ${esc(yn)} against ${esc(xn)} for all ${fmtInt(n)} games: a hollow green circle for a White win and a filled amber circle for any other result. ` +
       "Points are drawn in row order, so neither class always lies on top. " + esc([...jittered, plainText].filter(Boolean).join(" ")) +
-      (jittered.length ? " Hover over a point for its true values." : " Hover over a point for its values.");
+      (jittered.length ? " Hover over a point for its true values." : " Hover over a point for its values."));
   }
 
   function apply(changes) { Object.assign(state, changes); setStatus(panel, ""); draw(); }
@@ -11256,10 +11397,10 @@ reportResults("part5.win_rate", P5_WIN_RATE);
     });
     $("legend").innerHTML = legendHTML([{ key: numeric ? "line" : "bar", color: "var(--class-win)", label: "White's win rate" }, ...(numeric ? [{ key: "line", dash: true, label: `All games, ${overall}` }] : [])]);
     const width = numeric ? shown.length > 1 && bands[1].to - bands[1].from : 0;
-    $("caption").innerHTML = `<span class="fig-num">Figure 5.5.</span> ` + (numeric
+    setCaption($("caption"), `<span class="fig-num">Figure 5.5.</span> ` + (numeric
       ? `The share of games White won in each band of ${esc(name)}. The bands are the default bins of Figure 5.3, ${fmtAuto(width)} ${esc(unitFor(width, info.axis))} wide, and the first and last also hold the games beyond them, so all ${fmtInt(P5.n)} games count. ` +
         `Each point sits at its band's mean ${esc(name)}. The dashed line is White's win rate over all games, ${overall}. Hover over a point for its number of games.`
-      : `The share of games White won in each time class; over all ${fmtInt(P5.n)} games it is ${overall}. Bars start at 0. Hover over a bar for its value.`);
+      : `The share of games White won in each time class; over all ${fmtInt(P5.n)} games it is ${overall}. Bars start at 0. Hover over a bar for its value.`), /^The dashed line/);
     $("table-caption").textContent = `White's win rate by ${numeric ? "band of " : ""}${name}${numeric ? ` (${info.axis})` : ""}`;
     $("band-head").textContent = numeric ? "Band" : "Class";
     $("body").innerHTML = shown.map(b => `<tr><th scope="row">${esc(b.label)}</th><td class="num">${fmtInt(b.n)}</td><td class="num">${fmtInt(b.wins)}</td><td class="num">${pct(b.rate)}</td></tr>`).join("");
@@ -11640,7 +11781,7 @@ const clockWords = game => {
     const k = lpm.names.indexOf(RD) + 1, slope = lpm.original[k], a = lineAt(0), at = p => (p - a) / slope;
     const nOut = lpm.below + lpm.above;
     const slopes = Array.from(lpm.beta.slice(1), Math.abs), rdLargest = slopes.indexOf(Math.max(...slopes)) === k - 1;
-    $l("caption").innerHTML = `<span class="fig-num">Figure 6.1.</span> M1, the linear probability model, along ${RD} for a typical training game: avg_rating at its training mean, ${fmtNum(typ.avg_rating, 2)}, ` +
+    setCaption($l("caption"), `<span class="fig-num">Figure 6.1.</span> M1, the linear probability model, along ${RD} for a typical training game: avg_rating at its training mean, ${fmtNum(typ.avg_rating, 2)}, ` +
       `and a ${clockText(typ)} blitz clock (${clockWords(typ)}), the most common blitz clock in the training partition (${fmtInt(typ.clockGames)} of its ${fmtInt(typ.blitzGames)} blitz games). ` +
       `For this game ${ph} = ${fmtNum(a, 4)} + ${fmtSig(slope, 3)} × ${RD}: it crosses the ${fmtNum(t, 1)} threshold at ${RD} = ${fmtInt(at(t))}, and reaches 1 at ${fmtInt(at(1))} and 0 at ${fmtInt(at(0))}. ` +
       `The blue circles are the ${fmtInt(n)} training games, at 1 for a White win (hollow) and 0 for any other result (filled); each is moved toward the middle by a random amount up to ${JITTER_Y} so they do not stack on two lines (jitter seed ${lpmState.seed}). ` +
@@ -11649,7 +11790,7 @@ const clockWords = game => {
         (rdLargest ? `${nOut === 1 ? "it lies" : "they lie"} near the line because ${RD} has the largest of M1's standardized slopes, so the other inputs move a fitted value off the line only a little. `
           : `the other inputs move ${nOut === 1 ? "it" : "each"} off the line. `)
         : "No training game's fitted value falls there. ") +
-      "Hover over a point for its true values.";
+      "Hover over a point for its true values.", /^In the gray bands/);
     $l("coef-body").innerHTML = ["(intercept)", ...lpm.names].map((name, j) =>
       `<tr><th scope="row">${esc(name)}</th><td class="num">${fmtNum(lpm.beta[j], 4)}</td><td class="num">${fmtSig(lpm.original[j], 4)}</td></tr>`).join("");
   }
@@ -11700,10 +11841,10 @@ const clockWords = game => {
       { key: "line", dash: true, label: "Elo expected score" },
       { key: "threshold", label: `Threshold ${fmtNum(t, 1)}` },
     ]);
-    document.getElementById("p6-curves-caption").innerHTML = `<span class="fig-num">Figure 6.2.</span> M2 (logit) and M3 (probit) along ${RD} for the typical training game of Figure 6.1, ` +
+    setCaption(document.getElementById("p6-curves-caption"), `<span class="fig-num">Figure 6.2.</span> M2 (logit) and M3 (probit) along ${RD} for the typical training game of Figure 6.1, ` +
       `and the Elo expected score, 1 / (1 + 10<sup>−${RD}/400</sup>), dashed. The logit curve crosses the ${fmtNum(t, 1)} threshold at ${RD} = ${fmtInt(facts.crossLogit)} and the probit curve at ${fmtInt(facts.crossProbit)}, ` +
       `so for this game each predicts a White win from there up; M1 crosses at ${fmtInt(facts.crossLPM)} and the Elo curve at 0. Across the chart the logit and probit curves are never more than ${fmtNum(facts.gap, 3)} apart. ` +
-      "Hover over a curve for its values.";
+      "Hover over a curve for its values.", /^Across the chart/);
     const flatter = Math.max(facts.riseLogit, facts.riseProbit) < facts.riseElo, steeper = Math.min(facts.riseLogit, facts.riseProbit) > facts.riseElo;
     document.getElementById("p6-curves-statement").innerHTML =
       `<strong>${flatter ? "The fitted curves are flatter than the Elo curve." : steeper ? "The fitted curves are steeper than the Elo curve." : "The fitted curves rise about as fast as the Elo curve."}</strong> ` +
@@ -11984,7 +12125,7 @@ function boundaryPath(g, id, t, box) {
   ];
   const HO_DEFAULTS = Object.freeze({ threshold: CLS_DEFAULTS.threshold, model: null });   // null: the selected model
   const hoState = { ...HO_DEFAULTS };
-  const REG_DEFAULTS_P7 = Object.freeze({ train: true, holdout: true });
+  const REG_DEFAULTS_P7 = Object.freeze({ train: true, holdout: true, color: "partition" });
   const regState = { ...REG_DEFAULTS_P7 };
   let last = null;
   const fmtT = t => fmtNum(t, 2);
@@ -12037,7 +12178,7 @@ function boundaryPath(g, id, t, box) {
   }
 
   function renderBars(b) {
-    const { rows, selected } = b, cats = rows.map(r => r.label);
+    const { rows, selected, best } = b, cats = rows.map(r => r.label);
     $("p7-bars-legend").innerHTML = legendHTML(MET.map(e => ({ key: "bar", color: e.color, label: `${e.name} accuracy` })));
     barChart($("p7-bars-chart"), {
       categories: cats,
@@ -12047,9 +12188,18 @@ function boundaryPath(g, id, t, box) {
       height: W => Math.round(Math.min(360, Math.max(260, W * 0.42))),
       aria: `Grouped bars of expected in-sample, cross-validated and holdout accuracy for ${cats.join(", ")}. Selected: ${selected.label}.`,
     });
-    $("p7-bars-caption").innerHTML = `<span class="fig-num">Figure 7.1.</span> The three accuracies of the four models, at the ${fmtNum(b.settings.threshold, 1)} threshold. ` +
+    setCaption($("p7-bars-caption"), `<span class="fig-num">Figure 7.1.</span> The three accuracies of the four models, at the ${fmtNum(b.settings.threshold, 1)} threshold. ` +
       `The selected model's name is in bold. Bars start at 0, so small differences look small; the table gives the values. ` +
-      `For scale, always predicting the more common class scores ${pct(P5_BALANCE.accuracy)} on all 2,000 games (Part 5).`;
+      `For scale, always predicting the more common class scores ${pct(P5_BALANCE.accuracy)} on all 2,000 games (Part 5). ` +
+      `The dot plot gives each model's gap from the highest cross-validated accuracy, ${pct(best.cvAcc)}, in percentage points; the shaded band holds the models within 1% of it, where the selection rule prefers fewer parameters.`, /^The dot plot/);
+    // Each model's gap from the best cross-validated accuracy, on a scale that shows it.
+    const gap = r => 100 * (best.cvAcc - r.cvAcc), points = v => fmtNum(v, 2);
+    mountChart($("p7-gap-chart"), "dots", {
+      rows: rows.map(r => ({ label: r.label, value: gap(r), text: r === best ? "highest" : gap(r) === 0 ? "0" : `${MINUS}${points(gap(r))}`, strong: r === selected,
+        tip: `${r.label}\nCross-validated accuracy: ${pct(r.cvAcc)}\n${gap(r) === 0 ? "The highest of the four" : `${points(gap(r))} points below the highest`}` })),
+      x: { label: "Gap in accuracy (percentage points)" }, near: { to: 100 * best.cvAcc * SELECTION_TOLERANCE, label: "within 1%" },
+      aria: `Dot plot of each model's gap from the highest cross-validated accuracy, ${pct(best.cvAcc)}: ${rows.map(r => `${r.label} ${points(gap(r))} points`).join(", ")}. Selected: ${selected.label}.`,
+    });
   }
 
   /* The holdout rows: confusion matrix, ROC curves and the threshold */
@@ -12116,11 +12266,11 @@ function boundaryPath(g, id, t, box) {
       { key: "dot", color: "var(--ink-2)", label: `Dot: threshold ${fmtT(t)} on each curve` },
     ]);
     const aucs = b.rows.slice(0, 3).map(r => r.hoAUC), close = Math.max(...aucs) - Math.min(...aucs) < 0.01;
-    $("p7-roc-caption").innerHTML = `<span class="fig-num">Figure 7.2.</span> ROC curves on the ${fmtInt(n)} holdout games. As the threshold falls from 1 to 0, each curve traces the share of White wins predicted as White wins (sensitivity) ` +
+    setCaption($("p7-roc-caption"), `<span class="fig-num">Figure 7.2.</span> ROC curves on the ${fmtInt(n)} holdout games. As the threshold falls from 1 to 0, each curve traces the share of White wins predicted as White wins (sensitivity) ` +
       `against the share of other results predicted as White wins (1 − specificity). The dashed diagonal is a random ranking. ` +
       `The dots mark the threshold ${fmtT(t)}; the curve of ${esc(shown.label)}, the model in the confusion matrix, is drawn on top with the larger dot. ` +
       (close ? "M1, M2 and M3 rank the games almost alike, so their curves nearly coincide. " : "") +
-      `M4's ${ph} takes only ${b.settings.k + 1} values, the shares 0/${b.settings.k} to ${b.settings.k}/${b.settings.k}, so its curve moves in fewer, longer steps. Hover over a curve for its threshold.`;
+      `M4's ${ph} takes only ${b.settings.k + 1} values, the shares 0/${b.settings.k} to ${b.settings.k}/${b.settings.k}, so its curve moves in fewer, longer steps. Hover over a curve for its threshold.`, /^The dots mark/);
   }
 
   /* Figure 7.3: the predicted regions */
@@ -12131,6 +12281,8 @@ function boundaryPath(g, id, t, box) {
     const { part, rows, maps, typ, box } = b, t = hoState.threshold;
     $("p7-show-train").checked = regState.train;
     $("p7-show-holdout").checked = regState.holdout;
+    for (const el of document.querySelectorAll('input[name="p7-color"]')) el.checked = el.value === regState.color;
+    const byClass = regState.color === "class";                // Part 5's class colors; the shape still tells the partition
     const cols = P5.cols, x = cols[RD], yv = cols[AVG];
     const gameText = i => `${RD}: ${fmtValue(x[i])}, ${AVG}: ${fmtValue(yv[i])}\nclock ${clockText({ base_seconds: cols.base_seconds[i], increment_seconds: cols.increment_seconds[i] })}, ${cols.time_class[i]}`;
     for (const r of rows) {
@@ -12138,7 +12290,7 @@ function boundaryPath(g, id, t, box) {
       const point = (i, pred, train) => {
         const won = CLS_Y[i] === 1;
         return {
-          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: `${train ? "pt-train" : "pt-holdout"} ${won ? "pt-win" : "pt-nowin"}`,
+          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: `${byClass ? "" : train ? "pt-train " : "pt-holdout "}${won ? "pt-win" : "pt-nowin"}`,
           tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${won ? "White wins" : "any other result"}\n${gameText(i)}\n` +
             `${r.short}'s predicted probability for this game: ${fmtNum(pred, 3)}, so it predicts ${pred >= t ? "a White win" : "any other result"}`,
         };
@@ -12159,10 +12311,17 @@ function boundaryPath(g, id, t, box) {
     $("p7-regions-legend").innerHTML = legendHTML([
       { key: "region-win", label: "Predicted: White win" },
       { key: "region-nowin", label: "Predicted: any other result" },
-      { key: "ring", color: "var(--train)", label: "Training, White wins" },
-      { key: "train", label: "Training, any other result" },
-      { key: "holdout-win", label: "Holdout, White wins" },
-      { key: "holdout", label: "Holdout, any other result" },
+      ...(byClass ? [
+        { key: "win", label: "White wins" },
+        { key: "nowin", label: "Any other result" },
+        { key: "all", label: "Circle: training row" },
+        { key: "all-tri", label: "Triangle: holdout row" },
+      ] : [
+        { key: "ring", color: "var(--train)", label: "Training, White wins" },
+        { key: "train", label: "Training, any other result" },
+        { key: "holdout-win", label: "Holdout, White wins" },
+        { key: "holdout", label: "Holdout, any other result" },
+      ]),
     ]);
     const lin = rows.filter(r => maps[r.id].kind === "half").map(r => {
       const g = maps[r.id], c = ETA_CUT[r.id](t);
@@ -12170,12 +12329,13 @@ function boundaryPath(g, id, t, box) {
     });
     const where = lin.every(l => l.at !== null)
       ? ` At the training mean of ${AVG}, ${fmtNum(typ.avg_rating, 0)}, M1, M2 and M3 predict a White win from ${RD} = ${lin.map(l => fmtInt(l.at)).join(", ")} up.` : "";
-    $("p7-regions-caption").innerHTML = `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set by the slider: ` +
+    setCaption($("p7-regions-caption"), `<span class="fig-num">Figure 7.3.</span> Each model's predicted class over ${RD} and ${AVG}, at the threshold ${fmtT(t)} set by the slider: ` +
       `green where ${ph} ≥ ${fmtT(t)} (a White win), amber where it is below. The other inputs are held at one clock, the most common blitz clock in the training partition: ` +
       `${clockText(typ)} (${clockWords(typ)}; ${fmtInt(typ.clockGames)} of its ${fmtInt(typ.blitzGames)} blitz games), with time_class blitz, as in Figures 6.1 and 6.2. ` +
       `M1–M3 are linear in their inputs, so each boundary is a straight line.${where} M4's regions are evaluated at the centers of a ${REGION_GRID.nx} × ${REGION_GRID.ny} grid. ` +
       `The games drawn come from every clock, so a game can sit in a region its own clock would not give it: hover over a game for its own predicted probability. ` +
-      "Training rows are blue dots and holdout rows red triangles; hollow marks a White win.";
+      (byClass ? "The games have the class colors of Part 5, hollow green for a White win and filled amber for any other result; circles are training rows and triangles holdout rows."
+        : "Training rows are blue dots and holdout rows red triangles; hollow marks a White win."));
   }
 
   /* Figure 7.4: the partition, and each model's decision boundary over it */
@@ -12199,9 +12359,9 @@ function boundaryPath(g, id, t, box) {
       { key: "holdout-win", label: "Holdout, White wins" }, { key: "holdout", label: "Holdout, any other result" },
       ...on.map(r => ({ key: "line", color: `var(--model-${r.num})`, label: `${r.label}, boundary` })),
     ]);
-    $("p7-bd-caption").innerHTML = `<span class="fig-num">Figure 7.4.</span> The ${fmtInt(part.train.length)} training games (blue dots) and ${fmtInt(part.holdout.length)} holdout games (red triangles); hollow marks a White win. ` +
+    setCaption($("p7-bd-caption"), `<span class="fig-num">Figure 7.4.</span> The ${fmtInt(part.train.length)} training games (blue dots) and ${fmtInt(part.holdout.length)} holdout games (red triangles); hollow marks a White win. ` +
       `Each line is where a model's predicted probability crosses the threshold ${fmtT(t)}, with the other inputs held at the clock of Figure 7.3, ${clockText(typ)} blitz. M1, M2 and M3 predict a White win to the right of their lines. ` +
-      `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath.`;
+      `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath.`);
   }
 
   function report(b) {
@@ -12304,6 +12464,7 @@ function boundaryPath(g, id, t, box) {
   // Which games the maps draw.
   $("p7-show-train").addEventListener("change", e => { regState.train = e.target.checked; renderRegions(last); });
   $("p7-show-holdout").addEventListener("change", e => { regState.holdout = e.target.checked; renderRegions(last); });
+  for (const el of document.querySelectorAll('input[name="p7-color"]')) el.addEventListener("change", () => { if (el.checked) { regState.color = el.value; renderRegions(last); } });
   $("p7-reg-restore").addEventListener("click", () => {
     Object.assign(regState, REG_DEFAULTS_P7); hoState.threshold = HO_DEFAULTS.threshold;
     renderHoldout(); renderRegions(last); renderBoundaries(last);
@@ -12524,8 +12685,8 @@ function* tuneClassification(part, threshold) {
 (function () {
   const tunePanel = document.getElementById("p8-tune"), sumPanel = document.getElementById("p8-summary");
   const $ = id => document.getElementById(id);
-  const DEFAULTS = Object.freeze({ model: "lpm", penalty: "ridge" });
-  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, lambdaIndex: 0, kIndex: 0 };
+  const DEFAULTS = Object.freeze({ model: "lpm", penalty: "ridge", zoom: false });
+  const state = { model: DEFAULTS.model, penalty: DEFAULTS.penalty, zoom: DEFAULTS.zoom, lambdaIndex: 0, kIndex: 0 };
   const pct = v => `${fmtNum(100 * v, 2)}%`, a4 = v => fmtNum(v, 4), f4 = v => fmtNum(v, 4);
   const axisPct = v => `${Number((100 * v).toFixed(1))}%`;
   const lambdaSlider = $("p8-lambda"), lambdaOut = $("p8-lambda-out"), kSlider = $("p8-k"), kOut = $("p8-k-out");
@@ -12619,7 +12780,8 @@ function* tuneClassification(part, threshold) {
     // off the chart.
     const best = r.cv[r.tuned], cap = best + 0.1;
     const vals = [...r.cv, ...Array.from(r.inSample).filter(v => v <= cap)];
-    const yd = niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    const yd = state.zoom ? tunedWindow(best, r.inSample[r.tuned]) : niceDomain(Math.min(...vals), Math.max(...vals), 5);
+    $("p8-zoom").checked = state.zoom;
     const xAxis = pen ? LAMBDA_AXIS
       : { label: "k, the number of neighbors", domain: [-1.5, 77.5], ticks: [1, 15, 25, 35, 45, 55, 65, 75], format: v => String(v), nice: false };
     const ERRS = [{ key: "inSample", name: "Expected in-sample accuracy", color: "var(--train)" }, { key: "cv", name: "Cross-validated accuracy", color: "var(--holdout)" }];
@@ -12642,7 +12804,8 @@ function* tuneClassification(part, threshold) {
       ...(showCurrent ? [{ key: "line", color: "var(--ink-2)", label: `${pen ? "λ" : "k"} set by the slider` }] : []),
     ]);
     const off = r.grid.map((_, i) => i).filter(i => r.inSample[i] > yd[1]);
-    const offText = off.length ? ` The scale covers every cross-validated accuracy and stops about 10 points above the highest; the expected in-sample accuracy at ${off.length === 1 ? name(off[0]) : `${name(off[0])} to ${name(off.at(-1))}`} ` +
+    const offText = state.zoom ? ` Zoomed around the tuned value, the vertical axis runs from ${pct(yd[0])} to ${pct(yd[1])}; what lies outside it runs off the chart.`
+      : off.length ? ` The scale covers every cross-validated accuracy and stops about 10 points above the highest; the expected in-sample accuracy at ${off.length === 1 ? name(off[0]) : `${name(off[0])} to ${name(off.at(-1))}`} ` +
       `runs off the chart (${pct(r.inSample[off[0]])} at ${name(off[0])}).` : "";
     const tunedText = `The dashed line marks the tuned value, ${esc(name(r.tuned))}, the highest cross-validated accuracy` +
       (r.ties.length > 1 ? `; of the ${r.ties.length} settings that share it, the largest ${pen ? "λ" : "<var>k</var>"}.` : ".");
@@ -12654,7 +12817,7 @@ function* tuneClassification(part, threshold) {
       : `Expected in-sample accuracy (blue) and cross-validated accuracy (red) of k-nearest neighbors at each odd <var>k</var> from 1 to 75, at the ${fmtNum(tuned.threshold, 1)} threshold. ` +
         `A larger <var>k</var> averages more games, so the fit is smoother and the expected in-sample accuracy falls; it is highest at <var>k</var> = 1, where each training game is its own nearest neighbor. ${steps} ${tunedText}` +
         (showCurrent ? " The solid gray line is the <var>k</var> set by the slider." : "");
-    $("p8-err-caption").innerHTML = `<span class="fig-num">Figure 8.1.</span> ${text}${offText} Hover for the values.`;
+    setCaption($("p8-err-caption"), `<span class="fig-num">Figure 8.1.</span> ${text}${offText} Hover for the values.`, /^The dashed line marks/);
   }
 
   function renderCoefficients() {
@@ -12680,7 +12843,7 @@ function* tuneClassification(part, threshold) {
     const scale = m === "lpm"
       ? "The inputs are standardized, so each coefficient is the change in the predicted probability for one standard deviation of its input, and they share one scale."
       : `The inputs are standardized, so each coefficient is the change in the signal <var>s</var>${m === "logit" ? ", the log-odds of a White win," : " inside Φ"} for one standard deviation of its input, and they share one scale.`;
-    $("p8-coef-caption").innerHTML = `<span class="fig-num">Figure 8.2.</span> Each penalized coefficient of ${esc(NOUN[m])}, against λ on the axis of Figure 8.1, labeled at its Part 6 value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`;
+    setCaption($("p8-coef-caption"), `<span class="fig-num">Figure 8.2.</span> Each penalized coefficient of ${esc(NOUN[m])}, against λ on the axis of Figure 8.1, labeled at its Part 6 value on the left. The colors only tell the coefficients apart, and the table below repeats them. ${how} ${scale} The intercept is not penalized and is not shown.`, /^(Ridge|Lasso) shrinks/);
 
     // The coefficients at λ = 0 and at the slider's λ.
     const cell = (v, lasso) => (lasso && v === 0 ? "0 (dropped)" : f4(v));
@@ -12735,9 +12898,9 @@ function* tuneClassification(part, threshold) {
       { key: "ring", color: "var(--train)", label: "Training, White wins" }, { key: "train", label: "Training, any other result" },
       { key: "holdout-win", label: "Holdout, White wins" }, { key: "holdout", label: "Holdout, any other result" },
     ]);
-    $("p8-region-caption").innerHTML = `<span class="fig-num">Figure 8.3.</span> The predicted regions of ${esc(NOUN[m])}, at ${esc(name)}${isPen(m) ? ` with a ${state.penalty} penalty` : ""} and the ${fmtNum(t, 1)} threshold: green where it predicts a White win, amber where it predicts any other result. ` +
+    setCaption($("p8-region-caption"), `<span class="fig-num">Figure 8.3.</span> The predicted regions of ${esc(NOUN[m])}, at ${esc(name)}${isPen(m) ? ` with a ${state.penalty} penalty` : ""} and the ${fmtNum(t, 1)} threshold: green where it predicts a White win, amber where it predicts any other result. ` +
       `As in Figure 7.3, the other inputs are held at a ${clockText(typ)} blitz clock, while the games drawn come from every clock. At this setting the model predicts a White win for ${fmtInt(called)} of the ${fmtInt(part.n)} games. ` +
-      (m === "knn" ? "A larger <var>k</var> gives smoother regions." : "The slider moves the straight boundary; once the penalty is large enough, one class can fill the whole map.") + " Drag the slider to redraw the regions.";
+      (m === "knn" ? "A larger <var>k</var> gives smoother regions." : "The slider moves the straight boundary; once the penalty is large enough, one class can fill the whole map.") + " Drag the slider to redraw the regions.");
   }
 
   function summaryRows() {
@@ -12931,6 +13094,7 @@ function* tuneClassification(part, threshold) {
     state.kIndex = Number(kSlider.value);
     renderSetting();
   });
+  $("p8-zoom").addEventListener("change", e => { state.zoom = e.target.checked; if (tuned) renderErrors(); });
   $("p8-restore").addEventListener("click", () => {
     if (!tuned) return;
     Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
