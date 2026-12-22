@@ -903,6 +903,20 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .mini-table { font-size: 0.875rem; }
 .mini-table caption { padding: 0.5rem 0.5rem 0.25rem; font-size: 0.8125rem; }
 .mini-table th, .mini-table td { padding: 0.375rem 0.5rem; }
+/* Part 6: the estimates table, the bands where M1's p̂ is not a probability, its fitted
+   values there (ink diamonds), and the threshold line */
+.est-controls { margin-bottom: 1rem; }
+.est-wrap { width: fit-content; max-width: 100%; }
+#p6-steps tbody th { white-space: nowrap; }
+.term-unit { display: block; font-size: 0.8125rem; font-weight: 400; color: var(--ink-2); }
+.est-table .est-foot tr:first-child > * { border-top: 1px solid var(--rule); }
+.chart .region-out { fill: var(--ink); fill-opacity: 0.07; }
+.chart .region-label { fill: var(--ink-2); }
+.chart .pt-fitted-out { fill: var(--ink); stroke: var(--surface); stroke-width: 1.5; }
+.chart .threshold-line { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.key-region-out::before { border-radius: 2px; background: rgba(25, 25, 25, 0.07); box-shadow: inset 0 0 0 1px var(--hairline); }
+.key-fitted-out::before { width: 0.6rem; height: 0.6rem; margin-inline: 0.075rem; border-radius: 1px; transform: rotate(45deg); background: var(--ink); }
+.key-threshold::before { width: 1.25rem; height: 0; border-top: 1px dashed var(--ink-2); }
 /* A summary laid out as flex loses its disclosure triangle, so draw one. */
 details.more > summary,
 details.script > summary { gap: 0.5rem; list-style: none; }
@@ -1658,7 +1672,115 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 <section class="part" id="part-6" aria-labelledby="part-6-title">
   <div class="wrap">
     <h2 id="part-6-title"><span class="part-kicker">Part 6 · Classification</span>The four models</h2>
-    <!-- Part 6 content -->
+    <div class="prose intro is-draft">
+      <p class="draft-label">DRAFT placeholder</p>
+      <p>Part 6 sets out the four candidate classifiers for white_win. M1, M2 and M3 combine the six inputs into one signal, <var>η</var>, and differ only in how they turn it into the probability that White wins: M1 uses <var>η</var> itself, M2 the logistic curve and M3 the normal curve. M4, k-nearest neighbors, has no equation: it looks up the most similar training games. Each model predicts a White win when its probability is at least 0.5. All four are estimated on the training partition chosen in Part 7: change the seed or the training share there, and the estimates here follow.</p>
+      <p>Look for:</p>
+      <ul>
+        <li>how much larger the logit coefficients are than the probit ones, and how little their curves differ;</li>
+        <li>how many of M1's fitted values fall below 0 or above 1, where they cannot be probabilities;</li>
+        <li>how the fitted curves compare with the Elo expected score.</li>
+      </ul>
+    </div>
+
+    <div class="panel" id="p6-models">
+      <div class="panel-head">
+        <h3 id="p6-title">The candidate models</h3>
+        <p class="panel-sub" id="p6-sub"></p>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p6-title" tabindex="0">
+        <table class="stack-table model-table" role="table" aria-labelledby="p6-title" id="p6-table"></table>
+      </div>
+      <div class="defs" id="p6-defs"></div>
+      <div class="prose is-draft" id="p6-coded-note">
+        <p class="draft-label">DRAFT placeholder</p>
+        <p id="p6-coded-text"></p>
+      </div>
+    </div>
+
+    <div class="panel" id="p6-estimates">
+      <div class="panel-head">
+        <h3 id="p6-est-title">Logit and probit estimates</h3>
+        <button type="button" class="link-button" id="p6-est-restore">Restore defaults</button>
+        <p class="panel-sub">M2 and M3 side by side, estimated on the same training games by Newton–Raphson.</p>
+      </div>
+      <div class="controls inline est-controls">
+        <fieldset class="field">
+          <legend>Coefficients for</legend>
+          <div class="segmented">
+            <input type="radio" id="p6-scale-std" name="p6-scale" value="standardized"><label for="p6-scale-std">Standardized inputs</label>
+            <input type="radio" id="p6-scale-orig" name="p6-scale" value="original"><label for="p6-scale-orig">Original units</label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="table-wrap est-wrap" role="region" aria-labelledby="p6-est-title" tabindex="0">
+        <table class="coef-table est-table" id="p6-est-table" aria-labelledby="p6-est-title"></table>
+      </div>
+      <p class="hint coef-note" id="p6-est-note"></p>
+      <p class="key-statement" id="p6-newton" aria-live="polite"></p>
+      <details class="more">
+        <summary>Each Newton–Raphson step</summary>
+        <div class="table-wrap est-wrap" role="region" aria-label="Each Newton–Raphson step" tabindex="0">
+          <table class="coef-table" id="p6-steps"></table>
+        </div>
+      </details>
+    </div>
+
+    <div class="panel" id="p6-lpm">
+      <div class="panel-head">
+        <h3>M1 over the 0/1 data</h3>
+        <button type="button" class="link-button" id="p6-lpm-restore">Restore defaults</button>
+        <p class="panel-sub">The linear probability model's line over the training games, and its fitted values that are not probabilities.</p>
+      </div>
+      <div class="panel-body has-controls">
+        <div class="panel-side">
+          <dl class="stat-list" id="p6-lpm-stats" aria-live="polite"></dl>
+          <div class="controls">
+            <div class="field">
+              <label for="p6-lpm-seed">Jitter seed</label>
+              <input type="number" id="p6-lpm-seed" min="0" max="4294967295" step="1" inputmode="numeric" aria-describedby="p6-lpm-seed-hint">
+            </div>
+            <div class="field">
+              <label class="check"><input type="checkbox" id="p6-lpm-lock" aria-describedby="p6-lpm-seed-hint"> Lock seed</label>
+            </div>
+            <div class="field">
+              <button type="button" class="btn btn-quiet" id="p6-lpm-rejitter">New jitter</button>
+            </div>
+          </div>
+          <p class="hint" id="p6-lpm-seed-hint">The seed sets the small random shift that moves each game toward the middle of the chart, so the games do not stack on two lines. New jitter moves to the next seed; Lock seed holds the current one.</p>
+        </div>
+        <div class="panel-output">
+          <figure class="figure">
+            <div id="p6-lpm-legend"></div>
+            <div id="p6-lpm-chart"></div>
+            <figcaption id="p6-lpm-caption"></figcaption>
+          </figure>
+        </div>
+      </div>
+      <details class="more">
+        <summary>M1's coefficients</summary>
+        <div class="table-wrap est-wrap" role="region" aria-label="M1's coefficients" tabindex="0">
+          <table class="coef-table">
+            <thead><tr><th scope="col">Term</th><th scope="col" class="num">Standardized inputs</th><th scope="col" class="num">Original units</th></tr></thead>
+            <tbody id="p6-lpm-coef-body"></tbody>
+          </table>
+        </div>
+      </details>
+      <p class="status" role="status"></p>
+    </div>
+
+    <div class="panel" id="p6-curves">
+      <div class="panel-head">
+        <h3>The logit and probit curves beside the Elo expected score</h3>
+        <p class="panel-sub">M2 and M3 for the typical game of Figure 6.1, as rating_diff changes.</p>
+      </div>
+      <figure class="figure">
+        <div id="p6-curves-legend"></div>
+        <div id="p6-curves-chart"></div>
+        <figcaption id="p6-curves-caption"></figcaption>
+      </figure>
+      <p class="key-statement" id="p6-curves-statement"></p>
+    </div>
   </div>
 </section>
 
@@ -5761,6 +5883,12 @@ function fmtInt(v) { return (v < 0 ? MINUS : "") + Math.abs(Math.round(v)).toLoc
 function fmtAuto(v) { return Number.isInteger(v) ? fmtInt(v) : fmtNum(v, 2); }
 // A data value: like fmtAuto, but grouped like fmtNum, so it sits beside means and medians.
 function fmtValue(v) { return fmtNum(v, Number.isInteger(v) ? 0 : 2); }
+// A small number in powers of ten, as HTML: 3.6 × 10<sup>−14</sup>.
+function fmtSci(v) {
+  if (v === 0) return "0";
+  const [m, e] = v.toExponential(1).split("e");
+  return `${m.replace("-", MINUS)} × 10<sup>${Number(e) < 0 ? MINUS : ""}${Math.abs(Number(e))}</sup>`;
+}
 
 // Escape text before it goes into HTML or SVG markup.
 function esc(text) {
@@ -5864,6 +5992,50 @@ function correlation(x, y) {
     sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
   }
   return sxy / Math.sqrt(sxx * syy);
+}
+
+// The standard normal density φ(x), and its CDF as the pair [Φ(x), 1 − Φ(x)]. The CDF is
+// W. J. Cody's rational approximation (ACM TOMS 715), the algorithm of R's pnorm: both tails
+// keep full relative precision, so log Φ(x) is accurate far below 0. Beyond 37.5 standard
+// deviations a tail is 0 in double precision.
+function normalPDF(x) { return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI); }
+const PN_A = [2.2352520354606839287, 161.02823106855587881, 1067.6894854603709582, 18154.981253343561249, 0.065682337918207449113];
+const PN_B = [47.20258190468824187, 976.09855173777669322, 10260.932208618978205, 45507.789335026729956];
+const PN_C = [0.39894151208813466764, 8.8831497943883759412, 93.506656132177855979, 597.27027639480026226,
+  2494.5375852903726711, 6848.1904505362823326, 11602.651437647350124, 9842.7148383839780218, 1.0765576773720192317e-8];
+const PN_D = [22.266688044328115691, 235.38790178262499861, 1519.377599407554805, 6485.558298266760755,
+  18615.571640885098091, 34900.952721145977266, 38912.003286093271411, 19685.429676859990727];
+const PN_P = [0.21589853405795699, 0.1274011611602473639, 0.022235277870649807, 0.001421619193227893466, 2.9112874951168792e-5, 0.02307344176494017303];
+const PN_Q = [1.28426009614491121, 0.468238212480865118, 0.0659881378689285515, 0.00378239633202758244, 7.29751555083966205e-5];
+function normalCDFBoth(x) {
+  if (Number.isNaN(x)) return [NaN, NaN];
+  const y = Math.abs(x);
+  if (y <= 0.67448975) {                          // |x| up to the quartile: Φ(x) = 1/2 + x R(x²)
+    let num = 0, den = 0;
+    if (y > 1.11e-16) {
+      const xsq = x * x;
+      num = PN_A[4] * xsq; den = xsq;
+      for (let i = 0; i < 3; i++) { num = (num + PN_A[i]) * xsq; den = (den + PN_B[i]) * xsq; }
+    }
+    const t = (x * (num + PN_A[3])) / (den + PN_B[3]);
+    return [0.5 + t, 0.5 - t];
+  }
+  let tail;                                       // the smaller tail, 1 − Φ(|x|)
+  if (y <= Math.sqrt(32)) {
+    let num = PN_C[8] * y, den = y;
+    for (let i = 0; i < 7; i++) { num = (num + PN_C[i]) * y; den = (den + PN_D[i]) * y; }
+    tail = (num + PN_C[7]) / (den + PN_D[7]);
+  } else if (y < 37.5193) {
+    const xsq = 1 / (x * x);
+    let num = PN_P[5] * xsq, den = xsq;
+    for (let i = 0; i < 4; i++) { num = (num + PN_P[i]) * xsq; den = (den + PN_Q[i]) * xsq; }
+    tail = (1 / Math.sqrt(2 * Math.PI) - (xsq * (num + PN_P[4])) / (den + PN_Q[4])) / y;
+  } else {
+    return x > 0 ? [1, 0] : [0, 1];
+  }
+  const ysq = Math.trunc(y * 16) / 16, del = (y - ysq) * (y + ysq);   // exp(−y²/2) in two parts, to keep its precision
+  tail *= Math.exp(-ysq * ysq * 0.5) * Math.exp(-del * 0.5);
+  return x > 0 ? [1 - tail, tail] : [tail, 1 - tail];
 }
 
 function columnIndex(ds, name) {
@@ -6193,6 +6365,10 @@ function triangle(px, py, r) {                   // equilateral, same area as a 
   const R = 1.5 * r;
   return `M${r1(px)},${r1(py - R)}L${r1(px + 0.866 * R)},${r1(py + 0.5 * R)}L${r1(px - 0.866 * R)},${r1(py + 0.5 * R)}Z`;
 }
+function diamond(px, py, r) {                    // same area as a circle of radius r
+  const R = 1.25 * r;
+  return `M${r1(px)},${r1(py - R)}L${r1(px + R)},${r1(py)}L${r1(px)},${r1(py + R)}L${r1(px - R)},${r1(py)}Z`;
+}
 function svgOpen(W, H, aria) {
   return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(aria)}">`;
 }
@@ -6295,8 +6471,9 @@ function renderXY(spec, W, id) {
       const r = L.r || 4;
       for (const p of L.items) {
         const px = x(p.x), py = y(p.y), cls = esc(p.cls || L.cls || "pt-all");
-        s += (p.shape || L.shape) === "triangle"
-          ? `<path class="${cls}" d="${triangle(px, py, r)}"/>`
+        const shape = p.shape || L.shape;
+        s += shape === "triangle" ? `<path class="${cls}" d="${triangle(px, py, r)}"/>`
+          : shape === "diamond" ? `<path class="${cls}" d="${diamond(px, py, r)}"/>`
           : `<circle class="${cls}" cx="${r1(px)}" cy="${r1(py)}" r="${r}"/>`;
         hover.push({ x: px, y: py, tip: p.tip || (L.tip ? L.tip(p) : defaultTip(p)) });
       }
@@ -6621,7 +6798,7 @@ const RENDERERS = { xy: renderXY, bars: renderBars, heatmap: renderHeatmap, leve
 
 // --- The helpers panels call ---
 
-// points: [{ x, y, cls: "pt-train" | "pt-holdout" | …, shape: "circle" | "triangle", tip }]
+// points: [{ x, y, cls: "pt-train" | "pt-holdout" | …, shape: "circle" | "triangle" | "diamond", tip }]
 // lines: [{ points: [[x, y], …], cls: "fit m1", color, dash, label }]; fitted lines do not
 // stretch the axes unless extent: true. regions: [{ x0, x1, y0, y1, cls: "region-win" }].
 function scatterPlot(el, { x, y, points = [], lines = [], vlines = [], hlines = [], regions = [], aria, height, r }) {
@@ -8210,11 +8387,7 @@ function tuneRegression(part, degree) {
     ? tuned.penalized.polynomial.design.names.map((_, j) => `β${SUBS[j + 1]} (z${SUPS[j + 1]})`)
     : tuned.penalized.linear.design.names);
   const coefHTML = (model, j) => (model === "polynomial" ? `<var>β</var><sub>${j + 1}</sub> (<var>z</var>${j ? `<sup>${j + 1}</sup>` : ""})` : esc(tuned.penalized.linear.design.names[j]));
-  function sci(v) {                                      // 3.6 × 10⁻¹⁴, as HTML
-    if (v === 0) return "0";
-    const [m, e] = v.toExponential(1).split("e");
-    return `${m} × 10<sup>${Number(e) < 0 ? MINUS : ""}${Math.abs(Number(e))}</sup>`;
-  }
+  const sci = fmtSci;
   const fmtDiff = v => fmtNum(v, v >= 0.0005 ? 3 : 5);
 
   // The "before" setting is Part 3's: least squares, its knots, its k.
@@ -8848,6 +9021,519 @@ distributionExplorer({ prefix: "p5-dist", D: P5, fig: "5.1", defaultVar: P5.top,
   bindJitterSeed(panel, { seed, lock, again }, state, apply, show);
   $("restore").addEventListener("click", () => apply({ ...DEFAULTS }));
   draw();
+})();
+
+/* ---------- Classification models: estimation (Parts 6–8) ----------
+   M1–M3 share one signal, η = β0 + β1 x1 + … + β6 x6, on six inputs: rating_diff, avg_rating,
+   base_seconds, increment_seconds, and the time_class indicators bullet and rapid_classical
+   (blitz the baseline, design decision 3). Every input is standardized with the estimation
+   rows' mean and SD (rule 6), indicators included, and M4 measures distance on the same values
+   (design decision 4). As in the regression block, each fit uses only the rows it is given and
+   returns predict(rows), the predicted probability that White wins, p̂. Rows are 0-based
+   indices into GAMES. */
+
+const CLS_OUTPUT = GAMES_OUTPUT;
+const CLS_INPUTS = ["rating_diff", "avg_rating", "base_seconds", "increment_seconds", "time_class"];
+const CLS_DEFAULTS = Object.freeze({ k: 25, threshold: 0.5 });     // M4's k; predict a White win when p̂ ≥ threshold
+const CLS_SETTINGS = { ...CLS_DEFAULTS };
+const NEWTON_TOL = 1e-8;           // Newton–Raphson stops after the first step that moves no coefficient this far
+const NEWTON_MAX_STEPS = 100;
+const CLS_Y = Float64Array.from(P5.cols[CLS_OUTPUT]);
+const clsOutputOf = rows => Float64Array.from(rows, i => CLS_Y[i]);
+
+// The rows' inputs standardized with their own statistics: Z without the intercept column and X
+// with it. design(rows) puts any other rows on the same scale, and pointRow(game) one game given
+// by its values, { rating_diff, avg_rating, base_seconds, increment_seconds, time_class }.
+function clsInputs(rows) {
+  const { names, X: raw } = inputMatrix(GAMES, CLS_INPUTS, rows);
+  const std = fitStandardizer(raw, names), Z = std.apply(raw);
+  const pointRow = game => {
+    const row = new Float64Array(names.length + 1);
+    row[0] = 1;
+    names.forEach((nm, j) => {
+      const v = TIME_CLASSES.includes(nm) ? (game.time_class === nm ? 1 : 0) : game[nm];
+      row[j + 1] = (v - std.mean[j]) / std.sd[j];
+    });
+    return row;
+  };
+  const design = rs => addIntercept(std.apply(inputMatrix(GAMES, CLS_INPUTS, rs).X));
+  return { names, std, Z, X: addIntercept(Z), design, pointRow };
+}
+
+// Coefficients on standardized inputs, rewritten in the inputs' own units: the same η.
+function toOriginalUnits(beta, std) {
+  const out = new Float64Array(beta.length);
+  out[0] = beta[0];
+  for (let j = 0; j < std.mean.length; j++) {
+    out[j + 1] = beta[j + 1] / std.sd[j];
+    out[0] -= (beta[j + 1] * std.mean[j]) / std.sd[j];
+  }
+  return out;
+}
+
+// M1, the linear probability model: p̂ = η, by least squares. Nothing keeps p̂ within [0, 1];
+// the fitted values outside it are counted and reported as they are (design decision 15).
+function fitLPM(rows) {
+  const inp = clsInputs(rows);
+  const { beta, fitted } = leastSquares(inp.X, clsOutputOf(rows));
+  let below = 0, above = 0;
+  for (const f of fitted) { if (f < 0) below++; else if (f > 1) above++; }
+  const [min, max] = extentOf(fitted);
+  return {
+    kind: "lpm", names: inp.names, std: inp.std, beta, original: toOriginalUnits(beta, inp.std), params: beta.length,
+    fitted, below, above, min, max,
+    at: game => dot(beta, inp.pointRow(game)),
+    predict: rs => predictLinear(beta, inp.design(rs)),
+  };
+}
+
+// M2 and M3 turn η into a probability through a link: p̂ = 1 / (1 + e^−η) or p̂ = Φ(η). For
+// Newton–Raphson, terms(η, y) gives one game's log-likelihood ℓ, its slope s = dℓ/dη and its
+// weight w = −d²ℓ/dη².
+const LINKS = {
+  logit: {
+    p: eta => 1 / (1 + Math.exp(-eta)),
+    terms(eta, y) {                     // ℓ = yη − log(1 + e^η), s = y − p̂, w = p̂(1 − p̂)
+      const p = 1 / (1 + Math.exp(-eta));
+      const log1pExp = eta > 0 ? eta + Math.log1p(Math.exp(-eta)) : Math.log1p(Math.exp(eta));
+      return { ll: y * eta - log1pExp, s: y - p, w: p * (1 - p) };
+    },
+  },
+  probit: {
+    p: eta => normalCDFBoth(eta)[0],
+    terms(eta, y) {                     // with q = 2y − 1: ℓ = log Φ(qη), s = λ = q φ(η) / Φ(qη), w = λ(λ + η)
+      const q = 2 * y - 1, u = q * eta, P = normalCDFBoth(u)[0];
+      if (P === 0) return { ll: -0.5 * u * u - Math.log(-u * Math.sqrt(2 * Math.PI)), s: -eta, w: 1 };   // past 37.5 SD: φ(u)/Φ(u) → −u
+      const lambda = (q * normalPDF(eta)) / P;
+      return { ll: Math.log(P), s: lambda, w: lambda * (lambda + eta) };
+    },
+  },
+};
+
+// Newton–Raphson on the log-likelihood ℓ(β), from β = 0. Each step solves (XᵀWX) Δβ = Xᵀs;
+// written as weighted least squares on the working response η + s/w with weights w, it uses the
+// same QR solver as M1. w is the second derivative itself (the observed Hessian), so for the
+// probit too each step is a Newton step, not Fisher scoring. The search stops after the first
+// step that moves no coefficient by NEWTON_TOL or more, and counts that step. Its cost is
+// C(β) = −ℓ(β)/n, the mean negative log-likelihood.
+function fitBinary(rows, link) {
+  const L = LINKS[link], inp = clsInputs(rows), X = inp.X, y = clsOutputOf(rows), n = rows.length, p = X[0].length;
+  const evaluate = beta => {
+    const eta = predictLinear(beta, X), s = new Float64Array(n), w = new Float64Array(n);
+    let ll = 0;
+    for (let i = 0; i < n; i++) { const t = L.terms(eta[i], y[i]); ll += t.ll; s[i] = t.s; w[i] = t.w; }
+    return { eta, s, w, ll };
+  };
+  let beta = new Float64Array(p), cur = evaluate(beta), converged = false;
+  const startCost = -cur.ll / n, steps = [];
+  while (steps.length < NEWTON_MAX_STEPS) {
+    const z = Float64Array.from(cur.eta, (e, i) => e + cur.s[i] / cur.w[i]);
+    const next = leastSquares(X, z, cur.w).beta;
+    let change = 0;
+    for (let j = 0; j < p; j++) change = Math.max(change, Math.abs(next[j] - beta[j]));
+    beta = next;
+    cur = evaluate(beta);
+    steps.push({ change, cost: -cur.ll / n });
+    if (!(Number.isFinite(change) && Number.isFinite(cur.ll))) break;
+    if (change < NEWTON_TOL) { converged = true; break; }
+  }
+  return {
+    kind: link, names: inp.names, std: inp.std, beta, original: toOriginalUnits(beta, inp.std), params: p,
+    iterations: steps.length, steps, converged, startCost, logLik: cur.ll, cost: -cur.ll / n,
+    fitted: Float64Array.from(cur.eta, eta => L.p(eta)),
+    etaAt: game => dot(beta, inp.pointRow(game)),
+    at: game => L.p(dot(beta, inp.pointRow(game))),
+    predict: rs => Float64Array.from(predictLinear(beta, inp.design(rs)), eta => L.p(eta)),
+  };
+}
+
+// M4: p̂ is the share of White wins among the k estimation rows nearest in Euclidean distance on
+// the standardized inputs. A tie in distance goes to the row that comes first in the data (design
+// decision 14), and an estimation row predicted in-sample is its own nearest neighbor.
+function fitClsKNN(rows, k) {
+  const inp = clsInputs(rows), y = clsOutputOf(rows), kk = Math.min(k, rows.length);
+  const predict = rs => Float64Array.from(inp.std.apply(inputMatrix(GAMES, CLS_INPUTS, rs).X), q => nearestAverage(q, inp.Z, y, rows, kk));
+  return { kind: "knn", k: kk, names: inp.names, std: inp.std, params: null, effective: rows.length / kk, predict };
+}
+
+// All four candidates on the given rows.
+function fitClassificationModels(rows, settings = CLS_DEFAULTS) {
+  return { lpm: fitLPM(rows), logit: fitBinary(rows, "logit"), probit: fitBinary(rows, "probit"), knn: fitClsKNN(rows, settings.k) };
+}
+
+// The game Figures 6.1 and 6.2 follow along rating_diff, and the clock of the decision-boundary
+// maps (design decision 9): avg_rating at its mean over the rows, and the most common blitz clock
+// among them (on a tie, the shorter base, then the shorter increment).
+function typicalGame(rows) {
+  const tc = columnIndex(GAMES, "time_class"), bj = columnIndex(GAMES, "base_seconds"), ij = columnIndex(GAMES, "increment_seconds");
+  const counts = new Map();
+  let blitz = 0;
+  for (const i of rows) {
+    const r = GAMES.rows[i];
+    if (r[tc] !== "blitz") continue;
+    blitz++;
+    const key = `${r[bj]}+${r[ij]}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  let best = null;
+  for (const [key, games] of counts) {
+    const [base, inc] = key.split("+").map(Number);
+    if (!best || games > best.games || (games === best.games && (base < best.base || (base === best.base && inc < best.inc)))) best = { base, inc, games };
+  }
+  if (!best) throw new Error("These rows have no blitz game, so the typical game has no clock.");
+  return {
+    rating_diff: 0, avg_rating: mean(column(GAMES, "avg_rating", rows)), base_seconds: best.base, increment_seconds: best.inc,
+    time_class: "blitz", clockGames: best.games, blitzGames: blitz,
+  };
+}
+
+/* ---------- Part 6: the classification models ----------
+   Estimated on Part 7's training partition (design decision 7), again whenever it changes.
+   Figures 6.1 and 6.2 follow one typical training game along rating_diff. */
+
+(function () {
+  const sub = (name, j) => `<var>${name}</var><sub>${j}</sub>`;
+  const b = j => sub("β", j), eta = "<var>η</var>", ph = "<var>p̂</var>", k_ = "<var>k</var>";
+  const C = "<var>C</var>(<var>β</var>)";
+  const RD = "rating_diff";
+  const [WIN, NOWIN] = P5_BALANCE.classes;          // White wins, any other result
+  const g = v => v.toPrecision(8);
+  // v with d significant digits, without powers of ten: 0.0003947, −0.2810.
+  const fmtSig = (v, d) => (v === 0 ? "0" : fmtNum(v, Math.min(10, Math.max(0, d - 1 - Math.floor(Math.log10(Math.abs(v)))))));
+  const clockText = game => `${fmtAuto(game.base_seconds / 60)}+${game.increment_seconds}`;   // minutes + seconds per move, as Lichess writes it
+  const clockWords = game => {
+    const m = game.base_seconds / 60, s = game.increment_seconds;
+    return `${fmtAuto(m)} minute${m === 1 ? "" : "s"}${s ? ` plus ${fmtAuto(s)} second${s === 1 ? "" : "s"} per move` : ", no increment"}`;
+  };
+  const tolHTML = `10<sup>${MINUS}${Math.round(-Math.log10(NEWTON_TOL))}</sup>`;
+
+  // Facts from Part 5 that the justifications cite.
+  const rdByClass = P5_BY_CLASS[RD];
+  const rdTails = beyondEdges(P5.cols[RD], centralEdges(P5.cols[RD]));         // games beyond Figure 5.3's default bins
+  const tcGames = Object.fromEntries(TIME_CLASSES.map(c => [c, P5.cols.time_class.filter(v => v === c).length]));
+  const clockGames = new Map();
+  P5.cols.base_seconds.forEach((v, i) => { const key = `${v}+${P5.cols.increment_seconds[i]}`; clockGames.set(key, (clockGames.get(key) || 0) + 1); });
+  const rareClocks = [...clockGames.values()].filter(c => c < 10).length;
+
+  const WHY = {
+    lpm: `${RD} is the input most correlated with white_win (r = ${fmtNum(P5.ranked[0].r, 3)}, Figure 5.2), and White wins average a ${RD} of ${fmtNum(rdByClass[WIN.value].mean, 2)} against ${fmtNum(rdByClass[NOWIN.value].mean, 2)} for any other result (Figure 5.3), so a straight line in the inputs is the baseline: least squares on the 0/1 output, with nothing to keep its predictions between 0 and 1.`,
+    logit: `white_win takes only the values 0 and 1, with ${fmtNum(100 * WIN.share, 2)}% White wins (Part 5's class balance), so its expected value is a probability; the logistic curve keeps the predicted probability between 0 and 1 and flattens in the long tails of ${RD}, where Figure 5.3 leaves ${fmtInt(rdTails)} games beyond its 1st to 99th percentiles.`,
+    probit: `The probit tests whether the shape of the curve matters: the normal curve approaches 0 and 1 faster than the logistic one, so the two differ most for the ${fmtInt(rdTails)} games in the tails of ${RD} in Figure 5.3 and least where most games are.`,
+    knn: `In Figure 5.4 White wins and other results overlap across the whole ${RD} × avg_rating plane, with no line between them, and k-nearest neighbors assumes no equation, so it can follow a boundary that bends or depends on the clock, which one linear signal η cannot.`,
+  };
+
+  const row = (model, eq, params, why) => `<tr role="row"><th scope="row" role="rowheader">${model}</th>` +
+    `<td role="cell" class="eq" data-label="Equation or rule">${eq}</td><td role="cell" data-label="Parameters">${params}</td>` +
+    `<td role="cell" class="why" data-label="Why"><span class="draft-label">DRAFT placeholder</span>${why}</td></tr>`;   // rule 9: the author supplies the justifications
+
+  function renderModels(part, fits) {
+    const { lpm, knn } = fits, n = part.train.length;
+    document.getElementById("p6-sub").textContent =
+      `Estimated on the training partition set in Part 7: seed ${part.seed}, ${fmtInt(n)} games (${part.sharePct}%). The output is white_win: 1 for a White win, 0 for any other result.`;
+    const rule = ` Predict a White win when ${ph} ≥ ${fmtNum(CLS_SETTINGS.threshold, 1)}, any other result below it.`;
+    const coefs = `${lpm.params}: the intercept and ${lpm.params - 1} slopes`;
+    const eff = knn.effective;
+    document.getElementById("p6-table").innerHTML =
+      '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Model</th><th scope="col" role="columnheader">Equation or decision rule</th>' +
+      '<th scope="col" role="columnheader">Parameters or tuning setting</th><th scope="col" role="columnheader">Why it is a candidate (from Part 5)</th></tr></thead>' +
+      '<tbody role="rowgroup">' +
+      row("M1 · Linear probability model", `${ph} = ${eta}, estimated by least squares.${rule}`, coefs, esc(WHY.lpm)) +
+      row("M2 · Logit", `${ph} = 1 / (1 + <var>e</var><sup>−<var>η</var></sup>), estimated by maximum likelihood with Newton–Raphson.${rule}`, coefs, esc(WHY.logit)) +
+      row("M3 · Probit", `${ph} = Φ(${eta}), where Φ is the standard normal cumulative distribution function, estimated by maximum likelihood with Newton–Raphson.${rule}`, coefs, esc(WHY.probit)) +
+      row("M4 · k-nearest neighbors",
+        `${ph} is the share of White wins among the ${k_} training games closest to the game: the smallest Euclidean distance on the six standardized inputs of ${eta}, a tie going to the game that comes first in the data.${rule}`,
+        `Tuning setting ${k_} = ${knn.k}. No estimated coefficients; its effective number of parameters is <var>N</var>/${k_} = ${fmtInt(n)}/${knn.k} ${Number.isInteger(eff) ? "=" : "≈"} ${fmtInt(eff)}.`,
+        esc(WHY.knn)) +
+      "</tbody>";
+
+    const etaEq = `${eta} = ${b(0)} + ` + lpm.names.map((nm, j) => `${b(j + 1)} ${esc(nm)}`).join(" + ");
+    const nClocks = clockGames.size;
+    document.getElementById("p6-defs").innerHTML = `
+      <p class="equation">${etaEq}</p>
+      <p>${eta} is the signal that M1, M2 and M3 share. Each input in it is standardized with the training partition's mean and standard deviation (<var>n</var> − 1), the two indicators included,
+        so each slope is the change in ${eta} for one standard deviation of its input; M4 measures its distances on the same standardized values.
+        M1 chooses the ${sub("β", "<var>j</var>")} that minimize ${C} = (1/<var>n</var>) Σ (<var>y</var> − ${ph})², where <var>y</var> is white_win.
+        M2 and M3 choose the ${sub("β", "<var>j</var>")} that maximize the log-likelihood, which is to minimize ${C} = −(1/<var>n</var>) Σ [<var>y</var> log ${ph} + (1 − <var>y</var>) log(1 − ${ph})].</p>`;
+    document.getElementById("p6-coded-text").innerHTML = `
+        <strong>Coded variables.</strong> time_class is the only input that enters as categories. Its values, bullet, blitz and rapid_classical, are names for ranges of clock, not amounts,
+        so it enters as two 0/1 indicators, bullet and rapid_classical. Blitz, the most common class (${fmtInt(tcGames.blitz)} of ${fmtInt(P5.n)} games), is the baseline, the class with both indicators at 0.
+        The indicators do not repeat the clock: Lichess sets time_class by thresholds on base + 40 × increment, a step that straight-line terms in base_seconds and increment_seconds cannot reproduce.
+        base_seconds and increment_seconds are coded clock settings too, but they enter as numbers, because they are amounts of time; as categories, the ${fmtInt(nClocks)} clock settings in the data
+        would need ${fmtInt(nClocks - 1)} indicators, ${fmtInt(rareClocks)} of them for settings with fewer than 10 games.
+        white_win, the output, is coded 1 for a White win and 0 for any other result, so a draw counts as 0.`;
+  }
+
+  /* Logit and probit estimates, side by side */
+  const EST_DEFAULTS = Object.freeze({ scale: "standardized" });
+  const est = { ...EST_DEFAULTS };
+  const UNITS = {
+    rating_diff: ["rating point", "rating points"], avg_rating: ["rating point", "rating points"],
+    base_seconds: ["second", "seconds"], increment_seconds: ["second of increment", "seconds of increment"],
+  };
+  function termUnit(name, j, fit, orig) {
+    if (TIME_CLASSES.includes(name)) return orig ? `a ${name} game against a blitz game` : `per SD of the indicator, ${fmtNum(fit.std.sd[j], 3)}`;
+    return orig ? `per ${UNITS[name][0]}` : `per SD, ${fmtNum(fit.std.sd[j], 2)} ${UNITS[name][1]}`;
+  }
+
+  function renderEstimates(fits) {
+    const { logit, probit } = fits, orig = est.scale === "original";
+    for (const r of document.querySelectorAll('input[name="p6-scale"]')) r.checked = r.value === est.scale;
+    const L = orig ? logit.original : logit.beta, P = orig ? probit.original : probit.beta;
+    const fmt = v => (orig ? fmtSig(v, 4) : fmtNum(v, 4));
+    const head = '<thead><tr><th scope="col">Term</th>' +
+      '<th scope="col" class="num"><span class="key key-line" style="--key-color:var(--model-2)">M2 · Logit</span></th>' +
+      '<th scope="col" class="num"><span class="key key-line" style="--key-color:var(--model-3)">M3 · Probit</span></th>' +
+      '<th scope="col" class="num">Logit ÷ probit</th></tr></thead>';
+    const terms = ["(intercept)", ...logit.names];
+    const body = terms.map((name, j) => {
+      const unit = j === 0 ? (orig ? "η with every input at 0" : "η with every input at its training mean") : termUnit(name, j - 1, logit, orig);
+      return `<tr><th scope="row">${esc(name)}<span class="term-unit">${esc(unit)}</span></th><td class="num">${fmt(L[j])}</td><td class="num">${fmt(P[j])}</td>` +
+        `<td class="num">${fmtNum(L[j] / P[j], 3)}</td></tr>`;
+    }).join("");
+    const foot = '<tbody class="est-foot">' +
+      `<tr><th scope="row">Newton–Raphson iterations</th><td class="num">${logit.iterations}</td><td class="num">${probit.iterations}</td><td></td></tr>` +
+      `<tr><th scope="row">Log-likelihood ℓ(<var>β</var>)</th><td class="num">${fmtNum(logit.logLik, 3)}</td><td class="num">${fmtNum(probit.logLik, 3)}</td><td></td></tr>` +
+      `<tr><th scope="row">${C} = −ℓ(<var>β</var>)/<var>n</var></th><td class="num">${fmtNum(logit.cost, 5)}</td><td class="num">${fmtNum(probit.cost, 5)}</td><td></td></tr></tbody>`;
+    document.getElementById("p6-est-table").innerHTML = head + `<tbody>${body}</tbody>` + foot;
+
+    const k = logit.names.indexOf(RD) + 1;
+    document.getElementById("p6-est-note").innerHTML =
+      `The logit coefficient on ${RD}, the largest slope, is ${fmtNum(logit.beta[k] / probit.beta[k], 2)} times the probit one. Near ${ph} = 0.5 the logistic curve rises by 1/4 for each unit of ${eta} and the normal curve by φ(0) = 0.399, ` +
+      `so logit coefficients 0.399/0.25 = 1.60 times as large draw nearly the same curve (Figure 6.2). ` +
+      (orig ? `In original units each slope is the change in ${eta} for one unit of its input: one rating point, one second, or a bullet or rapid_classical game in place of a blitz game. The intercept is ${eta} with every input at 0, which no game in the data has.`
+        : `On standardized inputs each slope is the change in ${eta} for one standard deviation of its input, given under its name, and the intercept is ${eta} with every input at its training mean.`);
+
+    const fits2 = [["logit", logit], ["probit", probit]];
+    const failed = fits2.filter(([, f]) => !f.converged).map(([nm]) => nm);
+    document.getElementById("p6-newton").innerHTML = failed.length
+      ? `<strong>Newton–Raphson did not converge for the ${failed.join(" or the ")} within ${NEWTON_MAX_STEPS} steps.</strong> Its estimates are where the search stopped; the steps below show how far it got.`
+      : `<strong>Newton–Raphson converged in ${logit.iterations} iterations for the logit and ${probit.iterations} for the probit.</strong> ` +
+        `Each started from <var>β</var> = 0, where ${C} = log 2 = ${fmtNum(Math.LN2, 4)}, and stopped after the first step that moved no coefficient by ${tolHTML} or more: ` +
+        `in their last steps no coefficient moved by more than ${fmtSci(logit.steps.at(-1).change)} (logit) or ${fmtSci(probit.steps.at(-1).change)} (probit).`;
+
+    const nSteps = Math.max(logit.iterations, probit.iterations);
+    const cell = (f, s) => (s < f.steps.length ? `<td class="num">${fmtSci(f.steps[s].change)}</td><td class="num">${fmtNum(f.steps[s].cost, 8)}</td>` : "<td></td><td></td>");
+    document.getElementById("p6-steps").innerHTML =
+      `<thead><tr><th scope="col">Step</th><th scope="col" class="num">Logit: largest change in a coefficient</th><th scope="col" class="num">Logit: ${C}</th>` +
+      `<th scope="col" class="num">Probit: largest change in a coefficient</th><th scope="col" class="num">Probit: ${C}</th></tr></thead><tbody>` +
+      `<tr><th scope="row">Start, <var>β</var> = 0</th><td class="num">–</td><td class="num">${fmtNum(logit.startCost, 8)}</td><td class="num">–</td><td class="num">${fmtNum(probit.startCost, 8)}</td></tr>` +
+      Array.from({ length: nSteps }, (_, s) => `<tr><th scope="row">${s + 1}</th>${cell(logit, s)}${cell(probit, s)}</tr>`).join("") + "</tbody>";
+  }
+
+  /* Figure 6.1: M1 over the 0/1 data */
+  const LPM_DEFAULTS = Object.freeze({ seed: 381, locked: false });
+  const lpmState = { ...LPM_DEFAULTS };
+  const JITTER_Y = 0.08;                            // each game moves toward the middle by up to this much
+  const lpmPanel = document.getElementById("p6-lpm");
+  const $l = id => document.getElementById(`p6-lpm-${id}`);
+  const seedField = $l("seed"), lockBox = $l("lock"), againBtn = $l("rejitter");
+  let jitter = null, jitterSeed = null;             // one draw per game of GAMES, in row order
+
+  function showLPMControls() {
+    seedField.value = lpmState.seed;
+    lockBox.checked = lpmState.locked;
+    seedField.disabled = againBtn.disabled = lpmState.locked;
+  }
+
+  function drawLPM() {
+    showLPMControls();
+    const { part, fits, typ, xd } = current, { lpm } = fits, rows = part.train, n = rows.length, x = P5.cols[RD];
+    if (jitterSeed !== lpmState.seed) {
+      const rng = mulberry32(lpmState.seed);
+      jitter = Float64Array.from({ length: GAMES.rows.length }, () => rng());
+      jitterSeed = lpmState.seed;
+    }
+    const t = CLS_SETTINGS.threshold, lineAt = v => lpm.at({ ...typ, rating_diff: v });
+    const points = rows.map((i, r) => {
+      const won = CLS_Y[i] === 1;
+      return {
+        x: x[i], y: won ? 1 - JITTER_Y * jitter[i] : JITTER_Y * jitter[i], cls: `pt-train ${won ? "pt-win" : "pt-nowin"}`,
+        tip: `Row ${i + 1}: ${won ? "White wins" : "any other result"} (white_win = ${CLS_Y[i]})\n${RD}: ${fmtValue(x[i])}\nM1's fitted value: ${fmtNum(lpm.fitted[r], 3)}`,
+      };
+    });
+    const tc = P5.cols.time_class, base = P5.cols.base_seconds, inc = P5.cols.increment_seconds, avg = P5.cols.avg_rating;
+    const outside = rows.flatMap((i, r) => (lpm.fitted[r] < 0 || lpm.fitted[r] > 1 ? [{
+      x: x[i], y: lpm.fitted[r], shape: "diamond", cls: "pt-fitted-out",
+      tip: `Row ${i + 1}: M1's fitted value ${fmtNum(lpm.fitted[r], 3)}\n${RD}: ${fmtValue(x[i])}, avg_rating: ${fmtValue(avg[i])}\n` +
+        `clock ${clockText({ base_seconds: base[i], increment_seconds: inc[i] })}, ${tc[i]}\n${CLS_Y[i] === 1 ? "White won" : "White did not win"}`,
+    }] : []));
+    const ends = [lineAt(xd[0]), lineAt(xd[1])];
+    // The bands show at least 0.25 beyond [0, 1], and room around the farthest fitted value; ticks every 0.25.
+    const yLo = Math.min(-0.25, Math.min(lpm.min, ...ends) - 0.06), yHi = Math.max(1.25, Math.max(lpm.max, ...ends) + 0.06);
+    const ticks = Array.from({ length: Math.floor(yHi / 0.25) - Math.ceil(yLo / 0.25) + 1 }, (_, k) => 0.25 * (Math.ceil(yLo / 0.25) + k));
+    const along = Array.from({ length: 61 }, (_, k) => xd[0] + (k / 60) * (xd[1] - xd[0]));
+    const lineTip = v => `M1 for the typical game\n${RD}: ${fmtInt(v)}\npredicted probability: ${fmtNum(lineAt(v), 3)}`;
+    // The line rises, so the top band is empty at the left and the bottom band at the right.
+    const left = xd[0] + 0.012 * (xd[1] - xd[0]), right = xd[1] - 0.012 * (xd[1] - xd[0]), rises = ends[1] >= ends[0];
+    const line = [[xd[0], ends[0]], [xd[1], ends[1]]];
+    mountChart($l("chart"), "xy", {
+      x: { label: P5.axisLabel(RD), domain: xd, nice: false },
+      y: { label: "white_win, and M1's predicted probability", domain: [yLo, yHi], nice: false, ticks },
+      height: W => Math.round(Math.min(460, Math.max(300, W * 0.56))),
+      aria: `Linear probability model M1 along ${RD} for a typical game, over ${n} training games drawn at white_win 1 or 0. ${lpm.below} fitted values fall below 0 and ${lpm.above} above 1, in the shaded bands.`,
+      layers: [
+        { type: "rects", extent: false, items: [{ x0: xd[0], x1: xd[1], y0: 1, y1: yHi, cls: "region-out" }, { x0: xd[0], x1: xd[1], y0: yLo, y1: 0, cls: "region-out" }] },
+        { type: "hline", y: t, cls: "threshold-line", label: `Threshold ${fmtNum(t, 1)}` },
+        { type: "points", items: points, r: 3.5 },
+        { type: "line", points: line, cls: "casing" },
+        { type: "line", points: line, cls: "fit m1" },
+        { type: "points", items: along.map(v => ({ x: v, y: lineAt(v), tip: lineTip(v) })), cls: "hit", r: 6 },
+        { type: "points", items: outside, r: 4.5 },
+        { type: "text", items: [
+          { x: rises ? left : right, y: (1 + yHi) / 2, text: "Above 1: not a probability", cls: "region-label", anchor: rises ? "start" : "end" },
+          { x: rises ? right : left, y: (yLo + 0) / 2, text: "Below 0: not a probability", cls: "region-label", anchor: rises ? "end" : "start" },
+        ] },
+      ],
+    });
+    $l("legend").innerHTML = legendHTML([
+      { key: "ring", color: "var(--train)", label: "Training game, White wins (1)" },
+      { key: "train", label: "Training game, any other result (0)" },
+      { key: "line", color: "var(--model-1)", label: "M1 for the typical game" },
+      { key: "fitted-out", label: "Fitted value outside [0, 1]" },
+      { key: "region-out", label: "Outside [0, 1]: not a probability" },
+    ]);
+    $l("stats").innerHTML = statItems([
+      ["Fitted values below 0", fmtInt(lpm.below), `of ${fmtInt(n)} training games`],
+      ["Fitted values above 1", fmtInt(lpm.above), `of ${fmtInt(n)} training games`],
+      ["Lowest fitted value", fmtNum(lpm.min, 3)],
+      ["Highest fitted value", fmtNum(lpm.max, 3)],
+    ]);
+    const k = lpm.names.indexOf(RD) + 1, slope = lpm.original[k], a = lineAt(0), at = p => (p - a) / slope;
+    const nOut = lpm.below + lpm.above;
+    const slopes = Array.from(lpm.beta.slice(1), Math.abs), rdLargest = slopes.indexOf(Math.max(...slopes)) === k - 1;
+    $l("caption").innerHTML = `<span class="fig-num">Figure 6.1.</span> M1, the linear probability model, along ${RD} for a typical training game: avg_rating at its training mean, ${fmtNum(typ.avg_rating, 2)}, ` +
+      `and a ${clockText(typ)} blitz clock (${clockWords(typ)}), the most common blitz clock in the training partition (${fmtInt(typ.clockGames)} of its ${fmtInt(typ.blitzGames)} blitz games). ` +
+      `For this game ${ph} = ${fmtNum(a, 4)} + ${fmtSig(slope, 3)} × ${RD}: it crosses the ${fmtNum(t, 1)} threshold at ${RD} = ${fmtInt(at(t))}, and reaches 1 at ${fmtInt(at(1))} and 0 at ${fmtInt(at(0))}. ` +
+      `The blue circles are the ${fmtInt(n)} training games, at 1 for a White win (hollow) and 0 for any other result (filled); each is moved toward the middle by a random amount up to ${JITTER_Y} so they do not stack on two lines (jitter seed ${lpmState.seed}). ` +
+      `In the gray bands above 1 and below 0, ${ph} is not a probability. ` +
+      (nOut ? `The ${nOut === 1 ? "diamond is the one training game" : `${fmtInt(nOut)} diamonds are the training games`} whose fitted value falls there, drawn at that value; ` +
+        (rdLargest ? `${nOut === 1 ? "it lies" : "they lie"} near the line because ${RD} has the largest of M1's standardized slopes, so the other inputs move a fitted value off the line only a little. `
+          : `the other inputs move ${nOut === 1 ? "it" : "each"} off the line. `)
+        : "No training game's fitted value falls there. ") +
+      "Hover over a point for its true values.";
+    $l("coef-body").innerHTML = ["(intercept)", ...lpm.names].map((name, j) =>
+      `<tr><th scope="row">${esc(name)}</th><td class="num">${fmtNum(lpm.beta[j], 4)}</td><td class="num">${fmtSig(lpm.original[j], 4)}</td></tr>`).join("");
+  }
+
+  function applyLPM(changes) { Object.assign(lpmState, changes); setStatus(lpmPanel, ""); drawLPM(); }
+  bindJitterSeed(lpmPanel, { seed: seedField, lock: lockBox, again: againBtn }, lpmState, applyLPM, showLPMControls);
+  $l("restore").addEventListener("click", () => applyLPM({ ...LPM_DEFAULTS }));
+
+  /* Figure 6.2: the logit and probit curves beside the Elo expected score */
+  const elo = d => 1 / (1 + 10 ** (-d / 400));
+  function curveFacts(fits, typ, xd) {
+    const { logit, probit } = fits, k = logit.names.indexOf(RD) + 1;
+    const fns = { logit: v => logit.at({ ...typ, rating_diff: v }), probit: v => probit.at({ ...typ, rating_diff: v }) };
+    // η is a straight line in rating_diff, so p̂ = 0.5 where η = 0.
+    const cross = f => -f.etaAt({ ...typ, rating_diff: 0 }) / f.original[k];
+    let gap = 0;
+    for (let s = 0; s <= 400; s++) { const v = xd[0] + (s / 400) * (xd[1] - xd[0]); gap = Math.max(gap, Math.abs(fns.logit(v) - fns.probit(v))); }
+    const pL = fns.logit(0), eP = probit.etaAt({ ...typ, rating_diff: 0 });
+    return {
+      fns, gap, crossLogit: cross(logit), crossProbit: cross(probit), crossLPM: (0.5 - fits.lpm.at({ ...typ, rating_diff: 0 })) / fits.lpm.original[k],
+      // the rise per 100 rating points at rating_diff = 0
+      riseLogit: 100 * pL * (1 - pL) * logit.original[k], riseProbit: 100 * normalPDF(eP) * probit.original[k], riseElo: (100 * Math.LN10) / (400 * 4),
+    };
+  }
+
+  function drawCurves() {
+    const { fits, typ, xd, facts } = current, t = CLS_SETTINGS.threshold;
+    const grid = Array.from({ length: 161 }, (_, s) => xd[0] + (s / 160) * (xd[1] - xd[0]));
+    const { logit: fL, probit: fP } = facts.fns;
+    const tip = v => `${RD}: ${fmtInt(v)}\nM2 logit: ${fmtNum(fL(v), 3)}\nM3 probit: ${fmtNum(fP(v), 3)}\nElo expected score: ${fmtNum(elo(v), 3)}`;
+    const hits = f => ({ type: "points", cls: "hit", r: 6, items: grid.filter((_, s) => s % 2 === 0).map(v => ({ x: v, y: f(v), tip: tip(v) })) });
+    mountChart(document.getElementById("p6-curves-chart"), "xy", {
+      x: { label: P5.axisLabel(RD), domain: xd, nice: false },
+      y: { label: "Probability that White wins; Elo expected score", domain: [0, 1], nice: false, ticks: [0, 0.25, 0.5, 0.75, 1] },
+      height: W => Math.round(Math.min(420, Math.max(280, W * 0.5))),
+      aria: `The logit and probit curves along ${RD} for a typical game, with the Elo expected score dashed. They cross 0.5 at ${RD} ${fmtInt(facts.crossLogit)} and ${fmtInt(facts.crossProbit)}.`,
+      layers: [
+        { type: "hline", y: t, cls: "threshold-line", label: `Threshold ${fmtNum(t, 1)}` },
+        { type: "line", cls: "fit", dash: true, points: grid.map(v => [v, elo(v)]) },
+        { type: "line", cls: "fit m2", points: grid.map(v => [v, fL(v)]) },
+        { type: "line", cls: "fit m3", points: grid.map(v => [v, fP(v)]) },
+        hits(elo), hits(fL), hits(fP),
+      ],
+    });
+    document.getElementById("p6-curves-legend").innerHTML = legendHTML([
+      { key: "line", color: "var(--model-2)", label: "M2 · Logit" },
+      { key: "line", color: "var(--model-3)", label: "M3 · Probit" },
+      { key: "line", dash: true, label: "Elo expected score" },
+      { key: "threshold", label: `Threshold ${fmtNum(t, 1)}` },
+    ]);
+    document.getElementById("p6-curves-caption").innerHTML = `<span class="fig-num">Figure 6.2.</span> M2 (logit) and M3 (probit) along ${RD} for the typical training game of Figure 6.1, ` +
+      `and the Elo expected score, 1 / (1 + 10<sup>−${RD}/400</sup>), dashed. The logit curve crosses the ${fmtNum(t, 1)} threshold at ${RD} = ${fmtInt(facts.crossLogit)} and the probit curve at ${fmtInt(facts.crossProbit)}, ` +
+      `so for this game each predicts a White win from there up; M1 crosses at ${fmtInt(facts.crossLPM)} and the Elo curve at 0. Across the chart the logit and probit curves are never more than ${fmtNum(facts.gap, 3)} apart. ` +
+      "Hover over a curve for its values.";
+    const flatter = Math.max(facts.riseLogit, facts.riseProbit) < facts.riseElo, steeper = Math.min(facts.riseLogit, facts.riseProbit) > facts.riseElo;
+    document.getElementById("p6-curves-statement").innerHTML =
+      `<strong>${flatter ? "The fitted curves are flatter than the Elo curve." : steeper ? "The fitted curves are steeper than the Elo curve." : "The fitted curves rise about as fast as the Elo curve."}</strong> ` +
+      `Near ${RD} = 0 they rise by ${fmtNum(facts.riseLogit, 3)} (logit) and ${fmtNum(facts.riseProbit, 3)} (probit) for each 100 rating points, the Elo curve by ${fmtNum(facts.riseElo, 3)}. ` +
+      "The two measure different things: the Elo expected score counts a draw as half a point and white_win counts it as 0, and Lichess ratings are Glicko-2 ratings, not Elo ratings.";
+  }
+
+  function report(part, fits, typ, facts) {
+    const { lpm, logit, probit, knn } = fits;
+    const binary = f => ({
+      parameters: f.params, beta_standardized: f.beta, beta_original_units: f.original, log_likelihood: f.logLik, cost: f.cost,
+      newton: { start: "beta = 0", tolerance: NEWTON_TOL, iterations: f.iterations, converged: f.converged, max_abs_change: f.steps.map(s => s.change), cost: f.steps.map(s => s.cost) },
+    });
+    reportResults("part6.models", {
+      estimated_on: { task: "classification", seed: part.seed, train_share: part.sharePct / 100, n_train: part.train.length },
+      terms: ["(intercept)", ...lpm.names], input_mean: lpm.std.mean, input_sd: lpm.std.sd, threshold: CLS_SETTINGS.threshold,
+      lpm: { parameters: lpm.params, beta_standardized: lpm.beta, beta_original_units: lpm.original,
+        fitted_below_0: lpm.below, fitted_above_1: lpm.above, fitted_min: lpm.min, fitted_max: lpm.max },
+      logit: binary(logit),
+      probit: binary(probit),
+      knn: { k: knn.k, effective_parameters: knn.effective },
+      typical_game: { avg_rating: typ.avg_rating, base_seconds: typ.base_seconds, increment_seconds: typ.increment_seconds, time_class: typ.time_class,
+        clock_games: typ.clockGames, blitz_games: typ.blitzGames },
+      curves: { rating_diff_at_half: { lpm: facts.crossLPM, logit: facts.crossLogit, probit: facts.crossProbit }, max_gap_logit_probit: facts.gap,
+        rise_per_100_at_0: { logit: facts.riseLogit, probit: facts.riseProbit, elo: facts.riseElo } },
+    });
+  }
+
+  // Verify: every coefficient, the iteration counts and M1's fitted values outside [0, 1].
+  function log(part, fits, typ) {
+    const { lpm, logit, probit, knn } = fits, terms = ["β0", ...lpm.names];
+    const list = (names, values) => Array.from(names, (nm, j) => `${nm} = ${g(values[j])}`).join(", ");
+    console.log(`Part 6 models, estimated on the classification training partition (seed ${part.seed}, ${part.sharePct}%, ${part.train.length} rows):`);
+    console.log(`  inputs standardized with the training mean and SD (n − 1): ${lpm.names.map((nm, j) => `${nm} ${g(lpm.std.mean[j])} / ${g(lpm.std.sd[j])}`).join(", ")}`);
+    console.log(`  M1 linear probability model, ${lpm.params} parameters, standardized inputs: ${list(terms, lpm.beta)}`);
+    console.log(`    the same fit in original units: ${list(["intercept", ...lpm.names], lpm.original)}`);
+    console.log(`    fitted values outside [0, 1]: ${lpm.below} below 0, ${lpm.above} above 1 (lowest ${g(lpm.min)}, highest ${g(lpm.max)})`);
+    for (const [label, f] of [["M2 logit", logit], ["M3 probit", probit]]) {
+      console.log(`  ${label}, ${f.params} parameters, Newton–Raphson from β = 0 with tolerance ${NEWTON_TOL}: ${f.converged ? "converged" : "DID NOT CONVERGE"} in ${f.iterations} iterations`);
+      console.log(`    largest |Δβ| at each step: ${f.steps.map(s => s.change.toExponential(2)).join(", ")}`);
+      console.log(`    standardized inputs: ${list(terms, f.beta)}`);
+      console.log(`    original units: ${list(["intercept", ...f.names], f.original)}`);
+      console.log(`    log-likelihood ${g(f.logLik)}, C(β) = ${g(f.cost)}`);
+    }
+    console.log(`  M4 k-nearest neighbors: k = ${knn.k}, no coefficients, effective number of parameters N/k = ${g(knn.effective)}`);
+    console.log(`  Typical game of Figures 6.1–6.2: avg_rating ${g(typ.avg_rating)}, ${clockText(typ)} blitz (${typ.clockGames} of ${typ.blitzGames} training blitz games)`);
+  }
+  const logSoon = debounce(log, 400);
+
+  let current = null;
+  function update(part, { now = false } = {}) {
+    const fits = fitClassificationModels(part.train, CLS_SETTINGS), typ = typicalGame(part.train);
+    const [lo, hi] = extentOf(part.train.map(i => P5.cols[RD][i]));
+    const xd = [Math.floor(lo / 100) * 100, Math.ceil(hi / 100) * 100];
+    current = { part, fits, typ, xd, facts: curveFacts(fits, typ, xd) };
+    renderModels(part, fits);
+    renderEstimates(fits);
+    drawLPM();
+    drawCurves();
+    report(part, fits, typ, current.facts);
+    if (now) log(part, fits, typ); else logSoon(part, fits, typ);
+  }
+
+  for (const r of document.querySelectorAll('input[name="p6-scale"]')) {
+    r.addEventListener("change", () => { if (r.checked) { est.scale = r.value; renderEstimates(current.fits); } });
+  }
+  document.getElementById("p6-est-restore").addEventListener("click", () => { Object.assign(est, EST_DEFAULTS); renderEstimates(current.fits); });
+  onPartitionChange("classification", part => update(part));
+  update(PARTITIONS.classification, { now: true });
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */

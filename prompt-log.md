@@ -329,3 +329,23 @@ All eight decisions confirmed, with one change to decision 3: give the Part 5 di
 
 Add the conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
 ````
+
+````text
+Context: Part 5 works. M1–M3 share one signal: white_win on [rating_diff, avg_rating, base_seconds, increment_seconds and time_class indicators]. M4 is k-nearest neighbors on the same standardized inputs, default [k = 25]; its predicted probability is the share of neighbors that are White wins.
+
+Ask: Estimate M1 (linear probability model, by least squares), M2 (logit) and M3 (probit) on the training partition, with logit and probit fitted by Newton–Raphson run to convergence [tolerance 1e-8] and the iteration count shown. Build Part 6:
+- a table with each model's equation or decision rule, its parameter count or tuning setting, and a one-sentence justification tied to Part 5;
+- the logit and probit estimates side by side in one table;
+- the LPM line over the 0/1 data, with the region outside [0, 1] shaded and a count of fitted values below 0 and above 1.
+[Optional: overlay the Elo expected score 1 / (1 + 10^(−rating_diff/400)) on a plot of the logit and probit curves against rating_diff.]
+
+Constraints: Use the 50% threshold by default. Say which coded variables enter as categories and why.
+
+Verify: Print every coefficient, the iteration counts and the number of LPM fitted values outside [0, 1].
+````
+
+## 2026-12-21
+
+````text
+All nine decisions confirmed. For decision 8: yes, label the coded-variables note "DRAFT placeholder", and extend rule 9 in CLAUDE.md to cover explanatory notes like it and the note on inputs in Part 2. Add the Part 6 conventions to CLAUDE.md, then commit index.html, CLAUDE.md and prompt-log.md.
+````
