@@ -646,3 +646,15 @@ Also add one line under the Part 3 benchmark table giving the RMSE of predicting
 
 Place the text again, recheck the numbers, rerun the scripts and commit.
 ````
+
+## 2026-12-22
+
+````text
+Context: My GitHub repository is https://github.com/[username]/buan381-project. It is public and was created with a README. My project is the git repository in this folder.
+
+Ask: Connect this folder to that repository and merge its README with mine. Check that the layout matches Step 7: index.html at the top level, data in data/, scripts in scripts/, plus README.md, codebook.md and prompt-log.md. Update README.md to describe the project and how to run the replication scripts. Commit everything and push to main.
+
+Constraints: Don't change the activity, the data or the scripts. Don't commit the full Lichess downloads or anything outside this folder. If GitHub sign-in is needed, walk me through it one step at a time.
+
+Verify: Show me git status after the push and the link to the commit.
+````
