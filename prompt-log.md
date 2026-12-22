@@ -547,3 +547,15 @@ Yes. Switch every commit to my GitHub private address before the first push: [pa
 ````text
 Yes, that address matches my GitHub email settings. Go ahead with all three steps, then commit prompt-log.md using the new address.
 ````
+
+## 2026-12-22
+
+````text
+where do i run it to apply it everywhere
+````
+
+## 2026-12-22
+
+````text
+commit prompt-log.md
+````
