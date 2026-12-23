@@ -1,4 +1,4 @@
-# buan381-project
+# buan381-project-bour
 
 A project for BUAN/ECON 381: one interactive web page that asks two prediction questions about rated chess games played on Lichess.
 
