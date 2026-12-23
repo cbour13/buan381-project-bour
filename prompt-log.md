@@ -865,3 +865,9 @@ Constraints: Change no other sentence. Don't add a number unless the page shows 
 
 Verify: Show me the sentence before and after. Confirm the page matches page-text.md word for word. Commit, but don't push until I say so.
 ````
+
+## 2026-12-22
+
+````text
+push it over HTTPS and confirm the live page matches
+````
