@@ -794,3 +794,9 @@ Constraints: Respect the reduced-motion setting: with it on, every change happen
 
 Verify: results.json must be identical before and after, at the default settings and at two other seeds, and both replication scripts must still pass. Open the file from disk in Chrome, WebKit and Firefox with no console errors, and play each animation in all three. Test once with reduced motion on. Take screenshots at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word.
 ````
+
+## 2026-12-22
+
+````text
+I've looked at the animations. Push the waiting commit, then confirm the live page matches index.html and loads with a clean console in all three browsers.
+````
