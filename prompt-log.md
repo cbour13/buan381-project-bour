@@ -771,3 +771,9 @@ Then check every other place the page breaks a tie or tests "within 1%": the sel
 
 Update both replication scripts and the committed results.json to match, with Run pressed in both Stability panels before exporting. Confirm no number changes at the default settings and that page-text.md still matches the page. Commit, but don't push until I've looked.
 ````
+
+## 2026-12-22
+
+````text
+I've looked at the page. Push both waiting commits, then confirm the live page matches index.html and loads with a clean console.
+````
