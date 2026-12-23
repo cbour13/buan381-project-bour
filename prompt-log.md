@@ -777,3 +777,20 @@ Update both replication scripts and the committed results.json to match, with Ru
 ````text
 I've looked at the page. Push both waiting commits, then confirm the live page matches index.html and loads with a clean console.
 ````
+
+## 2026-12-22
+
+````text
+Context: index.html is published and Prompts 21 to 23 are live. Read CLAUDE.md first. Check each item below against the current page first, and skip any that is already done.
+
+Ask: Add motion where it shows a process.
+- Gradient descent (Figures 3.4 and 3.5): play, pause and step buttons that grow the path one step at a time, with a small scatter beside each map whose fitted line or curve moves in step.
+- Part 4: a play button that sweeps λ across its grid, so the constraint region shrinks, the solution travels, and the fitted curve and the errors at the slider's setting follow. The same for the knots and for k.
+- Part 8: a play button that sweeps λ or k, so the predicted regions and the accuracy values follow.
+- Re-partition in Parts 3 and 7: animate games changing between training and holdout, and fitted curves moving to their new positions.
+- Linked highlighting within Part 3 and within Part 7: hovering a game in one chart marks the same game in the others.
+
+Constraints: Respect the reduced-motion setting: with it on, every change happens at once. Each animation only steps an existing control through its values and never changes a computed number. All new buttons work from the keyboard, and each play button has a speed choice. Give new displays a caption only, with no introduction, so no draft label is needed. None of my text in page-text.md may change. No libraries. Commit when the checks pass, but don't push until I say so.
+
+Verify: results.json must be identical before and after, at the default settings and at two other seeds, and both replication scripts must still pass. Open the file from disk in Chrome, WebKit and Firefox with no console errors, and play each animation in all three. Test once with reduced motion on. Take screenshots at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word.
+````

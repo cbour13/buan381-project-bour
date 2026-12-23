@@ -433,6 +433,22 @@ strong { font-weight: 650; }
 .run-progress progress { flex: 1 1 8rem; height: 0.5rem; accent-color: var(--ink); }
 .run-progress .run-count { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 
+/* Motion: the player beside a control, games that change sides, and the game marked in linked charts */
+.tune-slider > .player { margin-top: 0.75rem; }
+.player { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem; }
+.player .btn { min-width: 5.25rem; }
+.player-speed { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; }
+.player-speed select { width: auto; min-width: 6.5rem; }
+.player .hint { flex-basis: 100%; margin: 0; }
+.chart .to-train, .chart .to-holdout { transform-box: fill-box; transform-origin: center; animation: change-sides 1s ease-out; }
+.chart .to-train.pt-train { --from: var(--holdout); }
+.chart .to-holdout.pt-holdout { --from: var(--train); }
+@keyframes change-sides { from { fill: var(--from); stroke: var(--from); fill-opacity: 1; transform: scale(3); } 40% { fill-opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .chart .to-train, .chart .to-holdout { animation: none; } }
+.link-mark { pointer-events: none; }
+.chart .link-halo { fill: none; stroke: var(--surface); stroke-width: 6; }
+.chart .link-ring { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+
 /* ---------- Controls ----------
    Every control has a visible <label for> or sits in a <fieldset> with a
    <legend>. Checkboxes and radios sit inside their label, which is the
@@ -920,6 +936,9 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .map-result { margin: 0 0 0.5rem; font-variant-numeric: tabular-nums; }
 .map-message { margin: 0 0 0.75rem; color: var(--ink); }
 .map-legend { margin-bottom: 0.5rem; }
+.map-pair { display: grid; gap: 1rem; margin-top: 0.75rem; }
+.map-pair > div { min-width: 0; }
+@media (min-width: 56rem) { .map-pair { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 
 /* Part 4: tuning plots, the penalty on the parameter map, and the before-and-after table */
 .chart .constraint { fill: var(--ink); fill-opacity: 0.06; }
@@ -1526,6 +1545,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
               <label class="field-label" for="p3-knots"><span>Interior knots</span><output id="p3-knots-out" for="p3-knots"></output></label>
               <input type="range" id="p3-knots" min="1" max="5" step="1" aria-describedby="p3-knots-hint">
             </div>
+            <div class="field">
+              <button type="button" class="btn btn-quiet" data-repartition="regression">Re-partition data</button>
+              <p class="hint">Now at seed <span data-seed-of="regression"></span>. The same button as at the top of this Part.</p>
+            </div>
           </div>
           <p class="hint" id="p3-knots-hint">The knots sit at evenly spaced quantiles of the training ratings. The spline in the benchmark table and in Part 2 uses this number too.</p>
         </div>
@@ -1582,7 +1605,14 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <p class="map-result" id="p3-map1-result" aria-live="polite"></p>
             <p class="note map-message" id="p3-map1-message" hidden></p>
             <div class="map-legend" id="p3-map1-legend"></div>
-            <div id="p3-map1"></div>
+            <div data-player="p3-map1"></div>
+            <div class="map-pair">
+              <div id="p3-map1"></div>
+              <div>
+                <h5 class="mini-title" id="p3-map1-fit-title"></h5>
+                <div id="p3-map1-fit"></div>
+              </div>
+            </div>
             <figcaption id="p3-map1-caption"></figcaption>
           </figure>
           <figure class="figure map-figure" id="p3-map2-figure">
@@ -1590,7 +1620,14 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
             <p class="map-result" id="p3-map2-result" aria-live="polite"></p>
             <p class="note map-message" id="p3-map2-message" hidden></p>
             <div class="map-legend" id="p3-map2-legend"></div>
-            <div id="p3-map2"></div>
+            <div data-player="p3-map2"></div>
+            <div class="map-pair">
+              <div id="p3-map2"></div>
+              <div>
+                <h5 class="mini-title" id="p3-map2-fit-title"></h5>
+                <div id="p3-map2-fit"></div>
+              </div>
+            </div>
             <figcaption id="p3-map2-caption"></figcaption>
           </figure>
           <p class="note" id="p3-map2-none" hidden></p>
@@ -1663,20 +1700,23 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
                 <input type="radio" id="p4-pen-lasso" name="p4-penalty" value="lasso"><label for="p4-pen-lasso">Lasso</label>
               </div>
             </fieldset>
-            <div class="field tune-slider" id="p4-lambda-field">
-              <label class="field-label" for="p4-lambda"><span>Penalty weight <var>λ</var></span><output id="p4-lambda-out" for="p4-lambda"></output></label>
-              <input type="range" id="p4-lambda" min="0" max="51" step="1" aria-describedby="p4-hint">
-              <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
-            </div>
-            <div class="field tune-slider" id="p4-knots-field">
-              <label class="field-label" for="p4-knots"><span>Interior knots</span><output id="p4-knots-out" for="p4-knots"></output></label>
-              <input type="range" id="p4-knots" min="0" max="5" step="1" aria-describedby="p4-hint">
-              <div class="range-ends" aria-hidden="true"><span>0</span><span>5</span></div>
-            </div>
-            <div class="field tune-slider" id="p4-k-field">
-              <label class="field-label" for="p4-k"><span>Neighbors <var>k</var></span><output id="p4-k-out" for="p4-k"></output></label>
-              <input type="range" id="p4-k" min="0" max="100" step="1" aria-describedby="p4-hint">
-              <div class="range-ends" aria-hidden="true"><span>1</span><span>201</span></div>
+            <div class="tune-slider">
+              <div class="field" id="p4-lambda-field">
+                <label class="field-label" for="p4-lambda"><span>Penalty weight <var>λ</var></span><output id="p4-lambda-out" for="p4-lambda"></output></label>
+                <input type="range" id="p4-lambda" min="0" max="51" step="1" aria-describedby="p4-hint">
+                <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
+              </div>
+              <div class="field" id="p4-knots-field">
+                <label class="field-label" for="p4-knots"><span>Interior knots</span><output id="p4-knots-out" for="p4-knots"></output></label>
+                <input type="range" id="p4-knots" min="0" max="5" step="1" aria-describedby="p4-hint">
+                <div class="range-ends" aria-hidden="true"><span>0</span><span>5</span></div>
+              </div>
+              <div class="field" id="p4-k-field">
+                <label class="field-label" for="p4-k"><span>Neighbors <var>k</var></span><output id="p4-k-out" for="p4-k"></output></label>
+                <input type="range" id="p4-k" min="0" max="100" step="1" aria-describedby="p4-hint">
+                <div class="range-ends" aria-hidden="true"><span>1</span><span>201</span></div>
+              </div>
+              <div id="p4-player"></div>
             </div>
           </div>
           <p class="hint" id="p4-hint"></p>
@@ -2289,6 +2329,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
                 <input type="radio" id="p7-bd-color-class" name="p7-bd-color" value="class"><label for="p7-bd-color-class">Class</label>
               </div>
             </fieldset>
+            <div class="field">
+              <button type="button" class="btn btn-quiet" data-repartition="classification">Re-partition data</button>
+              <p class="hint">Now at seed <span data-seed-of="classification"></span>. The same button as at the top of this Part.</p>
+            </div>
           </div>
           <p class="hint">The boundaries follow the threshold of the two panels above. The seed, the training share and K are set at the top of this Part.</p>
         </div>
@@ -2338,15 +2382,18 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
                 <input type="radio" id="p8-pen-lasso" name="p8-penalty" value="lasso"><label for="p8-pen-lasso">Lasso</label>
               </div>
             </fieldset>
-            <div class="field tune-slider" id="p8-lambda-field">
-              <label class="field-label" for="p8-lambda"><span>Penalty weight <var>λ</var></span><output id="p8-lambda-out" for="p8-lambda"></output></label>
-              <input type="range" id="p8-lambda" min="0" max="51" step="1" aria-describedby="p8-hint">
-              <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
-            </div>
-            <div class="field tune-slider" id="p8-k-field">
-              <label class="field-label" for="p8-k"><span>Neighbors <var>k</var></span><output id="p8-k-out" for="p8-k"></output></label>
-              <input type="range" id="p8-k" min="0" max="100" step="1" aria-describedby="p8-hint">
-              <div class="range-ends" aria-hidden="true"><span>1</span><span>201</span></div>
+            <div class="tune-slider">
+              <div class="field" id="p8-lambda-field">
+                <label class="field-label" for="p8-lambda"><span>Penalty weight <var>λ</var></span><output id="p8-lambda-out" for="p8-lambda"></output></label>
+                <input type="range" id="p8-lambda" min="0" max="51" step="1" aria-describedby="p8-hint">
+                <div class="range-ends" aria-hidden="true"><span>0</span><span>100</span></div>
+              </div>
+              <div class="field" id="p8-k-field">
+                <label class="field-label" for="p8-k"><span>Neighbors <var>k</var></span><output id="p8-k-out" for="p8-k"></output></label>
+                <input type="range" id="p8-k" min="0" max="100" step="1" aria-describedby="p8-hint">
+                <div class="range-ends" aria-hidden="true"><span>1</span><span>201</span></div>
+              </div>
+              <div id="p8-player"></div>
             </div>
           </div>
           <p class="hint" id="p8-hint"></p>
@@ -8557,9 +8604,10 @@ function runBusy(panel, message, work) {
 }
 
 // Long work in slices, so the page keeps answering while it runs: leave-one-out estimates every
-// model once for each training game. A job is { message, steps, sliced, progress }. steps() is a
+// model once for each training game. A job is { message, steps, sliced, progress, delay }. steps() is a
 // generator that does the work and yields [done, total] after each small piece; the arithmetic and
-// its order are the same however it is sliced. With sliced: false it runs in one go.
+// its order are the same however it is sliced. With sliced: false it runs in one go. delay() is how
+// many milliseconds to hold the start, 0 for none.
 //   request(job)  joins a run that has not started, and replaces one that has: nothing of a
 //                 replaced run is shown. panels[0] carries the message.
 //   wait(message) drops the run and marks the panels as waiting for something earlier.
@@ -8579,6 +8627,8 @@ function makeRunner(panels) {
   const end = () => { hideProgress(run); run = null; panels.forEach(p => clearBusy(p, key)); };
   function advance(r) {
     if (r.dropped) return;
+    const hold = r.steps ? 0 : r.job.delay?.() ?? 0;
+    if (hold > 0) { setTimeout(() => advance(r), hold); return; }
     try {
       if (!r.steps) r.steps = r.job.steps();
       const until = performance.now() + SLICE_MS;
@@ -8682,7 +8732,8 @@ function fingerprint(text) {
    startLabel, a label on the line at its first point (its box edged in the line's color), and a polygons layer fills shapes,
    items: [{ points: [[x, y], …], cls }].
    x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
-   chart for screen readers and is required. legendHTML(items) writes the HTML legend, and
+   chart for screen readers and is required. link names a group of charts of the same games, whose
+   points carry row; a line layer with a key can move (moveLine, tweenLines). legendHTML(items) writes the HTML legend, and
    setCaption(el, html, keep) a caption of two sentences with the rest under "Details". */
 
 const CHART = { charW: 6.8, minWidth: 260 };
@@ -8697,6 +8748,7 @@ const chartObserver = new ResizeObserver(entries => {
 function mountChart(el, kind, spec) {
   if (!spec.aria) throw new Error("Every chart needs an aria description.");
   el.classList.add("chart-box");
+  if (spec.link) linkedCharts(spec.link).add(el);
   el._chart = { kind, spec, width: -1, W: 0, id: el._chart ? el._chart.id : ++chartCount, hover: [] };
   chartObserver.observe(el);
   if (!el._chartEvents) { attachTooltip(el); el._chartEvents = true; }
@@ -8713,16 +8765,38 @@ function drawChart(el) {
   c.hover = out.hover;
   c.invert = out.invert || null;          // pixel → data, for charts that take a click
   c.tipAt = out.tipAt || null;            // a tooltip anywhere in the plot area
+  c.scale = out.scale || null;            // data → pixel, for lines that move (moveLine)
+  c.byRow = null;                         // where each game is, for linked charts (markRow)
   el.innerHTML = out.svg + '<div class="tooltip" hidden></div>';
 }
 
+// Charts with the same link show the same games: hovering over a game in one marks it in all.
+const chartLinks = new Map();
+function linkedCharts(link) {
+  if (!chartLinks.has(link)) chartLinks.set(link, new Set());
+  return chartLinks.get(link);
+}
+function markRow(link, row) {
+  for (const el of linkedCharts(link)) {
+    const svg = el.querySelector("svg"), c = el._chart;
+    if (!svg) continue;
+    svg.querySelector(".link-mark")?.remove();
+    if (row == null) continue;
+    if (!c.byRow) c.byRow = new Map(c.hover.filter(h => h.row != null).map(h => [h.row, h]));
+    const at = c.byRow.get(row);
+    if (at) svg.insertAdjacentHTML("beforeend", `<g class="link-mark"><circle class="link-halo" cx="${r1(at.x)}" cy="${r1(at.y)}" r="9"/><circle class="link-ring" cx="${r1(at.x)}" cy="${r1(at.y)}" r="9"/></g>`);
+  }
+}
+
 function attachTooltip(el) {
-  const hide = () => { const tip = el.querySelector(".tooltip"); if (tip) tip.hidden = true; };
+  let marked = null;
+  const mark = row => { if (row !== marked || (row != null && !el.querySelector(".link-mark"))) { marked = row; markRow(el._chart.spec.link, row); } };     // again after a redraw
+  const hide = () => { const tip = el.querySelector(".tooltip"); if (tip) tip.hidden = true; if (el._chart.spec.link) mark(null); };
   const show = ev => {
     const tip = el.querySelector(".tooltip"), svg = el.querySelector("svg");
     if (!tip || !svg) return;
     const box = svg.getBoundingClientRect(), scale = box.width / el._chart.W;
-    let text = ev.target.closest && ev.target.closest("[data-tip]")?.getAttribute("data-tip");
+    let text = ev.target.closest && ev.target.closest("[data-tip]")?.getAttribute("data-tip"), row = null;
     if (!text) {                           // a line marker within 8 px, else the nearest point within 16 px
       const px = (ev.clientX - box.left) / scale, py = (ev.clientY - box.top) / scale;
       for (const [radius, markersOnly] of [[8, true], [16, false]]) {
@@ -8730,13 +8804,14 @@ function attachTooltip(el) {
         for (const h of el._chart.hover) {
           if (markersOnly && !h.pri) continue;
           const d = (h.x - px) ** 2 + (h.y - py) ** 2;
-          if (d < best) { best = d; text = h.tip; }
+          if (d < best) { best = d; text = h.tip; row = h.row ?? null; }
         }
         if (text) break;
       }
       if (!text && el._chart.tipAt) text = el._chart.tipAt(px, py);
     }
     if (!text) { hide(); return; }
+    if (el._chart.spec.link) mark(row);
     tip.textContent = text;
     tip.hidden = false;
     const host = el.getBoundingClientRect();
@@ -8896,7 +8971,7 @@ function renderXY(spec, W, id) {
         d += (pen ? "L" : "M") + r1(x(vx)) + "," + r1(y(vy));
         pen = true;
       }
-      s += `<path class="${esc(L.cls || "fit")}" d="${d}" clip-path="url(#${clip})"${styleAttr("stroke", L.color)}${L.dash ? ' stroke-dasharray="6 4"' : ""}/>`;
+      s += `<path class="${esc(L.cls || "fit")}"${L.key ? ` data-line="${esc(L.key)}"` : ""} d="${d}" clip-path="url(#${clip})"${styleAttr("stroke", L.color)}${L.dash ? ' stroke-dasharray="6 4"' : ""}/>`;
       if (L.markers) for (const [vx, vy] of L.points) {
         if (!Number.isFinite(vy) || vy < yd[0] - 1e-9 || vy > yd[1] + 1e-9) continue;       // off a zoomed scale
         const px = x(vx), py = y(vy);
@@ -8919,7 +8994,7 @@ function renderXY(spec, W, id) {
         s += shape === "triangle" ? `<path class="${cls}" d="${triangle(px, py, r)}"/>`
           : shape === "diamond" ? `<path class="${cls}" d="${diamond(px, py, r)}"/>`
           : `<circle class="${cls}" cx="${r1(px)}" cy="${r1(py)}" r="${r}"/>`;
-        hover.push({ x: px, y: py, tip: p.tip || (L.tip ? L.tip(p) : defaultTip(p)) });
+        hover.push({ x: px, y: py, row: p.row, tip: p.tip || (L.tip ? L.tip(p) : defaultTip(p)) });
       }
     } else if (L.type === "text") {
       for (const t of L.items) s += `<text class="${esc(t.cls || "")}" x="${r1(x(t.x))}" y="${r1(y(t.y))}" text-anchor="${t.anchor || "start"}">${esc(t.text)}</text>`;
@@ -8939,7 +9014,7 @@ function renderXY(spec, W, id) {
     s += `<rect class="label-bg" x="${r1(l.x)}" y="${r1(l.y - 8)}" width="${w}" height="16" rx="3"${styleAttr("stroke", l.color)}/>` +
       `<text class="direct-label" x="${r1(l.x + 4)}" y="${r1(l.y + 4)}">${esc(l.text)}</text>`;
   }
-  return { svg: s + "</svg>", hover };
+  return { svg: s + "</svg>", hover, scale: { x, y } };
 }
 
 // --- Renderer: grouped bars over categories ---
@@ -9304,19 +9379,140 @@ function renderLevels(spec, W, id) {
 
 const RENDERERS = { xy: renderXY, bars: renderBars, dots: renderDots, strips: renderStrips, heatmap: renderHeatmap, levels: renderLevels };
 
+// --- Motion ---
+// Motion shows a process: it steps an existing control through its values, or a chart from its old
+// state to its new one, and computes nothing. With reduced motion set on the reader's device, every
+// change happens at once.
+
+const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)");
+const SPEEDS = Object.freeze([["slow", "Slow", 2.5], ["normal", "Normal", 1], ["fast", "Fast", 0.35]]);     // the time per step is multiplied by the last number
+
+// Play, Pause and, with step: true, Step, and a speed choice, in host. The player moves something
+// that has a place: at() is where it is now, last() the final place, go(i) moves it there. ms is the
+// time per step at normal speed. Play starts from the beginning at the end and at home(), where the
+// thing rests before anyone moves it; anywhere else, and after Pause, it goes on from there. live lists
+// the aria-live elements to keep quiet while it plays; ended() runs whenever it stops. steady lists
+// texts above or between the charts: once it has moved they may grow but not shrink, so the charts
+// stay in place, until release().
+function makePlayer(host, { name, ms, at, last, go: move, home = last, step = false, stride = () => 1, live = [], steady = [], ended = () => {} }) {
+  host.className = "player";
+  host.setAttribute("role", "group");
+  host.setAttribute("aria-label", name);
+  host.innerHTML = `<button type="button" class="btn btn-quiet" data-do="play">Play</button>` +
+    (step ? `<button type="button" class="btn btn-quiet" data-do="step">Step</button>` : "") +
+    `<label class="player-speed"><span>Speed</span><select>${SPEEDS.map(([v, text]) => `<option value="${v}"${v === "normal" ? " selected" : ""}>${text}</option>`).join("")}</select></label>` +
+    `<p class="hint" hidden>Your device asks for reduced motion, so Play goes straight to the end.</p>`;
+  const play = host.querySelector('[data-do="play"]'), one = host.querySelector('[data-do="step"]'), speed = host.querySelector("select");
+  let timer = 0, playing = false, paused = null;                                 // paused: where Pause stopped it
+  const hold = () => { for (const [el, h] of steady.map(el => [el, el.offsetHeight])) if (h) el.style.minHeight = h + "px"; };
+  const release = () => steady.forEach(el => { el.style.minHeight = ""; });
+  const go = i => { hold(); move(i); hold(); };
+  let width = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; release(); } });
+  const show = () => { play.textContent = playing ? "Pause" : "Play"; play.setAttribute("aria-label", `${play.textContent}: ${name}`); };
+  function pause() {
+    if (!playing) return;
+    clearTimeout(timer);
+    playing = false;
+    live.forEach(el => el.setAttribute("aria-live", "polite"));
+    show();
+    ended();
+  }
+  function tick() {
+    if (!playing) return;
+    if (at() >= last()) { pause(); return; }
+    go(Math.min(last(), at() + stride()));
+    if (at() >= last()) pause(); else timer = setTimeout(tick, ms() * SPEEDS.find(([v]) => v === speed.value)[2]);
+  }
+  play.addEventListener("click", () => {
+    if (playing) { paused = at(); pause(); return; }
+    if (last() < 1) return;
+    if (REDUCED_MOTION.matches) { go(last()); ended(); return; }
+    const restart = at() >= last() || (at() === home() && at() !== paused);
+    paused = null;
+    playing = true;
+    live.forEach(el => el.setAttribute("aria-live", "off"));
+    show();
+    if (restart) { go(0); timer = setTimeout(tick, ms() * SPEEDS.find(([v]) => v === speed.value)[2]); } else tick();
+  });
+  one?.addEventListener("click", () => { pause(); if (last() >= 1) go(at() >= last() ? 0 : at() + 1); });
+  const reduced = () => { host.querySelector(".hint").hidden = !REDUCED_MOTION.matches; if (REDUCED_MOTION.matches) pause(); };
+  REDUCED_MOTION.addEventListener("change", reduced);
+  reduced(); show();
+  return { pause, release, playing: () => playing };
+}
+
+// The lines of a chart that can move: every line layer with that key gets the new points.
+const chartLines = el => new Map((el._chart?.spec.layers || []).filter(L => L.key).map(L => [L.key, L.points]));
+function moveLine(el, key, points) {
+  const c = el._chart;
+  for (const L of c.spec.layers) if (L.key === key) L.points = points;            // so a redraw keeps them
+  if (!c.scale) return;
+  const { x, y } = c.scale;
+  let d = "", pen = false;
+  for (const [vx, vy] of points) { if (!Number.isFinite(vy)) { pen = false; continue; } d += (pen ? "L" : "M") + r1(x(vx)) + "," + r1(y(vy)); pen = true; }
+  el.querySelectorAll(`[data-line="${key}"]`).forEach(p => p.setAttribute("d", d));
+}
+// Move the chart's lines from their old points to the ones it has now, where both have the same number.
+function tweenLines(el, old, ms) {
+  const c = el._chart, moves = [...chartLines(el)].filter(([k, to]) => { const a = old.get(k); return a && a.length === to.length && [...a, ...to].every(p => Number.isFinite(p[0]) && Number.isFinite(p[1])); }).map(([k, to]) => [k, old.get(k), to]);
+  let t0 = null;                                                                  // the clock starts at the first frame, after the drawing
+  const ease = u => (u < 0.5 ? 2 * u * u : 1 - (2 - 2 * u) ** 2 / 2);
+  const frame = now => {
+    if (el._chart !== c) return;                                                  // redrawn since
+    if (now !== undefined) t0 ??= now;
+    const u = t0 === null ? 0 : Math.min(1, (now - t0) / ms), w = ease(u);
+    for (const [k, a, b] of moves) moveLine(el, k, u === 1 ? b : a.map((p, j) => [p[0] + w * (b[j][0] - p[0]), p[1] + w * (b[j][1] - p[1])]));
+    if (u < 1) requestAnimationFrame(frame);
+  };
+  if (moves.length) frame();
+}
+
+const inView = (el, share = 0) => { const b = el.getBoundingClientRect(); return b.height > 0 && Math.min(b.bottom, innerHeight) - Math.max(b.top, 0) > share * b.height; };
+const CHANGE_MS = 1000, CHANGE_SHARE = 0.35;                                       // the change starts once this share of the chart is in view
+let changeEnds = 0;
+const changeLeft = () => changeEnds - performance.now();                           // the tuning that follows waits this long, so it does not block the change
+// Draw a chart of the games after a change of partition. draw(mark) draws it, adding mark(i) to the
+// class of game i. The games that changed sides swell and take their new color, and the lines travel
+// from where they were. A chart out of view shows the new partition at once, and the change when the
+// reader reaches it, from the last partition the chart showed them.
+function showPartitionChange(el, before, after, draw) {
+  const old = el._change || { part: before, lines: chartLines(el) };
+  el._change = null;
+  el._seen?.disconnect();
+  if (!old.part || old.part.fingerprint === after.fingerprint || REDUCED_MOTION.matches) { draw(() => ""); return; }
+  const start = () => {
+    el._change = null;
+    const training = part => i => part.foldOf[i] >= 0, was = training(old.part), is = training(after);
+    draw(i => (was(i) === is(i) ? "" : is(i) ? " to-train" : " to-holdout"));
+    const c = el._chart;
+    changeEnds = performance.now() + CHANGE_MS;
+    tweenLines(el, old.lines, CHANGE_MS);
+    requestAnimationFrame(() => {
+      changeEnds = performance.now() + CHANGE_MS;                                   // from the first frame, after the drawing
+      setTimeout(() => { for (const L of c.spec.layers) if (L.type === "points") for (const p of L.items) p.cls = p.cls.replace(/ to-(train|holdout)$/, ""); }, CHANGE_MS);     // so a later redraw does not repeat it
+    });
+  };
+  if (inView(el, CHANGE_SHARE)) { start(); return; }
+  draw(() => "");
+  el._change = old;
+  el._seen = new IntersectionObserver((entries, o) => { if (entries.at(-1).isIntersecting) { o.disconnect(); start(); } }, { threshold: CHANGE_SHARE });
+  el._seen.observe(el);
+}
+
 // --- The helpers panels call ---
 
 // points: [{ x, y, cls: "pt-train" | "pt-holdout" | …, shape: "circle" | "triangle" | "diamond", tip }]
 // lines: [{ points: [[x, y], …], cls: "fit m1", color, dash, label }]; fitted lines do not
 // stretch the axes unless extent: true. regions: [{ x0, x1, y0, y1, cls: "region-win" }].
-function scatterPlot(el, { x, y, points = [], lines = [], vlines = [], hlines = [], regions = [], aria, height, r }) {
+function scatterPlot(el, { x, y, points = [], lines = [], vlines = [], hlines = [], regions = [], aria, height, r, link }) {
   const layers = [];
   if (regions.length) layers.push({ type: "rects", items: regions, extent: false });
   vlines.forEach(v => layers.push({ type: "vline", ...v }));
   hlines.forEach(h => layers.push({ type: "hline", ...h }));
   layers.push({ type: "points", items: points, r });
   lines.forEach(l => layers.push({ type: "line", ...l, extent: l.extent === true }));   // curves on top of the points
-  mountChart(el, "xy", { x, y, aria, height, layers });
+  mountChart(el, "xy", { link, x, y, aria, height, layers });
 }
 
 // Bin edges on a nice step that cover lo to hi: Sturges' count for n values, kept within 8 to
@@ -9899,6 +10095,8 @@ function setupPartitionPanel(task) {
     share.setAttribute("aria-valuetext", `${s.sharePct}%`);
     k.value = String(s.k);
     seed.disabled = again.disabled = s.locked;
+    for (const b of document.querySelectorAll(`[data-repartition="${task}"]`)) b.disabled = s.locked;
+    for (const el of document.querySelectorAll(`[data-seed-of="${task}"]`)) el.textContent = String(s.seed);
   }
   function apply(changes) {
     Object.assign(SETTINGS[task], changes);
@@ -9917,7 +10115,7 @@ function setupPartitionPanel(task) {
   });
   share.addEventListener("input", () => apply({ sharePct: Number(share.value) }));
   k.addEventListener("change", () => apply({ k: k.value === "n" ? "n" : Number(k.value) }));
-  again.addEventListener("click", () => apply({ seed: SETTINGS[task].seed === SEED_MAX ? 0 : SETTINGS[task].seed + 1 }));
+  for (const b of [again, ...document.querySelectorAll(`[data-repartition="${task}"]`)]) b.addEventListener("click", () => apply({ seed: SETTINGS[task].seed === SEED_MAX ? 0 : SETTINGS[task].seed + 1 }));
   lock.addEventListener("change", () => { SETTINGS[task].locked = lock.checked; show(); });
   $("restore").addEventListener("click", () => apply({ ...PARTITION_DEFAULTS }));
   show();
@@ -10379,24 +10577,24 @@ function* benchmarkRegression(part, settings) {
     });
   }
 
-  function renderFits(b) {
+  function renderFits(b, mark = () => "") {
     if (!b) return;
     const { part, rows } = b, spline = rows.find(r => r.id === "spline").fit;
     const x = REG_KEY_X, yv = REG_Y, faint = dimGames ? "pt-dim" : "pt-light";
     const points = [
-      ...part.train.map(i => ({ x: x[i], y: yv[i], cls: `pt-train ${faint}`, tip: `Row ${i + 1}, training (fold ${part.foldOf[i] + 1})\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
-      ...part.holdout.map(i => ({ x: x[i], y: yv[i], cls: `pt-holdout ${faint}`, shape: "triangle", tip: `Row ${i + 1}, holdout\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+      ...part.train.map(i => ({ x: x[i], y: yv[i], row: i, cls: `pt-train ${faint}${mark(i)}`, tip: `Row ${i + 1}, training (fold ${part.foldOf[i] + 1})\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
+      ...part.holdout.map(i => ({ x: x[i], y: yv[i], row: i, cls: `pt-holdout ${faint}${mark(i)}`, shape: "triangle", tip: `Row ${i + 1}, holdout\n${REG_KEY}: ${fmtValue(x[i])}\nwhite_acpl: ${f2(yv[i])}` })),
     ];
     const [lo, hi] = extentOf(x), grid = Array.from({ length: 241 }, (_, j) => lo + (hi - lo) * j / 240), pad = 0.02 * (hi - lo);
     const lines = [];
     for (const c of CURVES) {
       if (!curvesOn[c.id]) continue;
       const fit = rows.find(r => r.id === c.id).fit, pts = grid.map(v => [v, fit.at(v)]);
-      lines.push({ points: pts, cls: "casing casing-wide" }, { points: pts, cls: `${c.cls} fit-wide` });
+      lines.push({ points: pts, key: c.id, cls: "casing casing-wide" }, { points: pts, key: c.id, cls: `${c.cls} fit-wide` });
     }
     const vlines = curvesOn.spline ? spline.knots.map((v, j) => ({ x: v, cls: "knot" })) : [];
     scatterPlot($("p3-fits-chart"), {
-      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), zero: true }, points, lines, vlines, r: 2.25,
+      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), zero: true }, points, lines, vlines, r: 2.25, link: "p3",
       height: W => Math.round(Math.min(480, Math.max(280, W * 0.62))),
       aria: `Scatter of white_acpl against ${REG_KEY}: ${part.train.length} training rows and ${part.holdout.length} holdout rows, with ${CURVES.filter(c => curvesOn[c.id]).map(c => c.label).join(", ") || "no"} fitted curves.`,
     });
@@ -10408,7 +10606,7 @@ function* benchmarkRegression(part, settings) {
     setCaption($("p3-fits-caption"), `<span class="fig-num">Figure 3.3.</span> Training rows are blue dots and holdout rows red triangles. Each curve is estimated on the training rows. ` +
       (curvesOn.spline ? `The dashed lines are the spline's knots: the boundary knots at the training minimum and maximum, ${fmtValue(spline.knots[0])} and ${fmtValue(spline.knots.at(-1))}, ` +
         `and ${interior.length} interior knot${interior.length === 1 ? "" : "s"} at the ${probs.join(", ")} quantile${probs.length === 1 ? "" : "s"}, ${interior.join(", ")}` +
-        (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots."));
+        (spline.dropped ? `; ${spline.dropped} tied knot${spline.dropped === 1 ? " was" : "s were"} dropped (see Part 2)` : "") + "." : "Tick Spline to show its knots.") + " Hovering over a game marks the same game in the other charts of this Part that show it.");
   }
 
   // Figures 3.6 and 3.7. Predictions are averages, so they cover a much narrower range than the
@@ -10440,10 +10638,10 @@ function* benchmarkRegression(part, settings) {
       ? "A point below the dashed line is a game more accurate than predicted." + (pvaState.zoom ? ` The horizontal axis ${covers}.` : " The horizontal axis has the scale of the actual values.")
       : pvaState.zoom ? `The vertical axis ${covers}, and the horizontal axis every actual value, so the dashed line leaves the chart at the top.` : "Both axes have the same scale.";
     models.forEach((r, n) => {
-      const pt = (i, pred, train) => ({ x: residuals ? pred : REG_Y[i], y: residuals ? REG_Y[i] - pred : pred, cls: train ? "pt-train" : "pt-holdout", shape: train ? "circle" : "triangle",
+      const pt = (i, pred, train) => ({ row: i, x: residuals ? pred : REG_Y[i], y: residuals ? REG_Y[i] - pred : pred, cls: train ? "pt-train" : "pt-holdout", shape: train ? "circle" : "triangle",
         tip: `Row ${i + 1}, ${train ? "training" : "holdout"}\nactual white_acpl: ${f2(REG_Y[i])}\npredicted: ${f2(pred)}${residuals ? `\nresidual: ${f2(REG_Y[i] - pred)}` : ""}` });
       scatterPlot($(`p3-pva-${r.id}`), {
-        x, y, r: 3,
+        x, y, r: 3, link: "p3",
         points: [...part.train.map((i, t) => pt(i, r.inPred[t], true)), ...part.holdout.map((i, t) => pt(i, r.hoPred[t], false))],
         lines: [{ points: residuals ? [[predDomain[0], 0], [predDomain[1], 0]] : [[full[0], full[0]], [full[1], full[1]]], cls: "ref-line" }],
         height: W => Math.round(Math.min(420, Math.max(260, W * 0.8))),
@@ -10492,8 +10690,10 @@ function* benchmarkRegression(part, settings) {
     return runner.request({
       message: busyText(part), sliced: part.k === "n", progress: { label: "Part 3, leave-one-out:", unit: "games" },
       steps: function* () {
+        const before = last?.part;
         last = yield* benchmarkRegression(PARTITIONS.regression, { ...REG_SETTINGS });
-        renderTable(last); renderErrorCharts(last); renderFits(last); renderPredicted(last); report(last);
+        renderTable(last); renderErrorCharts(last); renderPredicted(last); report(last);
+        showPartitionChange($("p3-fits-chart"), before, last.part, mark => renderFits(last, mark));
         if (now) log(last); else logSoon(last);
         regBenchmarkListeners.forEach(fn => fn(last, { now }));
       },
@@ -10642,15 +10842,18 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
     return "";
   }
 
+  // The map with the path up to step m.at, by default all of it.
   function draw(m, run) {
-    const pr = m.problem, [a, b] = pr.free, color = `var(--model-${m.slot})`;
+    const pr = m.problem, [a, b] = pr.free, color = `var(--model-${m.slot})`, at = Math.min(m.at ?? run.steps, run.steps), whole = at === run.steps;
     const { box, levels } = mapBox(pr, m.start, m.defStart);
     // A path that zigzags (a step reverses the one before) is drawn for its first 60 steps
     // only: thousands of overlapping zigzags would fill the map. The stopping point is still marked.
     const zigzag = run.path.some((p, k) => k >= 2 &&
       (p[0] - run.path[k - 1][0]) * (run.path[k - 1][0] - run.path[k - 2][0]) + (p[1] - run.path[k - 1][1]) * (run.path[k - 1][1] - run.path[k - 2][1]) < 0);
-    const cap = zigzag ? 60 : 2000, show = run.path.slice(0, cap + 1);
-    $(`p3-map${m.n}-result`).innerHTML = resultText(m, run) + (run.steps > cap ? ` The map draws the first ${fmtInt(cap)} of the ${fmtInt(run.steps)} steps.` : "");
+    const cap = zigzag ? 60 : 2000, show = run.path.slice(0, Math.min(cap, at) + 1);
+    $(`p3-map${m.n}-result`).innerHTML = !whole
+      ? `<strong>Step ${fmtInt(at)} of ${fmtInt(run.steps)}</strong> at (${bhtml(a)}, ${bhtml(b)}) = (${f4(run.path[at][0])}, ${f4(run.path[at][1])}). <var>C</var>(<var>β</var>) = ${fmtNum(run.costs[at], 4)}.`
+      : resultText(m, run) + (run.steps > cap ? ` The map draws the first ${fmtInt(cap)} of the ${fmtInt(run.steps)} steps.` : "");
     const msg = messageText(m, run), note = $(`p3-map${m.n}-message`);
     note.innerHTML = msg; note.hidden = !msg;
     $(`p3-map${m.n}-legend`).innerHTML = legendHTML([
@@ -10664,7 +10867,8 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
       x: { label: m.xLabel }, y: { label: m.yLabel }, box, levels, fn: (u, v) => pr.cost([u, v]),
       levelFormat: v => fmtNum(v, v < 1e4 ? 0 : 0), levelName: "C(β) =",
       path: { points: show, color, markers: 80, tip: k => `Step ${fmtInt(k)}\n${tipBeta(run.path[k], run.costs[k])}` },
-      stop: run.steps > cap ? { at: run.stop, color, tip: `Step ${fmtInt(run.steps)}, where the search stopped\n${tipBeta(run.stop, run.cost)}` } : null,
+      stop: !whole ? (at > cap ? { at: run.path[at], color, tip: `Step ${fmtInt(at)}\n${tipBeta(run.path[at], run.costs[at])}` } : null)
+        : run.steps > cap ? { at: run.stop, color, tip: `Step ${fmtInt(run.steps)}, where the search stopped\n${tipBeta(run.stop, run.cost)}` } : null,
       start: { at: m.start, color, tip: `Start\n${tipBeta(m.start, run.costs[0])}` },
       target: { at: pr.solution, tip: `Least-squares solution\n${tipBeta(pr.solution, pr.cmin)}` },
       tipAt: (u, v) => tipBeta([u, v], pr.cost([u, v])),
@@ -10672,6 +10876,38 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
       aria: `Level curves of C(β) over ${bname(a)} and ${bname(b)} for ${m.model}, with the least-squares solution at (${f4(pr.solution[0])}, ${f4(pr.solution[1])}) and the gradient descent path from (${f4(m.start[0])}, ${f4(m.start[1])}): ${run.status}, ${run.steps} steps.`,
     });
   }
+
+  // The fitted line or curve at step m.at, over the training games. drawFit draws the chart after a
+  // new search; a step only moves its line.
+  function fitAt(m, run) {
+    const { fit, free } = m.problem, beta = Array.from(fit.beta), at = Math.min(m.at ?? run.steps, run.steps), [lo, hi] = extentOf(REG_KEY_X);
+    free.forEach((j, k) => { beta[j] = run.path[at][k]; });
+    $(`p3-map${m.n}-fit-title`).textContent = `${m.n === 1 ? "The fitted line" : "The fitted curve"} at step ${fmtInt(at)}`;
+    return Array.from({ length: 81 }, (_, i) => { const v = lo + ((hi - lo) * i) / 80, z = fit.std.z(v); return [v, beta.reduceRight((s, c) => s * z + c, 0)]; });
+  }
+  function drawFit(m, run) {
+    const points = fitAt(m, run), color = `var(--model-${m.slot})`, [lo, hi] = extentOf(REG_KEY_X), pad = 0.02 * (hi - lo);
+    scatterPlot($(`p3-map${m.n}-fit`), {
+      x: { label: axisLabel(REG_KEY), domain: [lo - pad, hi + pad], nice: false }, y: { label: axisLabel(REG_OUTPUT), domain: niceDomain(0, extentOf(REG_Y)[1], 5), nice: false }, r: 2, link: "p3",
+      points: m.train.map(i => ({ x: REG_KEY_X[i], y: REG_Y[i], row: i, cls: "pt-train pt-light", tip: `Row ${i + 1}, training\n${REG_KEY}: ${fmtValue(REG_KEY_X[i])}\nwhite_acpl: ${fmtNum(REG_Y[i], 2)}` })),
+      lines: [{ points, key: "fit", cls: "casing casing-wide" }, { points, key: "fit", cls: "fit fit-wide", color }],
+      height: W => Math.round(Math.min(460, Math.max(260, W * 0.9))),
+      aria: `The training games with the ${m.n === 1 ? "line" : "curve"} of ${m.model} at the step of the search shown on the map.`,
+    });
+  }
+  const runOf = n => lastRuns.find(r => r.m.n === n);
+  function showStep(n, at) {
+    const { m, run } = runOf(n);
+    m.at = at;
+    draw(m, run);
+    moveLine($(`p3-map${n}-fit`), "fit", fitAt(m, run));
+  }
+  const players = [1, 2].map(n => makePlayer(document.querySelector(`[data-player="p3-map${n}"]`), {
+    name: n === 1 ? "gradient descent, degree 1" : "gradient descent, optimal polynomial", step: true, ms: () => 220,
+    at: () => { const r = runOf(n); return r ? Math.min(r.m.at ?? r.run.steps, r.run.steps) : 0; }, last: () => runOf(n)?.run.steps ?? 0, go: at => showStep(n, at),
+    stride: () => Math.ceil((runOf(n)?.run.steps ?? 1) / 200),                     // a long search moves several steps at a time
+    live: [$(`p3-map${n}-result`)], steady: [$(`p3-map${n}-result`)],
+  }));
 
   // The angle, in degrees, between the ellipses' axes and the map's.
   function tiltOf([g11, g12, g22]) {
@@ -10690,19 +10926,22 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
     if (m.n === 1) {
       return `<span class="fig-num">Figure 3.4.</span> Level curves of <var>C</var>(<var>β</var>) for the degree-1 model, in squared centipawns, over the intercept ${bhtml(0)} and the slope ${bhtml(1)} on the standardized input <var>z</var>. Both axes use the same scale. ` +
         `Because <var>z</var> has mean 0 and variance 1 on the training rows, <var>C</var>(<var>β</var>) curves almost equally in every direction: the level curves are nearly circles and the path heads straight for the minimum. ` +
-        `On this map gradient descent converges for η below ${limit}. ${stopRule()} Hover for <var>C</var>(<var>β</var>) at any point.`;
+        `On this map gradient descent converges for η below ${limit}. ${stopRule()} Hover for <var>C</var>(<var>β</var>) at any point. ` +
+        "The small scatter draws the fitted line at the step shown, over the training games.";
     }
     const [g11, g12, g22] = pr.G2, steep = g22 > g11 ? 2 : 1;
     const angle = tiltOf(pr.G2);
     return `<span class="fig-num">Figure 3.5.</span> The optimal polynomial, degree ${pr.degree}: level curves of <var>C</var>(<var>β</var>) over ${bhtml(1)} and ${bhtml(2)}, with ${m.heldHTML} held at ${m.heldPlural ? "their" : "its"} least-squares ${m.heldPlural ? "values" : "value"}. Both axes use the same scale. ` +
       `The mean of <var>z</var><sup>2</sup> is ${fmtNum(g11, 2)} and the mean of <var>z</var><sup>4</sup> is ${fmtNum(g22, 2)}, so <var>C</var>(<var>β</var>) is steeper along ${bhtml(steep)}; ` +
       `the mean of <var>z</var><sup>3</sup>, ${fmtNum(g12, 2)}, tilts the ellipses ${angle < 1 ? "by less than 1°" : `by about ${fmtNum(angle, 0)}°`}. ` +
-      `The steep direction sets the limit: gradient descent converges here only for η below ${limit}. ${stopRule()}`;
+      `The steep direction sets the limit: gradient descent converges here only for η below ${limit}. ${stopRule()} ` +
+      "The small scatter draws the fitted curve at the step shown, over the training games.";
   }
 
   function run({ now = false } = {}) {
-    lastRuns = maps.map(m => ({ m, run: gradientDescent(m.problem, m.start, state.eta, state.tol) }));
-    for (const { m, run } of lastRuns) draw(m, run);
+    players.forEach(p => { p.pause(); p.release(); });
+    lastRuns = maps.map(m => { m.at = null; return { m, run: gradientDescent(m.problem, m.start, state.eta, state.tol) }; });
+    for (const { m, run } of lastRuns) { draw(m, run); drawFit(m, run); }
     maps.forEach(m => { setCaption($(`p3-map${m.n}-caption`), caption(m), /^(On this map|The steep direction)/); });
     report();
     if (now) log(); else logSoon();
@@ -10727,7 +10966,7 @@ function gradientDescent(problem, start, eta, tol, maxSteps = GD_MAX_STEPS) {
       none.hidden = false;
       none.textContent = "The optimal polynomial at this partition is degree 1, the model in the first map, so it has no β2 and there is no second map.";
     }
-    maps.forEach(m => { m.start = m.n === 1 ? state.start1 : state.start2; m.defStart = m.n === 1 ? GD_DEFAULTS.start1 : GD_DEFAULTS.start2; });
+    maps.forEach(m => { m.train = part.train; m.start = m.n === 1 ? state.start1 : state.start2; m.defStart = m.n === 1 ? GD_DEFAULTS.start1 : GD_DEFAULTS.start2; });
     run(opts);
   }
 
@@ -11432,10 +11671,23 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   // A slider changes only what depends on the setting it moves. The scatter is the slow part: draw
   // it once per frame at most.
   let fitFrame = 0;
+  // While the player sweeps, only the figures in view are drawn; the rest follow when it stops.
+  const drawn = id => !player.playing() || inView($(id).closest("figure") ?? $(id));
   function renderSetting() {
-    showControls(); renderAt(); renderErrors(); renderCoefficients(); renderMap(); report();
-    if (!fitFrame) fitFrame = requestAnimationFrame(() => { fitFrame = 0; renderFit(); });
+    showControls(); renderAt(); report();
+    if (drawn("p4-err-chart")) renderErrors();
+    if (drawn("p4-coef-chart") || drawn("p4-coef-table")) renderCoefficients();
+    if (drawn("p4-map")) renderMap();
+    if (!fitFrame && drawn("p4-fit-chart")) fitFrame = requestAnimationFrame(() => { fitFrame = 0; renderFit(); });
   }
+  // The player moves the slider that is showing through its grid: λ, the knots or k.
+  const sweep = () => (isPenalized() ? { key: "lambdaIndex", last: LAMBDA_GRID.length - 1, ms: 160 }
+    : state.model === "spline" ? { key: "knotIndex", last: KNOT_GRID.length - 1, ms: 1000 } : { key: "kIndex", last: K_GRID.length - 1, ms: 100 });
+  const player = makePlayer($("p4-player"), {
+    name: "sweep the slider across its grid", ms: () => sweep().ms, at: () => state[sweep().key], last: () => (tuned ? sweep().last : 0), home: () => curve().tuned,
+    go: i => { state[sweep().key] = i; renderSetting(); }, live: [$("p4-map-result")], ended: () => renderSetting(),
+    steady: ["p4-at-title", "p4-err-legend", "p4-map-title", "p4-map-result", "p4-map-legend", "p4-map-caption", "p4-fit-legend", "p4-fit-caption"].map($),
+  });
 
   function report() {
     const rows = summaryRows(), ranks = rankings(rows), part = tuned.part;
@@ -11497,12 +11749,12 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
   function request(b, opts = {}) {
     return runner.request({
-      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 4, tuning:" },
+      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 4, tuning:" }, delay: changeLeft,
       steps: function* () {
         const key = `${b.part.fingerprint}|${b.part.K}|${b.optimal.degree}`, fresh = key !== cacheKey;
         const result = fresh ? yield* tuneRegression(b.part, b.optimal.degree) : tuned;
         bench = b; tuned = result; cacheKey = key;          // together, so the panel never mixes two partitions
-        if (fresh) toTuned();
+        if (fresh) { player.pause(); toTuned(); }
         renderAll(); report();
         if (opts.now) log(); else logSoon();
       },
@@ -11510,30 +11762,31 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
   }
 
   // Controls: the model and the penalty put the sliders at their tuned values; a slider redraws.
-  function toTuned() { state.knotIndex = tuned.spline.tuned; state.kIndex = tuned.knn.tuned; if (isPenalized()) state.lambdaIndex = curve().tuned; }
+  function toTuned() { player.release(); state.knotIndex = tuned.spline.tuned; state.kIndex = tuned.knn.tuned; if (isPenalized()) state.lambdaIndex = curve().tuned; }
   for (const el of document.querySelectorAll('input[name="p4-model"]')) el.addEventListener("change", () => {
     if (!tuned || !el.checked) return;
-    state.model = el.value; toTuned(); renderAll(); report();
+    player.pause(); state.model = el.value; toTuned(); renderAll(); report();
   });
   for (const el of document.querySelectorAll('input[name="p4-penalty"]')) el.addEventListener("change", () => {
     if (!tuned || !el.checked) return;
-    state.penalty = el.value; toTuned(); renderAll(); report();
+    player.pause(); state.penalty = el.value; toTuned(); renderAll(); report();
   });
   lambdaSlider.addEventListener("input", () => {
     if (!tuned) return;
-    state.lambdaIndex = Number(lambdaSlider.value);
+    state.lambdaIndex = Number(lambdaSlider.value);     // read first: pausing redraws the slider
+    player.pause();
     renderSetting();
   });
-  knotSlider.addEventListener("input", () => { if (tuned) { state.knotIndex = Number(knotSlider.value); renderSetting(); } });
-  kSlider.addEventListener("input", () => { if (tuned) { state.kIndex = Number(kSlider.value); renderSetting(); } });
+  knotSlider.addEventListener("input", () => { if (tuned) { state.knotIndex = Number(knotSlider.value); player.pause(); renderSetting(); } });
+  kSlider.addEventListener("input", () => { if (tuned) { state.kIndex = Number(kSlider.value); player.pause(); renderSetting(); } });
   $("p4-zoom").addEventListener("change", e => { state.zoom = e.target.checked; if (tuned) renderErrors(); });
   $("p4-restore").addEventListener("click", () => {
     if (!tuned) return;
-    Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
+    player.pause(); Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
   });
 
   // While Part 3 re-estimates, this Part's results are out of date: say so until they return.
-  const waiting = () => runner.wait("Waiting for the Part 3 benchmark…");
+  const waiting = () => { player.pause(); runner.wait("Waiting for the Part 3 benchmark…"); };
   onPartitionChange("regression", waiting);
   onRegSettingsChange(waiting);
 
@@ -12758,7 +13011,7 @@ function boundaryPath(g, id, t, box) {
       const point = (i, pred, train) => {
         const won = CLS_Y[i] === 1;
         return {
-          x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, won),
+          row: i, x: x[i], y: yv[i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, won),
           tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${won ? "White wins" : "any other result"}\n${gameText(i)}\n` +
             `${r.short}'s predicted probability for this game: ${fmtNum(pred, 3)}, so it predicts ${pred >= t ? "a White win" : "any other result"}`,
         };
@@ -12769,6 +13022,7 @@ function boundaryPath(g, id, t, box) {
       layers.push({ type: "points", items: pts, r: 2.75 });
       $(`p7-map-${r.id}-title`).textContent = r.label + (r === b.selected ? " (selected)" : "");
       mountChart($(`p7-map-${r.id}`), "xy", {
+        link: "p7",
         x: { label: P5.axisLabel(RD), domain: box.x, nice: false }, y: { label: P5.axisLabel(AVG), domain: box.y, nice: false },
         height: W => Math.round(Math.min(420, Math.max(260, W * 0.72))),
         aria: `${r.label}: the region where it predicts a White win at threshold ${fmtT(t)}, over ${RD} and ${AVG}, with ${pts.length} games drawn.`,
@@ -12790,24 +13044,25 @@ function boundaryPath(g, id, t, box) {
       `M1–M3 are linear in their inputs, so each boundary is a straight line.${where} M4's regions are evaluated at the centers of a ${REGION_GRID.nx} × ${REGION_GRID.ny} grid. ` +
       `The games drawn come from every clock, so a game can sit in a region its own clock would not give it: hover over a game for its own predicted probability. ` +
       (byClass ? "The games have the class colors of Part 5, hollow green for a White win and filled amber for any other result; circles are training rows and triangles holdout rows."
-        : "Training rows are blue dots and holdout rows red triangles; hollow marks a White win."));
+        : "Training rows are blue dots and holdout rows red triangles; hollow marks a White win.") + " Hovering over a game marks the same game in the other maps and in Figure 7.4.");
   }
 
   /* Figure 7.4: the partition, and each model's decision boundary over it */
   const BD_DEFAULTS = Object.freeze({ lpm: true, logit: true, probit: true, knn: true });
   const bdState = { ...BD_DEFAULTS };
   let bdColor = "partition";
-  function renderBoundaries(b) {
+  function renderBoundaries(b, mark = () => "") {
     if (!b) return;
     const { part, rows, maps, typ, box } = b, t = hoState.threshold, cols = P5.cols;
     for (const r of rows) $(`p7-bd-${r.id}`).checked = bdState[r.id];
     for (const el of document.querySelectorAll('input[name="p7-bd-color"]')) el.checked = el.value === bdColor;
     const byClass = bdColor === "class";
-    const point = train => i => ({ x: cols[RD][i], y: cols[AVG][i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, CLS_Y[i] === 1),
+    const point = train => i => ({ row: i, x: cols[RD][i], y: cols[AVG][i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, CLS_Y[i] === 1) + mark(i),
       tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${CLS_Y[i] === 1 ? "White wins" : "any other result"}\n${RD}: ${fmtValue(cols[RD][i])}, ${AVG}: ${fmtValue(cols[AVG][i])}` });
     const on = rows.filter(r => bdState[r.id]);
-    const lines = on.toReversed().flatMap(r => { const points = boundaryPath(maps[r.id], r.id, t, box); return [{ points, cls: "casing" }, { points, cls: `fit m${r.num}` }]; });   // M1 on top
+    const lines = on.toReversed().flatMap(r => { const points = boundaryPath(maps[r.id], r.id, t, box); return [{ points, key: r.id, cls: "casing" }, { points, key: r.id, cls: `fit m${r.num}` }]; });   // M1 on top
     scatterPlot($("p7-bd-chart"), {
+      link: "p7",
       x: { label: P5.axisLabel(RD), domain: box.x, nice: false }, y: { label: P5.axisLabel(AVG), domain: box.y, nice: false }, r: 3,
       points: [...part.train.map(point(true)), ...part.holdout.map(point(false))], lines, height: W => Math.round(Math.min(520, Math.max(300, W * 0.66))),
       aria: `Scatter of ${part.train.length} training and ${part.holdout.length} holdout games over ${RD} and ${AVG}, with the decision ${on.length === 1 ? "boundary" : "boundaries"} of ${on.map(r => r.short).join(", ") || "no model"} at threshold ${fmtT(t)}.`,
@@ -12820,7 +13075,7 @@ function boundaryPath(g, id, t, box) {
       ? `The ${fmtInt(part.train.length)} training games (circles) and ${fmtInt(part.holdout.length)} holdout games (triangles), in the class colors of Part 5: hollow green for a White win and filled amber for any other result. `
       : `The ${fmtInt(part.train.length)} training games (blue dots) and ${fmtInt(part.holdout.length)} holdout games (red triangles); hollow marks a White win. `}` +
       `Each line is where a model's predicted probability crosses the threshold ${fmtT(t)}, with the other inputs held at the clock of Figure 7.3, ${clockText(typ)} blitz. M1, M2 and M3 predict a White win to the right of their lines. ` +
-      `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath.`);
+      `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath. Hovering over a game marks the same game in the maps of Figure 7.3.`);
   }
 
   function report(b) {
@@ -12910,14 +13165,14 @@ function boundaryPath(g, id, t, box) {
         const part = PARTITIONS.classification, b = yield* benchmarkClassification(part, { ...CLS_SETTINGS });
         const typ = typicalGame(part.train), fits = Object.fromEntries(b.rows.map(r => [r.id, r.fit]));
         const box = { x: niceDomain(...extentOf(P5.cols[RD]), 6), y: niceDomain(...extentOf(P5.cols[AVG]), 6) };
-        const drawing = [part.K, part.K];                 // the estimates are done; pause between the charts
+        const before = last?.part, drawing = [part.K, part.K];                 // the estimates are done; pause between the charts
         yield drawing;
         last = { ...b, typ, box, maps: regionModels(fits, typ, box) };
         yield drawing;
         renderTable(last); renderBars(last); renderHoldout();
         yield drawing;
         yield* renderRegionsInTurn(last);
-        renderBoundaries(last); report(last);
+        showPartitionChange($("p7-bd-chart"), before, last.part, mark => renderBoundaries(last, mark)); report(last);
         if (now) log(last); else logSoon(last);
         clsBenchmarkListeners.forEach(fn => fn(last, { now }));
       },
@@ -13653,10 +13908,19 @@ function* tuneClassification(part, threshold) {
   // A slider changes only what depends on the λ or k it sets. The map is the slow part: draw it
   // once per frame at most.
   let regionFrame = 0;
+  const drawn = id => !player.playing() || inView($(id).closest("figure") ?? $(id));     // as in Part 4
   function renderSetting() {
-    showControls(); renderAt(); renderErrors(); renderCoefficients(); report();
-    if (!regionFrame) regionFrame = requestAnimationFrame(() => { regionFrame = 0; renderRegion(); });
+    showControls(); renderAt(); report();
+    if (drawn("p8-err-chart")) renderErrors();
+    if (drawn("p8-coef-chart") || drawn("p8-coef-table")) renderCoefficients();
+    if (!regionFrame && drawn("p8-region-chart")) regionFrame = requestAnimationFrame(() => { regionFrame = 0; renderRegion(); });
   }
+  const sweep = () => (isPenalized() ? { key: "lambdaIndex", last: LAMBDA_GRID.length - 1, ms: 160 } : { key: "kIndex", last: CLS_K_GRID.length - 1, ms: 100 });
+  const player = makePlayer($("p8-player"), {
+    name: "sweep the slider across its grid", ms: () => sweep().ms, at: () => state[sweep().key], last: () => (tuned ? sweep().last : 0), home: () => curve().tuned,
+    go: i => { state[sweep().key] = i; renderSetting(); }, ended: () => renderSetting(),
+    steady: ["p8-at-title", "p8-err-legend", "p8-region-caption"].map($),
+  });
 
   function report() {
     const rows = summaryRows(), ranks = rankings(rows), part = tuned.part;
@@ -13729,12 +13993,12 @@ function* tuneClassification(part, threshold) {
   const busyText = part => `Tuning the four models on ${part.k === "n" ? TUNE_LOO_K : part.K} folds and the full training partition…`;
   function request(b, opts = {}) {
     return runner.request({
-      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 8, tuning:" },
+      message: busyText(b.part), sliced: b.part.k === "n", progress: { label: "Part 8, tuning:" }, delay: changeLeft,
       steps: function* () {
         const key = `${b.part.fingerprint}|${b.part.K}|${b.settings.threshold}`, fresh = key !== cacheKey;
         const result = fresh ? yield* tuneClassification(b.part, b.settings.threshold) : tuned;
         bench = b; tuned = result; cacheKey = key;          // together, so the panel never mixes two partitions
-        if (fresh) toTuned();
+        if (fresh) { player.pause(); toTuned(); }
         renderAll(); report();
         if (opts.now) log(); else logSoon();
       },
@@ -13742,33 +14006,35 @@ function* tuneClassification(part, threshold) {
   }
 
   // Controls: the model and the penalty put the sliders at their tuned λ and k; a slider redraws.
-  function toTuned() { state.kIndex = tuned.knn.tuned; if (isPenalized()) state.lambdaIndex = curve().tuned; }
+  function toTuned() { player.release(); state.kIndex = tuned.knn.tuned; if (isPenalized()) state.lambdaIndex = curve().tuned; }
   for (const el of document.querySelectorAll('input[name="p8-model"]')) el.addEventListener("change", () => {
     if (!tuned || !el.checked) return;
-    state.model = el.value; toTuned(); renderAll(); report();
+    player.pause(); state.model = el.value; toTuned(); renderAll(); report();
   });
   for (const el of document.querySelectorAll('input[name="p8-penalty"]')) el.addEventListener("change", () => {
     if (!tuned || !el.checked) return;
-    state.penalty = el.value; toTuned(); renderAll(); report();
+    player.pause(); state.penalty = el.value; toTuned(); renderAll(); report();
   });
   lambdaSlider.addEventListener("input", () => {
     if (!tuned) return;
-    state.lambdaIndex = Number(lambdaSlider.value);
+    state.lambdaIndex = Number(lambdaSlider.value);     // read first: pausing redraws the slider
+    player.pause();
     renderSetting();
   });
   kSlider.addEventListener("input", () => {
     if (!tuned) return;
     state.kIndex = Number(kSlider.value);
+    player.pause();
     renderSetting();
   });
   $("p8-zoom").addEventListener("change", e => { state.zoom = e.target.checked; if (tuned) renderErrors(); });
   $("p8-restore").addEventListener("click", () => {
     if (!tuned) return;
-    Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
+    player.pause(); Object.assign(state, DEFAULTS); toTuned(); renderAll(); report();
   });
 
   // While Part 7 re-estimates, this Part's results are out of date: say so until they return.
-  onPartitionChange("classification", () => runner.wait("Waiting for the Part 7 benchmark…"));
+  onPartitionChange("classification", () => { player.pause(); runner.wait("Waiting for the Part 7 benchmark…"); });
 
   showControls();
   onClsBenchmark((b, opts) => {
