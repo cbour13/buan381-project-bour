@@ -40,8 +40,8 @@ The project first tried to predict puzzle ratings. That task was dropped because
 The scripts were last run with Python 3.14 and R 4.6. Everything else they need is in this repository:
 
 ```
-git clone https://github.com/cbour13/buan381-project.git
-cd buan381-project
+git clone https://github.com/cbour13/buan381-project-bour.git
+cd buan381-project-bour
 ```
 
 Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws), the first game of `data/raw/acpl_raw_sample.csv` (worked through in Figure 1.4) and two files exported from the page at its default settings, after pressing Run in the two "Stability across partitions" panels:
