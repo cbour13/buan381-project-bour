@@ -823,3 +823,45 @@ Verify: Add every new value to results.json and to both replication scripts, and
 ````text
 I've looked at the additions. Push the waiting commit, then confirm the live page matches index.html and loads with a clean console in all three browsers.
 ````
+
+## 2026-12-22
+
+````text
+Context: This is the second audit. The page is published at https://cbour13.github.io/buan381-project-bour/ and the repository is github.com/cbour13/buan381-project-bour. Since the first audit, the display gaps were fixed, my text was revised, and Phase 7 added the Stability panels, the animations, a worked example, a calibration plot, presets and a live summary. The project instructions are in [where the instructions file is, for example my Downloads folder].
+
+Ask: Audit the project against the six acceptance tests, the rubric and the submission checklist in the instructions. Check both the local index.html and the live page. For each item, say pass, partial or fail and quote the evidence. Then check three more things: that every failure from the first audit is resolved; that nothing added since then breaks, hides or crowds out a required display; and that every link and command in README.md uses the current repository name.
+
+Constraints: Report only. Don't change, commit or push anything, and don't save the audit into the repository.
+
+Verify: List the failures in order of points at risk. Separately, list what the files can't show.
+````
+
+## 2026-12-22
+
+````text
+status on the audit, i fixed the readme issues
+````
+
+## 2026-12-22
+
+````text
+excpectimed tim to finish?
+````
+
+## 2026-12-22
+
+````text
+status on the audit
+````
+
+## 2026-12-22
+
+````text
+Context: The audit found that my Part 6 justification for M4 overstates the overlap in Figure 5.4. The two classes overlap where most games sit, but they separate at the edges of the rating-difference range.
+
+Ask: In page-text.md, make the smallest change to that sentence that fixes it: the classes overlap across the middle of Figure 5.4, where most games are, and not across the whole of it. Reuse my own words wherever possible, and keep the rest of the justification as it is. Then place the file on the page again.
+
+Constraints: Change no other sentence. Don't add a number unless the page shows it.
+
+Verify: Show me the sentence before and after. Confirm the page matches page-text.md word for word. Commit, but don't push until I say so.
+````

@@ -185,7 +185,7 @@ The Elo expected score is the average number of points a player should earn per 
 | **M1 · Linear probability model** | The rating difference is the input most correlated with a White win (r = 0.176, Figure 5.2) and averages 22.59 for White wins against −16.09 for other results (Figure 5.3), so a straight line in the inputs is the simplest baseline, although nothing keeps its predictions between 0 and 1. |
 | **M2 · Logit** | The output is only ever 0 or 1, with 48.55% White wins (Part 5's class balance), so the prediction should be a probability, and the logistic curve keeps it between 0 and 1 even for the lopsided pairings in the tails of Figure 5.3. |
 | **M3 · Probit** | Most rating differences sit near zero, with long tails (Figure 5.1), and the normal and logistic curves differ mainly in the tails, so the probit tests whether the choice of curve matters. |
-| **M4 · k-nearest neighbors** | White wins and other results overlap across the whole of Figure 5.4 with no clear line between them, so k-nearest neighbors, which assumes no shape for the boundary, tests whether there is a pattern that one linear signal would miss. |
+| **M4 · k-nearest neighbors** | White wins and other results overlap across the middle of Figure 5.4, where most games are, with no clear line between them, so k-nearest neighbors, which assumes no shape for the boundary, tests whether there is a pattern that one linear signal would miss. |
 
 ### Note on coded variables
 
