@@ -817,3 +817,9 @@ Constraints: Give each new display a caption only, with no introduction, so no d
 
 Verify: Add every new value to results.json and to both replication scripts, and rerun them: the calibration table, the example game's losses and the live table's values. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Take screenshots of the new displays at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word, and scan the changes for game links or names before committing.
 ````
+
+## 2026-12-22
+
+````text
+I've looked at the additions. Push the waiting commit, then confirm the live page matches index.html and loads with a clean console in all three browsers.
+````
