@@ -2119,6 +2119,11 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       <p>This part sets out four classifiers. The linear probability model, the logit and the probit combine the same inputs into one linear signal <var>s</var> and differ only in how they turn it into a probability; k-nearest neighbors uses the share of White wins among the most similar training games.</p>
       <p>Switch the estimates table between standardized inputs and original units, and change the seed or training share in Part 7 to re-estimate everything here.</p>
       <p>At the default settings, look for three things:</p>
+      <ul>
+        <li>Look at the lowest and highest predictions of the linear probability model. Does every one work as a probability?</li>
+        <li>Compare the two sets of coefficients, then the two curves on the same plot. What do you notice in each?</li>
+        <li>Look at the Elo formula drawn alongside the fitted curves. How does the steepness compare?</li>
+      </ul>
       <details class="more found">
         <summary>Show what I found</summary>
         <ul>
@@ -2600,7 +2605,9 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       </ul>
       <h3>Recommendations</h3>
       <div class="callout"><p><strong>Fair-play review: use the straight line in White's rating.</strong> It is within 1% of the lowest cross-validated error in Part 3, before tuning, with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.</p></div>
+      <p>The best tuned model beats the straight line by only about 1% (32.01 against 32.34). Because it was the best of many settings tried on the same folds, its real edge is probably smaller, so I would keep the simpler model.</p>
       <div class="callout"><p><strong>Pairing: use the logit without a penalty.</strong> It was selected in Part 7, its predictions always lie between 0 and 1, and although the lasso logit scores higher in cross-validation, tuned cross-validated accuracy leans optimistic. Use the probability rather than the yes-or-no prediction: a value near 0.48 (below 0.5 because a draw counts as no win) marks a balanced game, which is what pairing needs.</p></div>
+      <p>The lasso logit is ahead by just 0.79 percentage points (56.36% against 55.57%). That score is flattered by tuning too, so I would stay with the plain logit.</p>
       <h3>Limits</h3>
       <ul>
         <li>The regression describes analysed games only, about 9% of rated games. They may differ from games nobody chose to analyse.</li>

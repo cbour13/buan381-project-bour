@@ -190,6 +190,10 @@ Switch the estimates table between standardized inputs and original units, and c
 
 At the default settings, look for three things:
 
+- Look at the lowest and highest predictions of the linear probability model. Does every one work as a probability?
+- Compare the two sets of coefficients, then the two curves on the same plot. What do you notice in each?
+- Look at the Elo formula drawn alongside the fitted curves. How does the steepness compare?
+
 [Show what I found]
 
 - The linear probability model gives 6 training games a value below 0 or above 1, which cannot be a probability.
@@ -279,7 +283,11 @@ Simple models did as well as flexible ones, because the relationships are close 
 
 > **Fair-play review: use the straight line in White's rating.** It is within 1% of the lowest cross-validated error in Part 3, before tuning, with only two parameters, and it is easy to explain to a player who questions a decision. Use it to choose which games a person looks at, never as proof. Its cross-validated error is about 32 centipawns, close to the 33.52 standard deviation of centipawn loss itself, so one accurate game means little. A pattern over many games means more.
 
+The best tuned model beats the straight line by only about 1% (32.01 against 32.34). Because it was the best of many settings tried on the same folds, its real edge is probably smaller, so I would keep the simpler model.
+
 > **Pairing: use the logit without a penalty.** It was selected in Part 7, its predictions always lie between 0 and 1, and although the lasso logit scores higher in cross-validation, tuned cross-validated accuracy leans optimistic. Use the probability rather than the yes-or-no prediction: a value near 0.48 (below 0.5 because a draw counts as no win) marks a balanced game, which is what pairing needs.
+
+The lasso logit is ahead by just 0.79 percentage points (56.36% against 55.57%). That score is flattered by tuning too, so I would stay with the plain logit.
 
 ### Limits
 

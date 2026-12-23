@@ -886,3 +886,35 @@ Constraints: Change none of my wording except as listed. No existing number may 
 
 Verify: Rerun both scripts. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Confirm the page matches page-text.md word for word, and tell me the new page length in laptop screens.
 ````
+
+## 2026-12-22
+
+````text
+Context: These are my two Part 9 sentences and my three Part 6 lead-ins. The wording is mine. Use it exactly.
+
+Ask: Add these to page-text.md, place the file on the page again, run the quick check below, and push.
+
+Part 9, after the fair-play recommendation:
+"The best tuned model beats the straight line by only about 1% (32.01 against 32.34). Because it was the best of many settings tried on the same folds, its real edge is probably smaller, so I would keep the simpler model."
+
+Part 9, after the pairing recommendation:
+"The lasso logit is ahead by just 0.79 percentage points (56.36% against 55.57%). That score is flattered by tuning too, so I would stay with the plain logit."
+
+Part 6, as the three visible items under "look for three things", each above its finding in "Show what I found":
+1. "Look at the lowest and highest predictions of the linear probability model. Does every one work as a probability?"
+2. "Compare the two sets of coefficients, then the two curves on the same plot. What do you notice in each?"
+3. "Look at the Elo formula drawn alongside the fitted curves. How does the steepness compare?"
+
+Constraints: Change no other sentence. Don't reword mine.
+
+Quick check before pushing:
+- Every number in the new sentences matches the page.
+- Each lead-in points at something the page shows.
+- The page matches page-text.md word for word, with no draft label.
+- Both replication scripts pass.
+- The file opens from disk in Chrome with no console errors.
+
+If all five pass, commit and push everything that is waiting, then confirm the live page matches index.html. If any fails, stop and tell me before pushing.
+
+Verify: Give me the final commit ID and the two links to submit.
+````
