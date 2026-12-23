@@ -44,7 +44,7 @@ git clone https://github.com/cbour13/buan381-project-bour.git
 cd buan381-project-bour
 ```
 
-Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws), the first game of `data/raw/acpl_raw_sample.csv` (worked through in Figure 1.4) and two files exported from the page at its default settings, after pressing Run in the two "Stability across partitions" panels:
+Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws), the first game of `data/raw/acpl_raw_sample.csv` (worked through in Figure 1.4) and two files exported from the page at its default settings, after opening the two "Stability across partitions" panels and pressing Run in each:
 
 - `data/check/partition.csv`: the training rows and folds of both tasks.
 - `data/check/results.json`: every value the page reports.
@@ -88,7 +88,7 @@ The Python script then compares the penalized linear and logit fits with scikit-
 Last comes the comparison: 40 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
 
 ```
-  part4.tuning              3718 values  8.3e-12  agrees
+  part4.tuning              3727 values  8.3e-12  agrees
 ```
 
 Two lines then say what is not compared: settings, tuning grids, solver diagnostics and repeats of what is on screen, and the values that `results.json` does not hold (the tooltips of single games and curve points, the axis limits in captions, and the counts from the full download in the data cards).

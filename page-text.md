@@ -7,6 +7,8 @@ Formatting key for placing this text on the page:
 - A horizontal rule separates one Part from the next and is not printed.
 - A line reading [DRAFT placeholder] marks the paragraph below it as a draft for me to
   rewrite, and the page prints that label. To finish one, reword it and delete the line.
+- The text between [Show what I found] and [End of what I found] is printed in a collapsed
+  block with the title "Show what I found".
 The wording is unchanged from my draft. Only the layout was changed.
 -->
 
@@ -47,9 +49,17 @@ Choose a variable in the distribution explorer to see its spread, then change th
 
 Look for three things:
 
-- **Which input matters.** White's rating has the strongest correlation with centipawn loss (r = −0.328), so it is the key input. Black's rating is close behind, but the two ratings correlate at 0.93 and carry nearly the same information.
-- **Whether the relationship is a straight line.** The band averages fall quickly at low ratings and more slowly through the middle. They rise in the top two bands, but those hold only 14 games.
-- **Unusual games.** A few very inaccurate games sit far above the rest, and squared errors give them the most weight.
+- **Which input matters.**
+- **Whether the relationship is a straight line.**
+- **Unusual games.**
+
+[Show what I found]
+
+- White's rating has the strongest correlation with centipawn loss (r = −0.328), so it is the key input. Black's rating is close behind, but the two ratings correlate at 0.93 and carry nearly the same information.
+- The band averages fall quickly at low ratings and more slowly through the middle. They rise in the top two bands, but those hold only 14 games.
+- A few very inaccurate games sit far above the rest, and squared errors give them the most weight.
+
+[End of what I found]
 
 ---
 
@@ -95,6 +105,8 @@ A polynomial fits one equation to the whole range, so a few games at one end can
 Game length stays in because the prediction is made after the game, which is when a fair-play review happens and the length is known.
 
 > Leaving inputs out has a cost: it gives up some predictive accuracy, and because the missing variables are related to the ones kept, the coefficients describe associations, not causes.
+
+**Coded variables.** The time class is the only input that enters as categories. Bullet, blitz and rapid/classical are labels, and numbering them 1, 2 and 3 would assume that the steps between them are equal. It enters instead as two 0/1 indicators, one for bullet and one for rapid/classical.
 
 ---
 
@@ -158,9 +170,15 @@ Start with the class balance: White won 48.55% of the games and did not win the 
 
 > Always predicting that White does not win is therefore right 51.45% of the time, and any model must beat that baseline.
 
-Next, choose an input in the histograms by class and a pair of inputs in the scatter. Look for the input that best separates the classes. It is the rating difference, which averages +22.6 points when White wins and −16.1 otherwise.
+Next, choose an input in the histograms by class and a pair of inputs in the scatter. Look for the input that best separates the classes.
+
+[Show what I found]
+
+It is the rating difference, which averages +22.6 points when White wins and −16.1 otherwise.
 
 Notice how much the two histograms still overlap, and how many games sit near a difference of zero: matchmaking pairs players of similar strength, which removes most of the signal.
+
+[End of what I found]
 
 ---
 
@@ -172,9 +190,13 @@ Switch the estimates table between standardized inputs and original units, and c
 
 At the default settings, look for three things:
 
+[Show what I found]
+
 - The linear probability model gives 6 training games a value below 0 or above 1, which cannot be a probability.
 - The logit coefficient on the rating difference is 1.64 times the probit one, and the other ratios are similar, yet the two curves almost coincide. The coefficients differ in scale, not in what they predict.
 - Both curves are flatter than the Elo formula: the same rating advantage is associated with a smaller increase in White's chance of winning than in Elo's expected score.
+
+[End of what I found]
 
 The Elo expected score is the average number of points a player should earn per game against a given opponent, where a win counts as 1, a draw as 0.5 and a loss as 0. The standard chess rating formula calculates it from the difference between the two players' ratings. Two equally rated players each expect 0.5, and the bigger a player's rating advantage, the closer their expected score gets to 1.
 

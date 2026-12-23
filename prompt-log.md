@@ -871,3 +871,18 @@ Verify: Show me the sentence before and after. Confirm the page matches page-tex
 ````text
 push it over HTTPS and confirm the live page matches
 ````
+
+## 2026-12-22
+
+````text
+Yes, make those fixes: items 6 to 9, 11 and 13, and the README line. Also:
+
+- Length: collapse the additions by default, each behind a heading with one line saying what it shows: the fold-by-fold charts, the Stability panels, the curve overlay, the calibration plot and the worked example. Move the fold-by-fold charts below the captions of Figures 3.1 and 7.1, and don't join the four models with lines in Figure 7.1.
+- Parts 1, 5 and 6: my openings state findings before the reader tries anything. Keep my sentences exactly as they are, but put the ones that give a result inside a collapsed "Show what I found" block, so the reader looks first. Show me which sentences you moved.
+- Part 2: in the note on the inputs, say why time_class enters as indicators by reusing my own sentences from the Part 6 note. Show me the result.
+- Part 9: after each recommendation, add this sentence of mine: [your sentence giving the size of the gap after tuning].
+
+Constraints: Change none of my wording except as listed. No existing number may change. Commit when the checks pass, but don't push until I say so.
+
+Verify: Rerun both scripts. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Confirm the page matches page-text.md word for word, and tell me the new page length in laptop screens.
+````
