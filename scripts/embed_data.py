@@ -13,6 +13,12 @@ rows of games.csv in the same order:
 
     const GAMES_OUTCOMES = {file: "...", counts: {"1-0": ..., "0-1": ..., "1/2-1/2": ...}};
 
+Figure 1.4 works one game through, the first of data/raw/acpl_raw_sample.csv. The block holds
+its moves in order, White's and Black's, each with the engine evaluation written after it, in
+pawns from White's side, and nothing else about the game:
+
+    const EXAMPLE_GAME = {file: "...", row: 1, moves: [["e4", "0.18"], ["e5", "0.22"], ...]};
+
 The two replication scripts, scripts/replication.R and scripts/replication.py,
 are copied as text into the collapsed sections at the end of the page.
 
@@ -35,6 +41,9 @@ PAGE = ROOT / "index.html"
 DATASETS = [("ACPL", "data/clean/acpl.csv"), ("GAMES", "data/clean/games.csv")]
 RAW_GAMES = "data/raw/games_raw_sample.csv"
 OUTCOMES = ["1-0", "0-1", "1/2-1/2"]                 # White wins, Black wins, draw
+RAW_ACPL = "data/raw/acpl_raw_sample.csv"
+MOVE = re.compile(r"\d+\.(?:\.\.)?\s+([^\s?!{]+)[?!]*\s*\{([^}]*)\}")    # "10. Bd3?? { [%eval -2.5] ... }"
+EVAL = re.compile(r"\[%eval\s+(-?[\d.]+|#-?\d+)\s*\]")
 BEGIN = "/* BEGIN EMBEDDED DATA"
 END = "/* END EMBEDDED DATA */"
 SCRIPTS = [("script-r", "scripts/replication.R"), ("script-python", "scripts/replication.py")]
@@ -60,8 +69,19 @@ def count_outcomes():
     return {o: results.count(o) for o in OUTCOMES}
 
 
+def example_moves():
+    """The first game of the raw regression sample: its moves in order, each with its evaluation."""
+    csv.field_size_limit(10 ** 7)
+    with open(ROOT / RAW_ACPL, newline="", encoding="utf-8") as f:
+        text = next(csv.DictReader(f))["movetext"]
+    moves = [(san, EVAL.search(comment)) for san, comment in MOVE.findall(text)]
+    if len(moves) != text.count("{") or not all(found for _, found in moves):
+        raise SystemExit(f"{RAW_ACPL} row 1: a move has no evaluation, so Figure 1.4 cannot show it")
+    return [[san, found.group(1)] for san, found in moves]
+
+
 def build_block():
-    parts = [f"{BEGIN}: written by scripts/embed_data.py from data/clean/ and {RAW_GAMES}. Do not edit by hand. */"]
+    parts = [f"{BEGIN}: written by scripts/embed_data.py from data/clean/, {RAW_GAMES} and row 1 of {RAW_ACPL}. Do not edit by hand. */"]
     for name, rel in DATASETS:
         with open(ROOT / rel, newline="", encoding="utf-8") as f:
             reader = csv.reader(f)
@@ -79,6 +99,7 @@ def build_block():
             f"  rows: [\n" + ",\n".join(lines) + "\n  ]\n};"
         )
     parts.append(f"const GAMES_OUTCOMES = {{ file: {json.dumps(RAW_GAMES)}, counts: {json.dumps(count_outcomes())} }};")
+    parts.append(f"const EXAMPLE_GAME = {{ file: {json.dumps(RAW_ACPL)}, row: 1, moves: {json.dumps(example_moves())} }};")
     parts.append(END)
     return "\n".join(parts)
 
@@ -120,6 +141,7 @@ def main():
             n_rows = sum(1 for _ in f) - 1
         print(f"{name}: {rel} embedded ({n_rows} rows)")
     print(f"GAMES_OUTCOMES: {RAW_GAMES} counted {count_outcomes()}")
+    print(f"EXAMPLE_GAME: {RAW_ACPL} row 1, {len(example_moves())} moves embedded")
     for _, rel in SCRIPTS:
         print(f"{rel} embedded")
 

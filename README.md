@@ -10,7 +10,7 @@ For each question, the page shows the data, compares the models on one partition
 - **Regression models:** polynomials of degree 1 to 4, a natural cubic spline, a multivariate linear regression and k-nearest neighbors.
 - **Classification models:** the linear probability model, logit, probit and k-nearest neighbors.
 
-Cross-validation selects the models, and the holdout games only report. Readers can change the seed, the training share, the number of folds and the tuning settings, and the page recomputes the results.
+Cross-validation selects the models, and the holdout games only report. Readers can change the seed, the training share, the number of folds and the tuning settings, and the page recomputes the results. The address keeps every setting that is changed, so copying it shares the view.
 
 To open the page, download the repository and open `index.html` in a browser. It is one self-contained file and needs no network connection. The replication scripts reproduce its results in R and Python.
 
@@ -44,7 +44,7 @@ git clone https://github.com/cbour13/buan381-project.git
 cd buan381-project
 ```
 
-Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws) and two files exported from the page at its default settings, after pressing Run in the two "Stability across partitions" panels:
+Run the commands below from that folder. Both scripts refit every model outside the browser. They read the data in `data/clean/`, the game results in `data/raw/games_raw_sample.csv` (only to count draws), the first game of `data/raw/acpl_raw_sample.csv` (worked through in Figure 1.4) and two files exported from the page at its default settings, after pressing Run in the two "Stability across partitions" panels:
 
 - `data/check/partition.csv`: the training rows and folds of both tasks.
 - `data/check/results.json`: every value the page reports.
@@ -81,11 +81,11 @@ Partition, classification: 1400 training rows in 5 folds loaded from partition.c
 
 Parts 4 and 8 each end with a line that starts `lambda = 0 check` and ends `(passes)`.
 
-Then it repeats the whole benchmark for seeds 381 to 400, as the "Stability across partitions" panels do, and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`. One more line checks the clock settings that Part 6's text counts, and ends the same way.
+Then it repeats the whole benchmark for seeds 381 to 400, as the "Stability across partitions" panels do, and compares the counts with the ones quoted in the page's text. That part ends in `agrees with the text`, followed by a line on the two seeds that the page's "Try this" buttons use, which ends in `another model is selected`. One more line checks the clock settings that Part 6's text counts, and ends the same way.
 
 The Python script then compares the penalized linear and logit fits with scikit-learn. All six lines end in `agrees`.
 
-Last comes the comparison: 37 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
+Last comes the comparison: 40 lines, one per group of results, with the number of values, the largest relative difference and `agrees`. R against Python has two more, for the 20 seeds and the clock settings. For example, from the Python script:
 
 ```
   part4.tuning              3718 values  8.3e-12  agrees
@@ -96,13 +96,13 @@ Two lines then say what is not compared: settings, tuning grids, solver diagnost
 The final line gives the number of values compared. Against the page:
 
 ```
-All 14,626 values compared agree with the page to three significant digits.
+All 14,939 values compared agree with the page to three significant digits.
 ```
 
 R against Python:
 
 ```
-All 14,634 values compared agree with scripts/replication.R to three significant digits.
+All 14,949 values compared agree with scripts/replication.R to three significant digits.
 ```
 
 The differences can vary slightly between computers. A comparison fails if any relative difference reaches 5e-4: the line then says `DIFFERS at` and names the value, and the final line says `Some values DIFFER`. If the partition doesn't match, the script stops with an error. A failed run ends with exit status 1.
@@ -123,7 +123,7 @@ Rscript scripts/replication.R partition.csv results.json
 | `index.html` | The interactive page |
 | `data/raw/` | The Lichess download (not committed) and the two raw samples drawn from it |
 | `data/clean/` | Cleaned samples the page embeds |
-| `scripts/embed_data.py` | Copies `data/clean/*.csv`, the counts of each game result and the replication scripts into `index.html` |
+| `scripts/embed_data.py` | Copies `data/clean/*.csv`, the counts of each game result, the example game of Figure 1.4 and the replication scripts into `index.html` |
 | `data/check/` | Outputs used to verify the page's numbers, with the page's exported `partition.csv` and `results.json` |
 | `scripts/prep/` | Scripts that build `data/clean/` from `data/raw/` |
 | `scripts/replication.py`, `scripts/replication.R` | Reproduce the page's results |

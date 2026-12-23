@@ -446,6 +446,12 @@ strong { font-weight: 650; }
 @keyframes change-sides { from { fill: var(--from); stroke: var(--from); fill-opacity: 1; transform: scale(3); } 40% { fill-opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .chart .to-train, .chart .to-holdout { animation: none; } }
 .link-mark { pointer-events: none; }
+
+/* "Try this": buttons that set the controls of their own panel */
+.try-this { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.try-label { margin-right: 0.25rem; font-size: 0.875rem; font-weight: 600; }
+.panel > .try-this { margin-top: 0.75rem; }
+.map-figure > .try-this { margin-bottom: 0.25rem; }
 .chart .link-halo { fill: none; stroke: var(--surface); stroke-width: 6; }
 .chart .link-ring { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 
@@ -1028,6 +1034,19 @@ details.more .table-wrap { margin-top: 0.25rem; }
 .chart .strip-mid { stroke: var(--ink); stroke-width: 3; }
 .chart .seed-curve { fill: none; stroke-width: 1.25; stroke-opacity: 0.4; stroke-linejoin: round; }
 .st-curve-field { max-width: 17rem; }
+/* Calibration: one small square chart per model */
+.cal-panels { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr)); }
+.cal-panels > div { min-width: 0; }
+.cal-table thead th.num { white-space: normal; }
+.cal-table .group-head { text-align: center; }
+.cal-table .group-start { border-left: 1px solid var(--grid); }
+/* One row, worked, and the selected models beside the closing */
+.example-table { max-width: 40rem; }
+.example-table thead th.num { white-space: normal; }
+.example-table tfoot > tr > * { border-top: 1px solid var(--rule); border-bottom: 0; font-weight: 650; }
+#p1-ex-sum { margin: 0.25rem 0 0; font-variant-numeric: tabular-nums; }
+.live-table td { white-space: nowrap; }
+@media (max-width: 40rem) { .live-table td { white-space: normal; } }
 #p3-st-seeds, #p7-st-seeds { margin-bottom: 1rem; }
 .st-table thead th.num { white-space: normal; }
 .st-table td.num, .fold-row tbody th { white-space: nowrap; }
@@ -1396,6 +1415,23 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
       </div>
       <p class="status" role="status"></p>
     </div>
+
+    <div class="panel" id="p1-example">
+      <div class="panel-head"><h3>One row, worked</h3></div>
+      <figure class="figure">
+        <div id="p1-ex-legend"></div>
+        <h4 class="mini-title">Evaluation after each move, from White's side</h4>
+        <div id="p1-ex-eval"></div>
+        <h4 class="mini-title">Loss on each White move</h4>
+        <div id="p1-ex-loss"></div>
+        <p class="key-statement" id="p1-ex-sum"></p>
+        <figcaption id="p1-ex-caption"></figcaption>
+      </figure>
+      <details class="more">
+        <summary>White's moves as a table</summary>
+        <div class="table-wrap example-table" role="region" aria-label="White's moves, with the evaluation before and after each" tabindex="0"><table class="mini-table" id="p1-ex-table"></table></div>
+      </details>
+    </div>
   </div>
 </section>
 
@@ -1602,6 +1638,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <div class="panel-output">
           <figure class="figure map-figure">
             <h4 class="map-title" id="p3-map1-title">Degree 1: <var>β</var><sub>0</sub> and <var>β</var><sub>1</sub></h4>
+            <div class="try-this" role="group" aria-label="Try this on the first map">
+              <span class="try-label" aria-hidden="true">Try this:</span>
+              <button type="button" class="btn btn-quiet" data-try="past-limit-1">A learning rate just past the limit</button>
+            </div>
             <p class="map-result" id="p3-map1-result" aria-live="polite"></p>
             <p class="note map-message" id="p3-map1-message" hidden></p>
             <div class="map-legend" id="p3-map1-legend"></div>
@@ -1617,6 +1657,10 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
           </figure>
           <figure class="figure map-figure" id="p3-map2-figure">
             <h4 class="map-title" id="p3-map2-title"></h4>
+            <div class="try-this" role="group" aria-label="Try this on the second map">
+              <span class="try-label" aria-hidden="true">Try this:</span>
+              <button type="button" class="btn btn-quiet" data-try="past-limit-2">A learning rate just past the limit</button>
+            </div>
             <p class="map-result" id="p3-map2-result" aria-live="polite"></p>
             <p class="note map-message" id="p3-map2-message" hidden></p>
             <div class="map-legend" id="p3-map2-legend"></div>
@@ -1722,6 +1766,11 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
           <p class="hint" id="p4-hint"></p>
         </div>
         <div class="panel-output">
+          <div class="try-this" role="group" aria-label="Try this">
+            <span class="try-label" aria-hidden="true">Try this:</span>
+            <button type="button" class="btn btn-quiet" data-try="p4-one-neighbor">One neighbor</button>
+            <button type="button" class="btn btn-quiet" data-try="p4-largest-lambda">The largest <var>λ</var></button>
+          </div>
           <p class="tune-result" id="p4-result" aria-live="polite"></p>
           <p class="note" id="p4-edge" hidden></p>
           <div class="at-block">
@@ -2348,6 +2397,25 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
     </div>
 
     <div data-stability-panel="p7"></div>
+
+    <div class="panel" id="p7-calibration">
+      <div class="panel-head"><h3>Calibration on the holdout games</h3></div>
+      <figure class="figure">
+        <div id="p7-cal-legend"></div>
+        <div class="cal-panels">
+          <div><h4 class="mini-title" id="p7-cal-lpm-title"></h4><div id="p7-cal-lpm"></div></div>
+          <div><h4 class="mini-title" id="p7-cal-logit-title"></h4><div id="p7-cal-logit"></div></div>
+          <div><h4 class="mini-title" id="p7-cal-probit-title"></h4><div id="p7-cal-probit"></div></div>
+          <div><h4 class="mini-title" id="p7-cal-knn-title"></h4><div id="p7-cal-knn"></div></div>
+        </div>
+        <figcaption id="p7-cal-caption"></figcaption>
+      </figure>
+      <details class="more">
+        <summary>The bins as a table</summary>
+        <div class="table-wrap" role="region" aria-label="Calibration by bin" tabindex="0"><table class="mini-table cal-table" id="p7-cal-table"></table></div>
+      </details>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -2399,6 +2467,11 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
           <p class="hint" id="p8-hint"></p>
         </div>
         <div class="panel-output">
+          <div class="try-this" role="group" aria-label="Try this">
+            <span class="try-label" aria-hidden="true">Try this:</span>
+            <button type="button" class="btn btn-quiet" data-try="p8-one-neighbor">One neighbor</button>
+            <button type="button" class="btn btn-quiet" data-try="p8-largest-lambda">The largest <var>λ</var></button>
+          </div>
           <p class="tune-result" id="p8-result" aria-live="polite"></p>
           <p class="note" id="p8-edge" hidden></p>
           <div class="at-block">
@@ -2485,6 +2558,18 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
         <li>The fitted curves in Part 6 are flatter than the Elo formula, but the two are not the same quantity: Elo counts a draw as half a point, this model counts it as no win, and Lichess ratings are not Elo ratings.</li>
       </ul>
     </div>
+
+    <div class="panel" id="p9-selected">
+      <div class="panel-head">
+        <h3 id="p9-title">The selected models at the current settings</h3>
+        <button type="button" class="link-button" id="restore-all">Restore all defaults</button>
+      </div>
+      <div class="table-wrap" role="region" aria-labelledby="p9-title" tabindex="0">
+        <table class="stack-table live-table" role="table" id="p9-table" aria-labelledby="p9-title" aria-describedby="p9-caption"></table>
+      </div>
+      <p class="hint" id="p9-caption" aria-live="polite"></p>
+      <p class="status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -2517,7 +2602,8 @@ details.script pre code { padding: 0; background: none; font-size: inherit; }
 # --save writes this script's results in the format of results.json, so that
 # "python3 scripts/replication.py r.json" compares Python with R.
 # The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
-# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
+# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins, and
+# the worked example (Figure 1.4) is the first game of data/raw/acpl_raw_sample.csv.
 #
 # Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
 # Rows are numbered from 1 here and in the page's downloads.
@@ -2793,6 +2879,16 @@ mine$part1.distinct_values &lt;- lapply(acpl[columns], function(x) length(unique
 mine$part1.histograms &lt;- lapply(acpl[columns], function(x) { edges &lt;- bin_edges(x, full = TRUE); list(edges = edges, counts = bin_counts(x, edges)) })     # Figure 1.1
 mine$part1.clock_averages &lt;- lapply(acpl[c("base_seconds", "increment_seconds")], setting_averages, y = reg_y)
 for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
+
+# Figure 1.4: the first game of the raw sample. An evaluation follows each move, White's and Black's in turn, in pawns
+# from White's side; a forced mate ("#3", "#-3") counts as the cap. White's first move has no evaluation before it.
+movetext &lt;- read.csv(file.path(root, "data/raw/acpl_raw_sample.csv"), nrows = 1)$movetext
+evals &lt;- sapply(regmatches(movetext, gregexpr("(?&lt;=\\[%eval )\\S+?(?=\\])", movetext, perl = TRUE))[[1]], function(v)
+  if (startsWith(v, "#")) (if (startsWith(v, "#-")) -1000 else 1000) else max(-1000, min(1000, round(100 * as.numeric(v)))), USE.NAMES = FALSE)
+whites &lt;- seq(3, length(evals), by = 2); losses &lt;- pmax(0, evals[whites - 1] - evals[whites])
+mine$part1.example_game &lt;- list(row = 1, evaluations = evals, losses = losses, sum_of_losses = sum(losses), scored_moves = length(losses), moves_without_loss = sum(losses == 0), white_acpl = mean(losses))
+if (abs(mean(losses) - reg_y[1]) &gt; 1e-9) stop("The first game of data/raw/acpl_raw_sample.csv does not give the white_acpl of row 1 in data/clean/acpl.csv")
+say("  Row 1 worked (Figure 1.4): %d centipawns lost over %d scored moves = %.4f", sum(losses), length(losses), mean(losses))
 
 one_line &lt;- function(values, format) paste(ifelse(is.na(values), "none", sprintf(format, values)), collapse = ", ")
 say("  white_acpl by band of white_rating (Figure 1.3): %s", one_line(sapply(mine$part1.band_averages$white_rating, `[[`, "mean"), "%.2f"))
@@ -3072,6 +3168,18 @@ mine$part7.holdout_totals &lt;- lapply(mine$part7.holdout$confusion, function(cm
 # The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
 cut &lt;- list(lpm = at, logit = qlogis(at), probit = qnorm(at))
 mine$part7.region_cutoffs &lt;- lapply(c(lpm = "lpm", logit = "logit", probit = "probit"), function(m) if (is.finite(cut[[m]])) unname((cut[[m]] - line[[m]][1]) / line[[m]][2]) else NA)
+# The games sorted by prediction, a tie in row order, and cut into bins of equal count: each bin's range
+# and mean of the predictions, and the share of its games White won (Figure 7.6).
+cuts &lt;- (0:10 * length(hold)) %/% 10
+calibration &lt;- function(p) { sorted &lt;- order(p, hold); lapply(1:10, function(b) { i &lt;- sorted[(cuts[b] + 1):cuts[b + 1]]; won &lt;- cls_y[hold[i]]
+  list(lowest = p[i[1]], highest = p[tail(i, 1)], mean_prediction = mean(p[i]), white_wins = sum(won), share_white_won = mean(won)) }) }
+holdout_p &lt;- lapply(fits, function(f) unname(f$predict(hold)))
+mine$part7.calibration &lt;- list(games_per_bin = diff(cuts), standard_error_points = 100 * sqrt(0.25 / min(diff(cuts))), m4_distinct_predictions = length(unique(holdout_p$knn)), models = lapply(holdout_p, calibration))
+for (m in names(cls_models)) say("  Calibration, %-28s mean prediction: share White won  %s", cls_models[[m]], paste(sapply(mine$part7.calibration$models[[m]], function(b) sprintf("%.3f: %.3f", b$mean_prediction, b$share_white_won)), collapse = ", "))
+# Part 9's table: both tasks' selected models.
+picked &lt;- function(bench) Filter(function(r) r$id == bench$selected, bench$rows)[[1]]
+best3 &lt;- picked(mine$part3.benchmark); best7 &lt;- picked(mine$part7.benchmark)
+mine$part9.selected &lt;- list(regression = c(list(model = best3$id), best3[c("cv_rmse", "holdout_rmse")]), classification = c(list(model = best7$id), best7[c("cv_accuracy", "holdout_accuracy", "cv_auc", "holdout_auc")]))
 for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
 
 # ---------------------------------------------------------------- Part 8
@@ -3172,6 +3280,12 @@ say("  k-nearest neighbors last by cross-validated error: %d of 20 (text: always
 say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
 say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), unlist(quoted_cls$selected), collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
+# The page's "Try this" buttons go to seeds 384 and 386, where another model than seed 381's is selected.
+at_seed &lt;- function(quoted, seed) unlist(quoted$selected_by_seed)[seed - 380]
+seeds$regression_at_384 &lt;- at_seed(quoted_reg, 384); seeds$classification_at_386 &lt;- at_seed(quoted_cls, 386)
+buttons_agree &lt;- seeds$regression_at_384 != at_seed(quoted_reg, 381) &amp;&amp; seeds$classification_at_386 != at_seed(quoted_cls, 381)
+say("  The seeds of the \"Try this\" buttons: %s at 384 against %s at 381, and %s at 386 against %s at 381: %s", seeds$regression_at_384, at_seed(quoted_reg, 381), seeds$classification_at_386, at_seed(quoted_cls, 381),
+    if (buttons_agree) "another model is selected" else "the selected model DOES NOT CHANGE")
 mine$text.seeds_381_to_400 &lt;- seeds
 
 # Part 6's text also counts the clock settings, which the page doesn't compute.
@@ -3215,7 +3329,7 @@ numbers &lt;- function(value, path) {
   }
   if (is.numeric(value)) path
 }
-passed &lt;- seeds_agree &amp;&amp; clocks_agree
+passed &lt;- seeds_agree &amp;&amp; buttons_agree &amp;&amp; clocks_agree
 if (!is.null(page) &amp;&amp; !all(c("part3.stability", "part7.stability") %in% names(page$results))) cat("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.\n")
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")
@@ -3254,7 +3368,8 @@ Both files are optional and come from the buttons at the end of the page.
   "Rscript scripts/replication.R --save r.json" writes works too, and compares Python with R.
 The seed, training share and K come from these files, and are the page's defaults without them.
 The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
-data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
+data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins, and
+the worked example (Figure 1.4) is the first game of data/raw/acpl_raw_sample.csv.
 
 Needs numpy, pandas, scipy and scikit-learn. Every model is coded here by hand;
 scikit-learn only checks the penalized linear and logit fits (last section).
@@ -3262,6 +3377,7 @@ scikit-learn only checks the penalized linear and logit fits (last section).
 
 import json
 import math
+import re
 import sys
 from functools import cmp_to_key
 from pathlib import Path
@@ -3604,6 +3720,15 @@ MINE["part1.clock_averages"] = {c: setting_averages(acpl[c].to_numpy(float), reg
 for c, r in zip(columns, corr[0]):
     s = MINE["part1.summary"][c]
     print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
+# Figure 1.4: the first game of the raw sample. An evaluation follows each move, White's and Black's in turn, in pawns
+# from White's side; a forced mate ("#3", "#-3") counts as the cap. White's first move has no evaluation before it.
+movetext = pd.read_csv(ROOT / "data/raw/acpl_raw_sample.csv", usecols=["movetext"], nrows=1)["movetext"][0]
+evals = [(-1000 if v[1] == "-" else 1000) if v[0] == "#" else max(-1000, min(1000, round(100 * float(v)))) for v in re.findall(r"\[%eval (\S+?)\]", movetext)]
+losses = [max(0, evals[i - 1] - evals[i]) for i in range(2, len(evals), 2)]
+MINE["part1.example_game"] = {"row": 1, "evaluations": evals, "losses": losses, "sum_of_losses": sum(losses), "scored_moves": len(losses), "moves_without_loss": losses.count(0), "white_acpl": sum(losses) / len(losses)}
+if abs(sum(losses) / len(losses) - reg_y[0]) &gt; 1e-9:
+    sys.exit("The first game of data/raw/acpl_raw_sample.csv does not give the white_acpl of row 1 in data/clean/acpl.csv")
+print(f"  Row 1 worked (Figure 1.4): {sum(losses)} centipawns lost over {len(losses)} scored moves = {sum(losses) / len(losses):.4f}")
 print("  white_acpl by band of white_rating (Figure 1.3):", ", ".join("none" if b["mean"] is None else f"{b['mean']:.2f}" for b in MINE["part1.band_averages"]["white_rating"]))
 for c, a in MINE["part1.clock_averages"].items():
     print(f"  white_acpl by {c} (Figure 1.3, settings with 20 games or more):", ", ".join(f"{b['setting']:.0f}: {b['mean']:.2f}" for b in a["settings"] if b["n"] &gt;= 20))
@@ -3976,6 +4101,25 @@ cut = {"lpm": at, "logit": np.log(at / (1 - at)), "probit": ndtri(at)} if 0 &lt;
 MINE["part7.region_cutoffs"] = {m: (cut[m] - line[m][0]) / line[m][1] if m in cut else None for m in line}
 
 
+def calibration(p, rows, bins=10):
+    """The games sorted by prediction, a tie in row order, and cut into bins of equal count: each bin's
+    range and mean of the predictions, and the share of its games White won (Figure 7.6)."""
+    order, cuts = np.lexsort((rows, p)), [b * len(p) // bins for b in range(bins + 1)]
+    of = lambda i: {"lowest": p[i[0]], "highest": p[i[-1]], "mean_prediction": p[i].mean(), "white_wins": int(cls_y[rows[i]].sum()), "share_white_won": cls_y[rows[i]].mean()}
+    return [of(order[a:b]) for a, b in zip(cuts, cuts[1:])]
+
+
+per_bin = [(b + 1) * len(hold) // 10 - b * len(hold) // 10 for b in range(10)]
+MINE["part7.calibration"] = {"games_per_bin": per_bin, "standard_error_points": 100 * np.sqrt(0.25 / min(per_bin)), "m4_distinct_predictions": len(np.unique(preds["knn"])), "models": {m: calibration(p, hold) for m, p in preds.items()}}
+for m, bins in MINE["part7.calibration"]["models"].items():
+    print(f"  Calibration, {CLS_MODELS[m]:28s} mean prediction: share White won ", ", ".join(f"{b['mean_prediction']:.3f}: {b['share_white_won']:.3f}" for b in bins))
+
+# Part 9's table: both tasks' selected models.
+best3, best7 = (next(r for r in MINE[k]["rows"] if r["id"] == MINE[k]["selected"]) for k in ("part3.benchmark", "part7.benchmark"))
+MINE["part9.selected"] = {"regression": {"model": best3["id"], **{k: best3[k] for k in ("cv_rmse", "holdout_rmse")}},
+                          "classification": {"model": best7["id"], **{k: best7[k] for k in ("cv_accuracy", "holdout_accuracy", "cv_auc", "holdout_auc")}}}
+
+
 # ---------------------------------------------------------------- Part 8
 def cls_curve(grid, predict):
     """The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest)."""
@@ -4101,6 +4245,12 @@ print(f"  k-nearest neighbors last by cross-validated error: {last} of 20 (text:
 print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
 print(f"  {'agrees' if seeds_agree else 'DIFFERS from'} {'with ' if seeds_agree else ''}the text")
+# The page's "Try this" buttons go to seeds 384 and 386, where another model than seed 381's is selected.
+by_seed = {task: dict(zip(range(381, 401), q["selected_by_seed"])) for task, q in quoted.items()}
+SEEDS |= {"regression_at_384": by_seed["regression"][384], "classification_at_386": by_seed["classification"][386]}
+buttons_agree = SEEDS["regression_at_384"] != by_seed["regression"][381] and SEEDS["classification_at_386"] != by_seed["classification"][381]
+print(f"  The seeds of the \"Try this\" buttons: {SEEDS['regression_at_384']} at 384 against {by_seed['regression'][381]} at 381, and {SEEDS['classification_at_386']} at 386 against {by_seed['classification'][381]} at 381: "
+      f"{'another model is selected' if buttons_agree else 'the selected model DOES NOT CHANGE'}")
 MINE["text.seeds_381_to_400"] = SEEDS
 
 # Part 6's text also counts the clock settings, which the page doesn't compute.
@@ -4176,7 +4326,7 @@ def numbers(value, path):
     return [path] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
 
 
-passed = sklearn_agrees and seeds_agree and clocks_agree
+passed = sklearn_agrees and seeds_agree and buttons_agree and clocks_agree
 if PAGE and not all(k in PAGE["results"] for k in ("part3.stability", "part7.stability")):
     print("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.")
 if PAGE:
@@ -4215,7 +4365,7 @@ sys.exit(0 if passed else 1)
 </footer>
 
 <script id="embedded-data">
-/* BEGIN EMBEDDED DATA: written by scripts/embed_data.py from data/clean/ and data/raw/games_raw_sample.csv. Do not edit by hand. */
+/* BEGIN EMBEDDED DATA: written by scripts/embed_data.py from data/clean/, data/raw/games_raw_sample.csv and row 1 of data/raw/acpl_raw_sample.csv. Do not edit by hand. */
 const ACPL = {
   file: "data/clean/acpl.csv",
   columns: ["white_acpl", "white_rating", "black_rating", "n_moves", "base_seconds", "increment_seconds", "time_class"],
@@ -8229,6 +8379,7 @@ const GAMES = {
   ]
 };
 const GAMES_OUTCOMES = { file: "data/raw/games_raw_sample.csv", counts: {"1-0": 971, "0-1": 946, "1/2-1/2": 83} };
+const EXAMPLE_GAME = { file: "data/raw/acpl_raw_sample.csv", row: 1, moves: [["e4", "0.18"], ["e5", "0.22"], ["Nf3", "0.13"], ["Nc6", "0.21"], ["Nc3", "0.06"], ["Nf6", "0.07"], ["d4", "0.06"], ["Bb4", "0.28"], ["d5", "0.0"], ["Bxc3+", "0.52"], ["bxc3", "0.41"], ["Na5", "0.28"], ["Nxe5", "0.21"], ["Nxe4", "2.53"], ["Qf3", "0.58"], ["Nf6", "0.49"], ["Bg5", "0.43"], ["O-O", "0.91"], ["Bd3", "-2.5"], ["d6", "0.61"], ["Ng4", "-3.97"], ["Bxg4", "-3.96"], ["Bxf6", "-4.11"], ["Bxf3", "-2.36"], ["Bxd8", "-2.45"], ["Bxg2", "-2.3"], ["Rg1", "-2.36"], ["Raxd8", "-2.22"], ["Rxg2", "-2.28"], ["Rde8+", "-2.09"], ["Be2", "-3.7"], ["Re5", "-3.89"], ["c4", "-4.64"], ["Nxc4", "-4.41"], ["Kf1", "-4.89"], ["Nd2+", "-4.93"], ["Ke1", "-4.85"], ["Nf3+", "-4.86"], ["Kf1", "-4.77"], ["Nd4", "-4.33"], ["Bg4", "-4.75"], ["Nxc2", "-4.72"], ["Rb1", "-4.68"], ["Rfe8", "-4.54"], ["f4", "-4.99"], ["Rxd5", "0.87"], ["Rxc2", "0.84"], ["c5", "1.75"], ["Rxb7", "2.07"], ["Rd4", "2.14"], ["Bd7", "2.18"], ["Rxf4+", "2.23"], ["Kg2", "1.57"], ["Ra8", "1.36"], ["Bc6", "1.26"], ["g6", "2.0"], ["Rb3", "0.05"], ["Re8", "5.57"], ["Bxe8", "5.55"]] };
 /* END EMBEDDED DATA */
 </script>
 
@@ -8588,6 +8739,7 @@ function clearBusy(panel, key) {
 function showDownloadWait() {
   document.getElementById("download-results").disabled = busyPanels.size > 0;
   document.getElementById("download-wait").hidden = busyPanels.size === 0;
+  document.dispatchEvent(new Event("busychange"));
 }
 
 // Slow work (design decision 6): mark the panel busy, let the message paint, then work.
@@ -8731,7 +8883,8 @@ function fingerprint(text) {
    mountChart(el, "xy", { x, y, layers, aria }) draws layers directly: a line layer may carry
    startLabel, a label on the line at its first point (its box edged in the line's color), and a polygons layer fills shapes,
    items: [{ points: [[x, y], …], cls }].
-   x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt }. aria describes the
+   x and y are axis specs: { label, domain, ticks, format, zero, nice, breakAt, chars }, with chars on y the
+   room for its labels, in characters, so charts under each other line up. aria describes the
    chart for screen readers and is required. link names a group of charts of the same games, whose
    points carry row; a line layer with a key can move (moveLine, tweenLines). legendHTML(items) writes the HTML legend, and
    setCaption(el, html, keep) a caption of two sentences with the rest under "Details". */
@@ -8910,7 +9063,7 @@ function renderXY(spec, W, id) {
     top: 12 + (spec.y.label ? 22 : 0),
     right: endLabels.length ? 16 + Math.max(...endLabels.map(L => L.label.length)) * CHART.charW : 16,
     bottom: 28 + (spec.x.label ? 22 : 0),
-    left: 12 + Math.max(2, ...yLabels.map(s => s.length)) * CHART.charW,
+    left: 12 + Math.max(spec.y.chars || 2, ...yLabels.map(s => s.length)) * CHART.charW,
   };
   const x = scaleLinear(xd, [m.left, W - m.right]), y = scaleLinear(yd, [H - m.bottom, m.top]);
   const clip = `chart-clip-${id}`;
@@ -9417,6 +9570,7 @@ function makePlayer(host, { name, ms, at, last, go: move, home = last, step = fa
     live.forEach(el => el.setAttribute("aria-live", "polite"));
     show();
     ended();
+    host.dispatchEvent(new Event("change", { bubbles: true }));      // the control it moved has a new value: the page address follows
   }
   function tick() {
     if (!playing) return;
@@ -10000,6 +10154,43 @@ reportResults("part1.band_averages", Object.fromEntries(ACPL_NUM_INPUTS.map(name
   draw();
 })();
 
+/* One row, worked: the first game of the published raw sample, from its evaluations to its white_acpl,
+   by the scoring rules under the variable table (codebook.md). */
+(function () {
+  const $ = id => document.getElementById(`p1-ex-${id}`), CAP = 1000;
+  // An evaluation as Lichess writes it, in pawns or as a forced mate ("#3", "#-3"), in capped centipawns.
+  const centipawns = text => (text[0] === "#" ? (text[1] === "-" ? -CAP : CAP) : Math.max(-CAP, Math.min(CAP, Math.round(100 * Number(text)))));
+  const half = EXAMPLE_GAME.moves.map(([san, text], i) => ({ san, white: i % 2 === 0, move: Math.floor(i / 2) + 1, at: 1 + i / 2, cp: centipawns(text) }));    // Black's reply sits half a move later
+  half.forEach((h, i) => { h.before = i ? half[i - 1].cp : null; if (h.white && i) h.loss = Math.max(0, h.before - h.cp); });
+  const scored = half.filter(h => h.loss !== undefined), sum = scored.reduce((s, h) => s + h.loss, 0), acpl = sum / scored.length;
+  const row = EXAMPLE_GAME.row - 1, col = name => P1.cols[name][row], most = scored.reduce((a, b) => (b.loss > a.loss ? b : a)), none = scored.filter(h => h.loss === 0).length, moves = half.at(-1).move;
+  if (Math.abs(acpl - col(ACPL_OUTPUT)) > 1e-9) console.error(`Row ${row + 1}: the worked example gives ${acpl}, the data ${col(ACPL_OUTPUT)}`);
+  reportResults("part1.example_game", { row: row + 1, evaluations: half.map(h => h.cp), losses: scored.map(h => h.loss), sum_of_losses: sum, scored_moves: scored.length, moves_without_loss: none, white_acpl: acpl });      // Figure 1.4
+  const tip = h => `${h.move}${h.white ? "." : "..."} ${h.san} (${h.white ? "White" : "Black"})\n` + (h.before === null ? `Evaluation after it: ${fmtInt(h.cp)}\nNot scored: no evaluation comes before it`
+    : `Evaluation: ${fmtInt(h.before)} before, ${fmtInt(h.cp)} after${h.white ? `\nLoss: ${fmtInt(h.loss)}` : ""}`);
+  const x = { domain: [0.4, moves + 0.9], ticks: [1, ...Array.from({ length: Math.floor(moves / 5) }, (_, k) => 5 * (k + 1))], format: v => String(v), nice: false };
+  const bars = (y0, y1) => scored.filter(h => h.loss).map(h => ({ x0: h.at - 0.3, x1: h.at + 0.3, y0: y0(h), y1: y1(h), cls: "bar-all", tip: tip(h) }));
+  mountChart($("eval"), "xy", {
+    x, y: { label: "Centipawns", format: fmtInt, chars: 6, domain: niceDomain(...extentOf(half.map(h => h.cp)), 6), nice: false }, height: W => Math.round(Math.min(300, Math.max(220, W * 0.32))),
+    layers: [{ type: "rects", items: bars(h => h.cp, h => h.before) }, { type: "hline", y: 0, cls: "ref-line", tip: "0: neither side is ahead" },
+      { type: "line", cls: "line", points: half.map(h => [h.at, h.cp]) }, { type: "points", cls: "hit", r: 6, items: half.map(h => ({ x: h.at, y: h.cp, tip: tip(h) })) }],
+    aria: `Line of the engine's evaluation after each of the game's ${half.length} moves, from White's side, between ${fmtInt(Math.min(...half.map(h => h.cp)))} and ${fmtInt(Math.max(...half.map(h => h.cp)))} centipawns. The table below gives the values.`,
+  });
+  mountChart($("loss"), "xy", {
+    x: { ...x, label: "Move number" }, y: { label: "Centipawns", format: fmtInt, chars: 6, zero: true, domain: niceDomain(0, 1.12 * most.loss, 3), nice: false }, height: W => Math.round(Math.min(220, Math.max(190, W * 0.22))),
+    layers: [{ type: "rects", items: bars(() => 0, h => h.loss) }, { type: "text", items: [{ x: most.at, y: most.loss + 0.03 * most.loss, text: `${most.move}. ${most.san}: ${fmtInt(most.loss)}`, anchor: "middle" }] }],
+    aria: `Bars of the loss on each White move from the second to the last: ${scored.length} moves, the largest loss ${fmtInt(most.loss)} on move ${most.move}, and ${none} moves without a loss. They sum to ${fmtInt(sum)}.`,
+  });
+  $("legend").innerHTML = legendHTML([{ key: "line", label: "Evaluation" }, { key: "bar", label: "Loss on a White move" }, { key: "line", dash: true, label: "0: neither side is ahead" }]);
+  $("sum").innerHTML = `<strong>${fmtInt(sum)} centipawns lost ÷ ${scored.length} scored moves = ${fmtNum(acpl, 2)}</strong>, this game's white_acpl.`;
+  setCaption($("caption"), `<span class="fig-num">Figure 1.4.</span> Row ${row + 1} of the data worked through: a ${fmtAuto(col("base_seconds") / 60)}+${col("increment_seconds")} ${esc(col("time_class"))} game of ${moves} moves, White rated ${fmtValue(col("white_rating"))} and Black ${fmtValue(col("black_rating"))}. ` +
+    "Each gray bar is how far one White move lowered the evaluation: where it happened in the upper chart, and measured from 0 in the lower one. " +
+    `White's first move is not scored, because no evaluation comes before it. The evaluation did not fall on ${none} of the ${scored.length} scored moves, so they have a loss of 0 and no bar. Hover over a move for its evaluation.`);
+  $("table").innerHTML = '<thead><tr><th scope="col">Move</th><th scope="col">White played</th><th scope="col" class="num">Evaluation before</th><th scope="col" class="num">Evaluation after</th><th scope="col" class="num">Loss</th></tr></thead><tbody>' +
+    half.filter(h => h.white).map(h => `<tr><th scope="row">${h.move}</th><td>${esc(h.san)}</td><td class="num">${h.before === null ? "none" : fmtInt(h.before)}</td><td class="num">${fmtInt(h.cp)}</td><td class="num">${h.loss === undefined ? "none" : fmtInt(h.loss)}</td></tr>`).join("") +
+    `</tbody><tfoot><tr><th scope="row" colspan="4">Sum of the ${scored.length} losses</th><td class="num">${fmtInt(sum)}</td></tr></tfoot>`;
+})();
+
 /* ---------- Partitions ----------
    Parts 3–4 share the regression partition and Parts 7–8 the classification partition
    (design decision 1). Each has a seed, a lock-seed checkbox that starts unchecked, a
@@ -10045,6 +10236,10 @@ function partitionPanelHTML(task) {
       <div class="field">
         <button type="button" class="btn" id="${p}-repartition">Re-partition data</button>
       </div>
+    </div>
+    <div class="try-this" role="group" aria-label="Try this">
+      <span class="try-label" aria-hidden="true">Try this:</span>
+      <button type="button" class="btn btn-quiet" data-try="${p}-other-model" data-needs-seed="${task}">A seed where the selected model changes</button>
     </div>
     <p class="hint" id="${p}-seed-hint">Re-partition data moves to the next seed. Lock seed holds the current seed: the seed field and the button stay disabled until you uncheck it.</p>
     <p class="partition-summary" id="${p}-summary" aria-live="polite"></p>
@@ -10095,7 +10290,7 @@ function setupPartitionPanel(task) {
     share.setAttribute("aria-valuetext", `${s.sharePct}%`);
     k.value = String(s.k);
     seed.disabled = again.disabled = s.locked;
-    for (const b of document.querySelectorAll(`[data-repartition="${task}"]`)) b.disabled = s.locked;
+    for (const b of document.querySelectorAll(`[data-repartition="${task}"], [data-needs-seed="${task}"]`)) b.disabled = s.locked;
     for (const el of document.querySelectorAll(`[data-seed-of="${task}"]`)) el.textContent = String(s.seed);
   }
   function apply(changes) {
@@ -10726,7 +10921,7 @@ function* benchmarkRegression(part, settings) {
 
   onPartitionChange("regression", () => recompute());
   onRegSettingsChange(() => recompute());
-  showControls();
+  showControls(); renderPredicted(null);
   window.P3_READY = recompute({ now: true });
 })();
 
@@ -11344,6 +11539,7 @@ const LAMBDA_AXIS = Object.freeze({ label: "Penalty weight λ (log scale)", doma
     lambdaSlider.setAttribute("aria-valuetext", `λ = ${fmtLambda(lam)}${pen ? scores : ""}`);
     knotSlider.setAttribute("aria-valuetext", `${settingLabel("spline", KNOT_GRID[state.knotIndex])}${state.model === "spline" ? scores : ""}`);
     kSlider.setAttribute("aria-valuetext", `k = ${K_GRID[state.kIndex]}${state.model === "knn" ? scores : ""}`);
+    $("p4-zoom").checked = state.zoom;
     if (tuned) $("p4-model-polynomial-label").textContent = `Optimal polynomial (degree ${tuned.degree})`;
   }
 
@@ -12678,6 +12874,17 @@ function rocOf(pred, rows) {
   return pts;
 }
 
+// Calibration: the games sorted by p̂ and cut into bins of equal count, with each bin's mean p̂ and the
+// share of its games White won. rows are in row order, so games with the same p̂ stay in that order.
+const CALIBRATION_BINS = 10;
+function calibrationOf(pred, rows) {
+  const order = Array.from(pred.keys()).sort((a, b) => pred[a] - pred[b] || a - b), n = order.length, cut = b => Math.floor((b * n) / CALIBRATION_BINS);
+  return Array.from({ length: CALIBRATION_BINS }, (_, b) => {
+    const bin = order.slice(cut(b), cut(b + 1)), wins = bin.reduce((s, i) => s + CLS_Y[rows[i]], 0);
+    return { games: bin.length, lowest: pred[bin[0]], highest: pred[bin.at(-1)], mean: mean(bin.map(i => pred[i])), wins, share: wins / bin.length };
+  });
+}
+
 // Final fits on the training rows; K-fold cross-validation on the partition's folds, with the
 // cross-validated accuracy the mean of the fold accuracies and the cross-validated AUC that of
 // the pooled out-of-fold predictions (design decision 8); and the holdout metrics. The holdout
@@ -12721,6 +12928,7 @@ function* benchmarkClassification(part, settings) {
     r.hoAcc = accuracyOf(r.hoPred, part.holdout, t);
     r.hoAUC = aucOf(r.hoPred, part.holdout);
     r.roc = rocOf(r.hoPred, part.holdout);
+    r.calibration = calibrationOf(r.hoPred, part.holdout);
   }
   const rank = key => [...rows].sort((a, b) => b[key] - a[key] || a.num - b.num);
   return { part, settings: { ...settings }, rows, best, near, selected, byAcc: rank("score"), byAUC: rank("cvAUC"), unconverged };
@@ -12998,11 +13206,11 @@ function boundaryPath(g, id, t, box) {
   function renderRegions(b) { for (const _ of renderRegionsInTurn(b)); }
   // The four maps one by one, with a pause after each for a sliced run.
   function* renderRegionsInTurn(b) {
-    if (!b) return;
-    const { part, rows, maps, typ, box } = b, t = hoState.threshold;
     $("p7-show-train").checked = regState.train;
     $("p7-show-holdout").checked = regState.holdout;
     for (const el of document.querySelectorAll('input[name="p7-color"]')) el.checked = el.value === regState.color;
+    if (!b) return;
+    const { part, rows, maps, typ, box } = b, t = hoState.threshold;
     const byClass = regState.color === "class";                // Part 5's class colors; the shape still tells the partition
     const cols = P5.cols, x = cols[RD], yv = cols[AVG];
     const gameText = i => `${RD}: ${fmtValue(x[i])}, ${AVG}: ${fmtValue(yv[i])}\nclock ${clockText({ base_seconds: cols.base_seconds[i], increment_seconds: cols.increment_seconds[i] })}, ${cols.time_class[i]}`;
@@ -13052,10 +13260,10 @@ function boundaryPath(g, id, t, box) {
   const bdState = { ...BD_DEFAULTS };
   let bdColor = "partition";
   function renderBoundaries(b, mark = () => "") {
+    for (const id of Object.keys(bdState)) $(`p7-bd-${id}`).checked = bdState[id];
+    for (const el of document.querySelectorAll('input[name="p7-bd-color"]')) el.checked = el.value === bdColor;
     if (!b) return;
     const { part, rows, maps, typ, box } = b, t = hoState.threshold, cols = P5.cols;
-    for (const r of rows) $(`p7-bd-${r.id}`).checked = bdState[r.id];
-    for (const el of document.querySelectorAll('input[name="p7-bd-color"]')) el.checked = el.value === bdColor;
     const byClass = bdColor === "class";
     const point = train => i => ({ row: i, x: cols[RD][i], y: cols[AVG][i], shape: train ? "circle" : "triangle", cls: gameClass(byClass, train, CLS_Y[i] === 1) + mark(i),
       tip: `Row ${i + 1}, ${train ? `training (fold ${part.foldOf[i] + 1})` : "holdout"}: ${CLS_Y[i] === 1 ? "White wins" : "any other result"}\n${RD}: ${fmtValue(cols[RD][i])}, ${AVG}: ${fmtValue(cols[AVG][i])}` });
@@ -13078,8 +13286,35 @@ function boundaryPath(g, id, t, box) {
       `M4's boundary has many pieces, because it depends on which games are nearby; it follows the ${REGION_GRID.nx} × ${REGION_GRID.ny} grid of Figure 7.3. Lines that nearly coincide hide each other: untick a model to see the one beneath. Hovering over a game marks the same game in the maps of Figure 7.3.`);
   }
 
+  /* Figure 7.6: calibration on the holdout games, one chart per model on the same scales */
+  const calibrationFacts = b => ({ perBin: b.rows[0].calibration.map(c => c.games), error: 100 * Math.sqrt(0.25 / Math.min(...b.rows[0].calibration.map(c => c.games))), distinct: new Set(b.rows[3].hoPred).size });
+  function renderCalibration(b) {
+    const { rows } = b, facts = calibrationFacts(b), [few, many] = extentOf(facts.perBin), each = few === many ? fmtInt(few) : `${fmtInt(few)} or ${fmtInt(many)}`;
+    const domain = niceDomain(...extentOf(rows.flatMap(r => r.calibration.flatMap(c => [c.mean, c.share]))), 5), ticks = tickValues(...domain, 5).values, axis = label => ({ label, domain, ticks, nice: false });
+    for (const r of rows) {
+      $(`p7-cal-${r.id}-title`).textContent = r.label;
+      mountChart($(`p7-cal-${r.id}`), "xy", {
+        x: axis("Mean predicted probability"), y: axis("Share White won"), height: W => Math.round(Math.min(440, W + 32)),
+        layers: [{ type: "line", points: domain.map(v => [v, v]), cls: "ref-line" }, { type: "line", cls: "line", color: `var(--model-${r.num})`, markers: true, points: r.calibration.map(c => [c.mean, c.share]),
+          tip: (vx, vy) => { const k = r.calibration.findIndex(c => c.mean === vx && c.share === vy), c = r.calibration[k]; return `${r.short}, bin ${k + 1} of ${CALIBRATION_BINS}\nPredicted probability ${a3(c.lowest)} to ${a3(c.highest)}, mean ${a3(c.mean)}\nWhite won ${fmtInt(c.wins)} of ${fmtInt(c.games)} (${a3(c.share)})`; } }],
+        aria: `Calibration of ${r.label} on the holdout games: share White won against mean predicted probability in ${CALIBRATION_BINS} bins, with the 45-degree line. ${r.calibration.map(c => `${fmtNum(c.mean, 2)}: ${fmtNum(c.share, 2)}`).join(", ")}.`,
+      });
+    }
+    $("p7-cal-legend").innerHTML = legendHTML([{ key: "marker", color: "var(--ink-2)", label: `One of ${CALIBRATION_BINS} bins of ${each} games` }, { key: "line", dash: true, label: "45-degree line: White won as often as predicted" }]);
+    setCaption($("p7-cal-caption"), `<span class="fig-num">Figure 7.6.</span> The ${fmtInt(b.part.holdout.length)} holdout games sorted by each model's predicted probability and cut into ${CALIBRATION_BINS} bins of ${each} games: the share White won in each bin against the bin's mean prediction. ` +
+      `Games with the same prediction are kept in row order and can fall on both sides of a cut; this matters for M4, whose predictions take only ${facts.distinct} different values here. ` +
+      `A point above the dashed line is a bin where White won more often than predicted. With ${few === many ? "" : "about "}${fmtInt(few)} games in a bin, a share near one half has a standard error of about ${fmtNum(facts.error, 1)} percentage points, so chance alone puts many points off the line. ` +
+      "The four charts have the same scales. Hover over a point for its bin.");
+    $("p7-cal-table").innerHTML = `<thead><tr><th scope="col" rowspan="2">Bin</th>${rows.map(r => `<th scope="colgroup" colspan="2" class="group-head group-start">${esc(r.label)}</th>`).join("")}</tr>` +
+      `<tr>${rows.map(() => '<th scope="col" class="num group-start">Mean prediction</th><th scope="col" class="num">Share White won</th>').join("")}</tr></thead><tbody>` +
+      facts.perBin.map((_, k) => `<tr><th scope="row">${k + 1}</th>${rows.map(r => { const c = r.calibration[k]; return `<td class="num group-start">${a3(c.mean)}</td><td class="num">${a3(c.share)}</td>`; }).join("")}</tr>`).join("") + "</tbody>";
+  }
+
   function report(b) {
     const { part, rows, best, near, selected } = b;
+    const facts = calibrationFacts(b);
+    reportResults("part7.calibration", { bins: CALIBRATION_BINS, games_per_bin: facts.perBin, standard_error_points: facts.error, m4_distinct_predictions: facts.distinct,                     // Figure 7.6
+      models: Object.fromEntries(rows.map(r => [r.id, r.calibration.map(c => ({ lowest: c.lowest, highest: c.highest, mean_prediction: c.mean, white_wins: c.wins, share_white_won: c.share }))])) });
     reportResults("part7.benchmark", {
       settings: { seed: part.seed, train_share: part.sharePct / 100, k_folds: part.K, leave_one_out: part.k === "n", knn_k: b.settings.k, threshold: b.settings.threshold },
       metrics: "accuracy: share predicted correctly, White win when p >= threshold; AUC: Mann-Whitney, ties half; CV accuracy = mean of the K fold accuracies; CV AUC = AUC of the pooled out-of-fold predictions",
@@ -13153,7 +13388,7 @@ function boundaryPath(g, id, t, box) {
     regionFrame = requestAnimationFrame(() => { regionFrame = 0; renderRegions(last); renderBoundaries(last); });
   }
 
-  const runner = makeRunner([benchPanel, hoPanel, regPanel, bdPanel]);
+  const runner = makeRunner([benchPanel, hoPanel, regPanel, bdPanel, document.getElementById("p7-calibration")]);
   const busyText = part => `Estimating the four models ${part.k === "n"
     ? `${fmtInt(part.K + 1)} times for leave-one-out cross-validation`
     : `on ${part.K} folds and the full training partition`}…`;
@@ -13169,7 +13404,7 @@ function boundaryPath(g, id, t, box) {
         yield drawing;
         last = { ...b, typ, box, maps: regionModels(fits, typ, box) };
         yield drawing;
-        renderTable(last); renderBars(last); renderHoldout();
+        renderTable(last); renderBars(last); renderHoldout(); renderCalibration(last);
         yield drawing;
         yield* renderRegionsInTurn(last);
         showPartitionChange($("p7-bd-chart"), before, last.part, mark => renderBoundaries(last, mark)); report(last);
@@ -13204,7 +13439,7 @@ function boundaryPath(g, id, t, box) {
   $("p7-bd-restore").addEventListener("click", () => { Object.assign(bdState, BD_DEFAULTS); bdColor = "partition"; renderBoundaries(last); });
 
   onPartitionChange("classification", () => recompute());
-  showHoControls();
+  showHoControls(); renderRegions(null); renderBoundaries(null);
   window.P7_READY = recompute({ now: true });
 })();
 
@@ -13648,6 +13883,7 @@ function* tuneClassification(part, threshold) {
     $("p8-k-field").hidden = pen;
     lambdaSlider.value = state.lambdaIndex;
     kSlider.value = state.kIndex;
+    $("p8-zoom").checked = state.zoom;
     const lam = LAMBDA_GRID[state.lambdaIndex], k = CLS_K_GRID[state.kIndex];
     lambdaOut.textContent = fmtLambda(lam);
     kOut.textContent = String(k);
@@ -14041,6 +14277,208 @@ function* tuneClassification(part, threshold) {
     try { window.P8_READY = request(b, opts); }
     catch (err) { setStatus(tunePanel, err.message, "error"); console.error(err); }
   });
+})();
+
+/* ---------- Part 9: the selected models at the current settings ----------
+   A copy of the selected rows of Parts 3 and 7, beside the closing text, which quotes the defaults. */
+
+(function () {
+  const $ = id => document.getElementById(id), panel = $("p9-selected"), latest = {};
+  const PART = { regression: "Part 3", classification: "Part 7" }, pct = v => `${fmtNum(100 * v, 2)}%`;
+  const wait = task => markBusy(panel, task, `Waiting for the ${PART[task]} benchmark…`);
+  const atDefaults = b => b.part.seed === PARTITION_DEFAULTS.seed && b.part.sharePct === PARTITION_DEFAULTS.sharePct && b.part.k === PARTITION_DEFAULTS.k;
+  const settingsText = b => `Seed ${b.part.seed}, ${b.part.sharePct}% training, ${b.part.k === "n" ? "leave-one-out" : `K\u00a0=\u00a0${b.part.K}`}`;
+
+  function render() {
+    const { regression: r, classification: c } = latest;
+    if (!r || !c) return;
+    const knots = `${r.settings.knots} interior knot${r.settings.knots === 1 ? "" : "s"}`;
+    const rows = [
+      ["Regression", r.selected.label, "RMSE, centipawns", fmtNum(r.selected.cv, 2), fmtNum(r.selected.holdout, 2), `${settingsText(r)}, ${knots}`],
+      ["Classification", c.selected.label, "Accuracy", pct(c.selected.cvAcc), pct(c.selected.hoAcc), settingsText(c)],
+      ["Classification", c.selected.label, "AUC", fmtNum(c.selected.cvAUC, 3), fmtNum(c.selected.hoAUC, 3), settingsText(c)],
+    ];
+    const heads = ["Task", "Selected model", "Measure", "Cross-validated", "Holdout", "Settings"], num = j => (j === 3 || j === 4 ? ' class="num"' : "");
+    $("p9-table").innerHTML = `<thead role="rowgroup"><tr role="row">${heads.map((h, j) => `<th scope="col" role="columnheader"${num(j)}>${h}</th>`).join("")}</tr></thead><tbody role="rowgroup">` +
+      rows.map(v => `<tr role="row">${v.map((t, j) => (j ? `<td role="cell"${num(j)} data-label="${heads[j]}">${esc(t)}</td>` : `<th scope="row" role="rowheader">${esc(t)}</th>`)).join("")}</tr>`).join("") + "</tbody>";
+    const same = atDefaults(r) && atDefaults(c) && r.settings.knots === REG_DEFAULTS.knots;
+    $("p9-caption").textContent = `The models the selection rules pick in Parts 3 and 7, before tuning. The text above describes the default settings: seed ${PARTITION_DEFAULTS.seed}, a ${PARTITION_DEFAULTS.sharePct}% training share and K = ${PARTITION_DEFAULTS.k} for both tasks, and ${REG_DEFAULTS.knots} interior spline knots. ` +
+      (same ? "The table shows those settings now." : "The settings have been changed, so this table can differ from the text.") + " The page address keeps every setting you change: copy it to share this view.";
+    reportResults("part9.selected", {
+      regression: { model: r.selected.id, cv_rmse: r.selected.cv, holdout_rmse: r.selected.holdout },
+      classification: { model: c.selected.id, cv_accuracy: c.selected.cvAcc, holdout_accuracy: c.selected.hoAcc, cv_auc: c.selected.cvAUC, holdout_auc: c.selected.hoAUC },
+    });
+  }
+  const show = task => b => { latest[task] = b; render(); clearBusy(panel, task); };
+  onRegBenchmark(show("regression")); onClsBenchmark(show("classification"));
+  for (const task of Object.keys(PART)) { onPartitionChange(task, () => wait(task)); wait(task); }
+  onRegSettingsChange(() => wait("regression"));
+})();
+
+/* ---------- The settings in the page address, and "Try this" ----------
+   The part of the address after # keeps every setting that is not at its default, so a view can be
+   shared: #part-8&p8-model=knn&p8-k=1. Only that part changes, so nothing is requested, and it works
+   when the file is opened from disk. Each name is the control's id, or a radio group's name. Reading an address and the
+   "Try this" buttons only set controls, as a reader would (setControl). */
+
+(function () {
+  const $ = id => document.getElementById(id);
+  // Sliders that step through a grid are written as the value they stand for. They rest at the tuned
+  // value, so that is their default.
+  const GRIDS = { "p4-lambda": LAMBDA_GRID, "p4-knots": KNOT_GRID, "p4-k": K_GRID, "p8-lambda": LAMBDA_GRID, "p8-k": CLS_K_GRID };
+  const chosen = name => document.querySelector(`input[name="${name}"]:checked`)?.value ?? null;
+  const tunedCurve = p => { const T = RESULTS[p === "p4" ? "part4.tuning" : "part8.tuning"], m = T?.[chosen(`${p}-model`)]; return m?.[chosen(`${p}-penalty`)] ?? m; };
+  // The threshold has a second slider that shows the same value, and the list of curves needs a run.
+  const LEFT_OUT = ["p7-reg-threshold", "p3-st-curve"];
+
+  const controls = new Map();                           // name → { el, panel, read, fallback }, in page order
+  for (const el of document.querySelectorAll(".panel input[id], .panel select[id]")) {
+    const name = el.type === "radio" ? el.name : el.id, panel = el.closest(".panel").id, grid = GRIDS[name];
+    if (LEFT_OUT.includes(name) || controls.has(name)) continue;
+    const c = { el, panel, grid };
+    c.read = el.type === "radio" ? () => chosen(name) : el.type === "checkbox" ? () => (el.checked ? "1" : "0")
+      : grid ? () => (el.closest(".field").hidden || !settled(panel) ? null : fmtLambda(grid[Number(el.value)])) : () => el.value;
+    const start = grid ? null : c.read();
+    c.fallback = grid ? () => fmtLambda(tunedCurve(name.slice(0, 2)).tuned_value) : name === "p7-model" ? () => RESULTS["part7.benchmark"]?.selected ?? null : () => start;
+    controls.set(name, c);
+  }
+
+  // Give a control a value, written as in the address, and let its panel respond. A value the control cannot take is ignored.
+  function setControl(name, text) {
+    const c = controls.get(name);
+    if (!c) return;
+    let { el } = c, value = String(text), type = "change";
+    if (el.type === "radio") {
+      el = Array.from(document.getElementsByName(name)).find(r => r.value === value);
+      if (!el || el.checked) return;
+      el.checked = true;
+    } else if (el.type === "checkbox") {
+      if (!["0", "1"].includes(value) || el.checked === (value === "1")) return;
+      el.checked = value === "1";
+    } else {
+      if (c.grid) value = String(c.grid.findIndex(v => fmtLambda(v) === value));
+      const before = el.value;
+      if (el.tagName === "SELECT" ? !Array.from(el.options).some(o => o.value === value) : value.trim() === "" || !Number.isFinite(Number(value))) return;
+      if (value === before) return;
+      el.value = value;
+      if (el.type === "range") { type = "input"; if (Number(el.value) !== Number(value)) { el.value = before; return; } }       // outside the slider's range, or between its steps
+    }
+    el.dispatchEvent(new Event(type, { bubbles: true }));
+  }
+
+  // The tuning panels take a setting only once their results are in, because new results put their
+  // sliders back at the tuned values. Until then the settings wait here.
+  const RESULT_OF = { "p3-search": "part3.gradient_descent", "p4-tune": "part4.tuning", "p8-tune": "part8.tuning" };
+  const waiting = new Map();                            // panel → { run, settings }
+  function settled(panel) { return !RESULT_OF[panel] || (RESULTS[RESULT_OF[panel]] !== undefined && !busyPanels.has($(panel))); }
+  const whenSettled = (panel, job) => { if (settled(panel)) job.run(); else waiting.set(panel, job); };
+  function apply(settings) {
+    const later = new Map();
+    for (const name of controls.keys()) {               // in page order: a seed before its lock, a model before its slider
+      if (!settings.has(name)) continue;
+      const { panel } = controls.get(name);
+      if (panel === "p4-tune" || panel === "p8-tune") later.set(panel, (later.get(panel) || new Map()).set(name, settings.get(name)));
+      else setControl(name, settings.get(name));
+    }
+    for (const [panel, list] of later) whenSettled(panel, { settings: list, run: () => list.forEach((v, name) => setControl(name, v)) });
+  }
+
+  // The settings that differ from their defaults, in page order.
+  function changed() {
+    const out = [];
+    for (const [name, c] of controls) {
+      const job = waiting.get(c.panel);
+      if (job?.settings) { if (job.settings.has(name)) out.push([name, job.settings.get(name)]); continue; }
+      const v = c.read();
+      if (v !== null && v !== c.fallback()) out.push([name, v]);
+    }
+    return out;
+  }
+  const restorePanels = names => { for (const id of new Set(names.map(name => controls.get(name).panel))) document.querySelector(`#${id} .panel-head .link-button`).click(); };
+  function restoreAll() { const names = changed().map(([name]) => name); waiting.clear(); restorePanels(names); }
+
+  // The address: "#", the Part to open at, and the settings.
+  function readAddress() {
+    const parts = location.hash.slice(1).split("&"), place = parts[0].includes("=") ? "" : parts.shift();
+    return { place, settings: new Map([...new URLSearchParams(parts.join("&"))].filter(([name]) => controls.has(name))) };
+  }
+  let lastPart = "";                                    // the Part of the latest change
+  function writeAddress() {
+    const now = changed(), old = readAddress();
+    const place = now.length ? lastPart || old.place : old.settings.size ? "" : old.place;                // all at their defaults: a clean address
+    const hash = [place, new URLSearchParams(now).toString()].filter(Boolean).join("&");
+    if (hash === location.hash.slice(1)) return;
+    try { history.replaceState({ written: true }, "", hash ? `#${hash}` : location.pathname + location.search); } catch { /* a browser that refuses: the page works without it */ }
+  }
+  const writeSoon = debounce(writeAddress, 400);        // browsers limit how often an address may change
+  const partOf = el => el.closest?.("section.part")?.id;
+  for (const type of ["input", "change", "click"]) document.addEventListener(type, e => {
+    if (e.isTrusted && e.target.closest?.("input, select, button, .chart-box")) {
+      lastPart = partOf(e.target) || lastPart;
+      if (type !== "click" || e.target.closest(".panel-head .link-button")) waiting.delete(e.target.closest(".panel")?.id);              // the reader's own change comes first
+    }
+    writeSoon();
+  });
+  document.addEventListener("busychange", () => {
+    for (const [panel, job] of waiting) if (settled(panel)) { waiting.delete(panel); queueMicrotask(job.run); }
+    writeSoon();
+  });
+
+  const goTo = place => { const el = place && $(place); if (el) el.scrollIntoView({ behavior: "instant", block: "start" }); };
+  function open({ place, settings }) {
+    const drop = changed().map(([name]) => name).filter(name => !settings.has(name));
+    waiting.clear();
+    restorePanels(drop);
+    apply(settings);
+    if (partOf($(place) || document.body)) lastPart = place;
+  }
+  // A link in the navigation bar replaces the address, so the settings are added to it again; an address
+  // pasted into the bar opens its settings. Going back meets an address this page wrote: the settings stay.
+  addEventListener("hashchange", () => {
+    const at = readAddress();
+    if (at.settings.size && !history.state?.written) { open(at); goTo(at.place); return; }
+    if (partOf($(at.place) || document.body)) lastPart = at.place;
+    writeAddress();
+  });
+
+  const opened = readAddress();
+  if (opened.settings.size) {
+    open(opened);
+    // No element has this address as its name, so the page goes to the Part itself; and once more when
+    // the charts above it are drawn, unless the reader has moved.
+    if ((performance.getEntriesByType("navigation")[0]?.type ?? "navigate") === "navigate" && opened.place) {
+      let moved = false;
+      const stop = () => { moved = true; }, moves = ["wheel", "touchstart", "keydown", "pointerdown"];
+      moves.forEach(m => addEventListener(m, stop, { once: true, passive: true }));
+      goTo(opened.place);
+      const again = () => {
+        if (busyPanels.size || !settled("p4-tune") || !settled("p8-tune")) return;
+        document.removeEventListener("busychange", again);
+        requestAnimationFrame(() => { if (!moved) goTo(opened.place); moves.forEach(m => removeEventListener(m, stop)); });
+      };
+      document.addEventListener("busychange", again);
+    }
+  }
+
+  /* "Try this": each button sets controls of its own panel. The two seeds select another model than the
+     default seed does, at the other default settings; both replication scripts check that. */
+  const OTHER_SEED = { reg: 384, cls: 386 };
+  const seedOf = (p, more = []) => () => [[`${p}-share`, PARTITION_DEFAULTS.sharePct], [`${p}-k`, PARTITION_DEFAULTS.k], ...more, [`${p}-seed`, OTHER_SEED[p]]];
+  const largest = (p, fallback) => () => [...(["spline", "knn"].includes(chosen(`${p}-model`)) ? [[`${p}-model`, fallback]] : []), [`${p}-lambda`, fmtLambda(LAMBDA_GRID.at(-1))]];
+  const pastLimit = n => () => [["p3-eta", ((Math.floor(100 * RESULTS["part3.gradient_descent"].maps[n - 1].eta_limit + 1e-9) + 1) / 100).toFixed(2)]];
+  const TRY = {
+    "reg-other-model": seedOf("reg", [["p3-knots", REG_DEFAULTS.knots]]),
+    "cls-other-model": seedOf("cls"),
+    "past-limit-1": pastLimit(1), "past-limit-2": pastLimit(2),              // the slider's first step above that map's own limit
+    "p4-one-neighbor": () => [["p4-model", "knn"], ["p4-k", K_GRID[0]]],
+    "p4-largest-lambda": largest("p4", "polynomial"),
+    "p8-one-neighbor": () => [["p8-model", "knn"], ["p8-k", CLS_K_GRID[0]]],
+    "p8-largest-lambda": largest("p8", "lpm"),
+  };
+  for (const b of document.querySelectorAll("[data-try]")) b.addEventListener("click", () => {
+    whenSettled(b.closest(".panel").id, { run: () => TRY[b.dataset.try]().forEach(([name, v]) => setControl(name, v)) });
+  });
+  $("restore-all").addEventListener("click", restoreAll);
 })();
 
 /* ---------- Downloads for the replication scripts ---------- */

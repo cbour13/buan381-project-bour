@@ -910,6 +910,105 @@
         }
       ]
     },
+    "part1.example_game": {
+      "row": 1,
+      "evaluations": [
+        18,
+        22,
+        13,
+        21,
+        6,
+        7,
+        6,
+        28,
+        0,
+        52,
+        41,
+        28,
+        21,
+        253,
+        58,
+        49,
+        43,
+        91,
+        -250,
+        61,
+        -397,
+        -396,
+        -411,
+        -236,
+        -245,
+        -230,
+        -236,
+        -222,
+        -228,
+        -209,
+        -370,
+        -389,
+        -464,
+        -441,
+        -489,
+        -493,
+        -485,
+        -486,
+        -477,
+        -433,
+        -475,
+        -472,
+        -468,
+        -454,
+        -499,
+        87,
+        84,
+        175,
+        207,
+        214,
+        218,
+        223,
+        157,
+        136,
+        126,
+        200,
+        5,
+        557,
+        555
+      ],
+      "losses": [
+        9,
+        15,
+        1,
+        28,
+        11,
+        7,
+        195,
+        6,
+        341,
+        458,
+        15,
+        9,
+        6,
+        6,
+        161,
+        75,
+        48,
+        0,
+        0,
+        42,
+        0,
+        45,
+        3,
+        0,
+        0,
+        66,
+        10,
+        195,
+        2
+      ],
+      "sum_of_losses": 1754,
+      "scored_moves": 29,
+      "moves_without_loss": 5,
+      "white_acpl": 60.48275862068966
+    },
     "part2.powers": {
       "largest_z4": 183.61157306264315
     },
@@ -3030,6 +3129,313 @@
         ]
       }
     },
+    "part7.calibration": {
+      "bins": 10,
+      "games_per_bin": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ],
+      "standard_error_points": 6.454972243679028,
+      "m4_distinct_predictions": 19,
+      "models": {
+        "lpm": [
+          {
+            "lowest": -0.16376147996149018,
+            "highest": 0.40495065310923933,
+            "mean_prediction": 0.3333817845667733,
+            "white_wins": 30,
+            "share_white_won": 0.5
+          },
+          {
+            "lowest": 0.405161997128634,
+            "highest": 0.4351668135658377,
+            "mean_prediction": 0.42372942767896365,
+            "white_wins": 20,
+            "share_white_won": 0.3333333333333333
+          },
+          {
+            "lowest": 0.43529457540101435,
+            "highest": 0.45526412690519874,
+            "mean_prediction": 0.4449860601364974,
+            "white_wins": 23,
+            "share_white_won": 0.38333333333333336
+          },
+          {
+            "lowest": 0.4557770642913709,
+            "highest": 0.47299398596791353,
+            "mean_prediction": 0.46380189059327165,
+            "white_wins": 25,
+            "share_white_won": 0.4166666666666667
+          },
+          {
+            "lowest": 0.4742611935108697,
+            "highest": 0.48935353718287417,
+            "mean_prediction": 0.482721145094115,
+            "white_wins": 30,
+            "share_white_won": 0.5
+          },
+          {
+            "lowest": 0.4899190497383044,
+            "highest": 0.5041859790836073,
+            "mean_prediction": 0.49807172527104504,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.5044737462247509,
+            "highest": 0.5159560867498384,
+            "mean_prediction": 0.5100509025006014,
+            "white_wins": 32,
+            "share_white_won": 0.5333333333333333
+          },
+          {
+            "lowest": 0.5159984006201344,
+            "highest": 0.530806842497485,
+            "mean_prediction": 0.523362443220289,
+            "white_wins": 34,
+            "share_white_won": 0.5666666666666667
+          },
+          {
+            "lowest": 0.5311406311645163,
+            "highest": 0.5653710023277625,
+            "mean_prediction": 0.5443441018878818,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.5666205840779763,
+            "highest": 0.9856214282092357,
+            "mean_prediction": 0.6641743596626056,
+            "white_wins": 43,
+            "share_white_won": 0.7166666666666667
+          }
+        ],
+        "logit": [
+          {
+            "lowest": 0.038885505658555065,
+            "highest": 0.39270591198508853,
+            "mean_prediction": 0.323222209613502,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.3928404619719931,
+            "highest": 0.4310499119652826,
+            "mean_prediction": 0.41627880797466654,
+            "white_wins": 20,
+            "share_white_won": 0.3333333333333333
+          },
+          {
+            "lowest": 0.431215320135892,
+            "highest": 0.4498459874103664,
+            "mean_prediction": 0.4409468621434567,
+            "white_wins": 22,
+            "share_white_won": 0.36666666666666664
+          },
+          {
+            "lowest": 0.449958625020251,
+            "highest": 0.4720951854462231,
+            "mean_prediction": 0.4616118102022908,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.4723050586005965,
+            "highest": 0.49008732660438015,
+            "mean_prediction": 0.4823091482499243,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.491313075184315,
+            "highest": 0.5058107986725549,
+            "mean_prediction": 0.49918075802886064,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.506029048742576,
+            "highest": 0.5193919309170025,
+            "mean_prediction": 0.5128875592222387,
+            "white_wins": 30,
+            "share_white_won": 0.5
+          },
+          {
+            "lowest": 0.520117412537397,
+            "highest": 0.5393741482757349,
+            "mean_prediction": 0.5299140248673645,
+            "white_wins": 34,
+            "share_white_won": 0.5666666666666667
+          },
+          {
+            "lowest": 0.5394068968599929,
+            "highest": 0.5767172861222779,
+            "mean_prediction": 0.5545714911791735,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.578271585458091,
+            "highest": 0.9174701553599586,
+            "mean_prediction": 0.6801625882697621,
+            "white_wins": 43,
+            "share_white_won": 0.7166666666666667
+          }
+        ],
+        "probit": [
+          {
+            "lowest": 0.02539705624703211,
+            "highest": 0.39427091260752634,
+            "mean_prediction": 0.3246475560619488,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.39524904570140856,
+            "highest": 0.432009050321588,
+            "mean_prediction": 0.41758367989971895,
+            "white_wins": 20,
+            "share_white_won": 0.3333333333333333
+          },
+          {
+            "lowest": 0.43206530331038207,
+            "highest": 0.45025825132354114,
+            "mean_prediction": 0.4417078889446424,
+            "white_wins": 22,
+            "share_white_won": 0.36666666666666664
+          },
+          {
+            "lowest": 0.45073286633082343,
+            "highest": 0.47280761939036464,
+            "mean_prediction": 0.46204654442797133,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.47309961504627246,
+            "highest": 0.490539195152384,
+            "mean_prediction": 0.4823617283466414,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.49157767178950584,
+            "highest": 0.5056922145605738,
+            "mean_prediction": 0.4990164092438645,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.505774561006235,
+            "highest": 0.5192348832473572,
+            "mean_prediction": 0.512478337821103,
+            "white_wins": 31,
+            "share_white_won": 0.5166666666666667
+          },
+          {
+            "lowest": 0.5192350190197037,
+            "highest": 0.5373406319807414,
+            "mean_prediction": 0.5287856504892099,
+            "white_wins": 34,
+            "share_white_won": 0.5666666666666667
+          },
+          {
+            "lowest": 0.5377937659122238,
+            "highest": 0.5748197198949717,
+            "mean_prediction": 0.552751412138145,
+            "white_wins": 29,
+            "share_white_won": 0.48333333333333334
+          },
+          {
+            "lowest": 0.57577559195497,
+            "highest": 0.9282085986756082,
+            "mean_prediction": 0.6783947359738883,
+            "white_wins": 43,
+            "share_white_won": 0.7166666666666667
+          }
+        ],
+        "knn": [
+          {
+            "lowest": 0.2,
+            "highest": 0.36,
+            "mean_prediction": 0.3040000000000001,
+            "white_wins": 27,
+            "share_white_won": 0.45
+          },
+          {
+            "lowest": 0.36,
+            "highest": 0.4,
+            "mean_prediction": 0.37599999999999956,
+            "white_wins": 20,
+            "share_white_won": 0.3333333333333333
+          },
+          {
+            "lowest": 0.4,
+            "highest": 0.4,
+            "mean_prediction": 0.39999999999999963,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.4,
+            "highest": 0.44,
+            "mean_prediction": 0.43733333333333374,
+            "white_wins": 28,
+            "share_white_won": 0.4666666666666667
+          },
+          {
+            "lowest": 0.44,
+            "highest": 0.48,
+            "mean_prediction": 0.46000000000000013,
+            "white_wins": 25,
+            "share_white_won": 0.4166666666666667
+          },
+          {
+            "lowest": 0.48,
+            "highest": 0.52,
+            "mean_prediction": 0.49000000000000016,
+            "white_wins": 26,
+            "share_white_won": 0.43333333333333335
+          },
+          {
+            "lowest": 0.52,
+            "highest": 0.56,
+            "mean_prediction": 0.5206666666666663,
+            "white_wins": 33,
+            "share_white_won": 0.55
+          },
+          {
+            "lowest": 0.56,
+            "highest": 0.56,
+            "mean_prediction": 0.5599999999999997,
+            "white_wins": 31,
+            "share_white_won": 0.5166666666666667
+          },
+          {
+            "lowest": 0.56,
+            "highest": 0.64,
+            "mean_prediction": 0.5960000000000006,
+            "white_wins": 37,
+            "share_white_won": 0.6166666666666667
+          },
+          {
+            "lowest": 0.64,
+            "highest": 0.92,
+            "mean_prediction": 0.7066666666666668,
+            "white_wins": 38,
+            "share_white_won": 0.6333333333333333
+          }
+        ]
+      }
+    },
     "part7.benchmark": {
       "settings": {
         "seed": 381,
@@ -3153,6 +3559,20 @@
       "logit": 0.43166666666666664,
       "probit": 0.43166666666666664,
       "knn": 0.43666666666666665
+    },
+    "part9.selected": {
+      "regression": {
+        "model": "deg1",
+        "cv_rmse": 32.34234116351028,
+        "holdout_rmse": 30.138860439629457
+      },
+      "classification": {
+        "model": "logit",
+        "cv_accuracy": 0.5557142857142857,
+        "holdout_accuracy": 0.5683333333333334,
+        "cv_auc": 0.5790893453942262,
+        "holdout_auc": 0.5865749130081933
+      }
     },
     "part4.tuning": {
       "settings": {

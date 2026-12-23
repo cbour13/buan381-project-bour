@@ -800,3 +800,20 @@ Verify: results.json must be identical before and after, at the default settings
 ````text
 I've looked at the animations. Push the waiting commit, then confirm the live page matches index.html and loads with a clean console in all three browsers.
 ````
+
+## 2026-12-22
+
+````text
+Context: index.html is published and Prompts 21 to 24 are live. Read CLAUDE.md first. Check each item below against the current page first, and skip any that is already done.
+
+Ask: Add these.
+- Part 1, "One row, worked": take [the first game in the published raw sample] and chart its evaluation move by move from White's side, with each White move's loss as a bar and the sum and count that give its white_acpl. Use only what the published raw sample contains: no game link, ID or player name.
+- Part 7, a calibration plot: group the holdout games into [10] equal-count bins of predicted probability and plot the share White won against the mean prediction, for all four models, with the 45-degree line. Say in the caption how tied predictions are binned, since M4's take few distinct values.
+- "Try this" buttons in Parts 3, 4, 7 and 8 that set existing controls to make a point: one neighbor; a learning rate just past the limit; a seed where the selected model changes; the largest λ.
+- Part 9: under my closing, a live table of both tasks' selected models with their cross-validated and holdout values at the current settings. Its caption says my text describes the default settings.
+- Keep the current settings in the page address, so a view can be shared. Restore defaults clears it. It must also work when the file is opened from disk.
+
+Constraints: Give each new display a caption only, with no introduction, so no draft label is needed. Number new figures last in their Parts, so the figure numbers my text cites stay the same. Presets only set existing controls. None of my text in page-text.md may change. No existing computed number may change. No libraries. Commit when the checks pass, but don't push until I say so.
+
+Verify: Add every new value to results.json and to both replication scripts, and rerun them: the calibration table, the example game's losses and the live table's values. Open the file from disk in Chrome, WebKit and Firefox with no console errors. Take screenshots of the new displays at 1280 px and 390 px and look at them. Confirm the page still matches page-text.md word for word, and scan the changes for game links or names before committing.
+````

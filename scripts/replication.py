@@ -13,7 +13,8 @@ Both files are optional and come from the buttons at the end of the page.
   "Rscript scripts/replication.R --save r.json" writes works too, and compares Python with R.
 The seed, training share and K come from these files, and are the page's defaults without them.
 The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
-data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
+data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins, and
+the worked example (Figure 1.4) is the first game of data/raw/acpl_raw_sample.csv.
 
 Needs numpy, pandas, scipy and scikit-learn. Every model is coded here by hand;
 scikit-learn only checks the penalized linear and logit fits (last section).
@@ -21,6 +22,7 @@ scikit-learn only checks the penalized linear and logit fits (last section).
 
 import json
 import math
+import re
 import sys
 from functools import cmp_to_key
 from pathlib import Path
@@ -363,6 +365,15 @@ MINE["part1.clock_averages"] = {c: setting_averages(acpl[c].to_numpy(float), reg
 for c, r in zip(columns, corr[0]):
     s = MINE["part1.summary"][c]
     print(f"  {c:18s} mean {s['mean']:9.2f}  median {s['median']:8.2f}  SD {s['sd']:7.2f}  r with white_acpl {r:+.3f}")
+# Figure 1.4: the first game of the raw sample. An evaluation follows each move, White's and Black's in turn, in pawns
+# from White's side; a forced mate ("#3", "#-3") counts as the cap. White's first move has no evaluation before it.
+movetext = pd.read_csv(ROOT / "data/raw/acpl_raw_sample.csv", usecols=["movetext"], nrows=1)["movetext"][0]
+evals = [(-1000 if v[1] == "-" else 1000) if v[0] == "#" else max(-1000, min(1000, round(100 * float(v)))) for v in re.findall(r"\[%eval (\S+?)\]", movetext)]
+losses = [max(0, evals[i - 1] - evals[i]) for i in range(2, len(evals), 2)]
+MINE["part1.example_game"] = {"row": 1, "evaluations": evals, "losses": losses, "sum_of_losses": sum(losses), "scored_moves": len(losses), "moves_without_loss": losses.count(0), "white_acpl": sum(losses) / len(losses)}
+if abs(sum(losses) / len(losses) - reg_y[0]) > 1e-9:
+    sys.exit("The first game of data/raw/acpl_raw_sample.csv does not give the white_acpl of row 1 in data/clean/acpl.csv")
+print(f"  Row 1 worked (Figure 1.4): {sum(losses)} centipawns lost over {len(losses)} scored moves = {sum(losses) / len(losses):.4f}")
 print("  white_acpl by band of white_rating (Figure 1.3):", ", ".join("none" if b["mean"] is None else f"{b['mean']:.2f}" for b in MINE["part1.band_averages"]["white_rating"]))
 for c, a in MINE["part1.clock_averages"].items():
     print(f"  white_acpl by {c} (Figure 1.3, settings with 20 games or more):", ", ".join(f"{b['setting']:.0f}: {b['mean']:.2f}" for b in a["settings"] if b["n"] >= 20))
@@ -735,6 +746,25 @@ cut = {"lpm": at, "logit": np.log(at / (1 - at)), "probit": ndtri(at)} if 0 < at
 MINE["part7.region_cutoffs"] = {m: (cut[m] - line[m][0]) / line[m][1] if m in cut else None for m in line}
 
 
+def calibration(p, rows, bins=10):
+    """The games sorted by prediction, a tie in row order, and cut into bins of equal count: each bin's
+    range and mean of the predictions, and the share of its games White won (Figure 7.6)."""
+    order, cuts = np.lexsort((rows, p)), [b * len(p) // bins for b in range(bins + 1)]
+    of = lambda i: {"lowest": p[i[0]], "highest": p[i[-1]], "mean_prediction": p[i].mean(), "white_wins": int(cls_y[rows[i]].sum()), "share_white_won": cls_y[rows[i]].mean()}
+    return [of(order[a:b]) for a, b in zip(cuts, cuts[1:])]
+
+
+per_bin = [(b + 1) * len(hold) // 10 - b * len(hold) // 10 for b in range(10)]
+MINE["part7.calibration"] = {"games_per_bin": per_bin, "standard_error_points": 100 * np.sqrt(0.25 / min(per_bin)), "m4_distinct_predictions": len(np.unique(preds["knn"])), "models": {m: calibration(p, hold) for m, p in preds.items()}}
+for m, bins in MINE["part7.calibration"]["models"].items():
+    print(f"  Calibration, {CLS_MODELS[m]:28s} mean prediction: share White won ", ", ".join(f"{b['mean_prediction']:.3f}: {b['share_white_won']:.3f}" for b in bins))
+
+# Part 9's table: both tasks' selected models.
+best3, best7 = (next(r for r in MINE[k]["rows"] if r["id"] == MINE[k]["selected"]) for k in ("part3.benchmark", "part7.benchmark"))
+MINE["part9.selected"] = {"regression": {"model": best3["id"], **{k: best3[k] for k in ("cv_rmse", "holdout_rmse")}},
+                          "classification": {"model": best7["id"], **{k: best7[k] for k in ("cv_accuracy", "holdout_accuracy", "cv_auc", "holdout_auc")}}}
+
+
 # ---------------------------------------------------------------- Part 8
 def cls_curve(grid, predict):
     """The highest cross-validated accuracy is the tuned value; a tie goes to the last (largest)."""
@@ -860,6 +890,12 @@ print(f"  k-nearest neighbors last by cross-validated error: {last} of 20 (text:
 print(f"  degree 1 selected: {SEEDS['degree_1_selected']} times (text: 18)")
 print("  classifier selected:", ", ".join(f"{CLS_MODELS[m][:2]} {n}" for m, n in SEEDS["classifier_selected"].items()), "(text: each at least once)")
 print(f"  {'agrees' if seeds_agree else 'DIFFERS from'} {'with ' if seeds_agree else ''}the text")
+# The page's "Try this" buttons go to seeds 384 and 386, where another model than seed 381's is selected.
+by_seed = {task: dict(zip(range(381, 401), q["selected_by_seed"])) for task, q in quoted.items()}
+SEEDS |= {"regression_at_384": by_seed["regression"][384], "classification_at_386": by_seed["classification"][386]}
+buttons_agree = SEEDS["regression_at_384"] != by_seed["regression"][381] and SEEDS["classification_at_386"] != by_seed["classification"][381]
+print(f"  The seeds of the \"Try this\" buttons: {SEEDS['regression_at_384']} at 384 against {by_seed['regression'][381]} at 381, and {SEEDS['classification_at_386']} at 386 against {by_seed['classification'][381]} at 381: "
+      f"{'another model is selected' if buttons_agree else 'the selected model DOES NOT CHANGE'}")
 MINE["text.seeds_381_to_400"] = SEEDS
 
 # Part 6's text also counts the clock settings, which the page doesn't compute.
@@ -935,7 +971,7 @@ def numbers(value, path):
     return [path] if isinstance(value, (int, float)) and not isinstance(value, bool) else []
 
 
-passed = sklearn_agrees and seeds_agree and clocks_agree
+passed = sklearn_agrees and seeds_agree and buttons_agree and clocks_agree
 if PAGE and not all(k in PAGE["results"] for k in ("part3.stability", "part7.stability")):
     print("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.")
 if PAGE:

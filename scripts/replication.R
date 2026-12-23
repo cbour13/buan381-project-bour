@@ -14,7 +14,8 @@
 # --save writes this script's results in the format of results.json, so that
 # "python3 scripts/replication.py r.json" compares Python with R.
 # The data are data/clean/acpl.csv and data/clean/games.csv. Draws are counted in
-# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins.
+# data/raw/games_raw_sample.csv, because white_win does not separate them from Black wins, and
+# the worked example (Figure 1.4) is the first game of data/raw/acpl_raw_sample.csv.
 #
 # Every model is coded here by hand in base R. jsonlite is needed only for the .json files.
 # Rows are numbered from 1 here and in the page's downloads.
@@ -290,6 +291,16 @@ mine$part1.distinct_values <- lapply(acpl[columns], function(x) length(unique(x)
 mine$part1.histograms <- lapply(acpl[columns], function(x) { edges <- bin_edges(x, full = TRUE); list(edges = edges, counts = bin_counts(x, edges)) })     # Figure 1.1
 mine$part1.clock_averages <- lapply(acpl[c("base_seconds", "increment_seconds")], setting_averages, y = reg_y)
 for (i in 1:6) with(mine$part1.summary[[i]], say("  %-18s mean %9.2f  median %8.2f  SD %7.2f  r with white_acpl %+.3f", columns[i], mean, median, sd, corr[1, i]))
+
+# Figure 1.4: the first game of the raw sample. An evaluation follows each move, White's and Black's in turn, in pawns
+# from White's side; a forced mate ("#3", "#-3") counts as the cap. White's first move has no evaluation before it.
+movetext <- read.csv(file.path(root, "data/raw/acpl_raw_sample.csv"), nrows = 1)$movetext
+evals <- sapply(regmatches(movetext, gregexpr("(?<=\\[%eval )\\S+?(?=\\])", movetext, perl = TRUE))[[1]], function(v)
+  if (startsWith(v, "#")) (if (startsWith(v, "#-")) -1000 else 1000) else max(-1000, min(1000, round(100 * as.numeric(v)))), USE.NAMES = FALSE)
+whites <- seq(3, length(evals), by = 2); losses <- pmax(0, evals[whites - 1] - evals[whites])
+mine$part1.example_game <- list(row = 1, evaluations = evals, losses = losses, sum_of_losses = sum(losses), scored_moves = length(losses), moves_without_loss = sum(losses == 0), white_acpl = mean(losses))
+if (abs(mean(losses) - reg_y[1]) > 1e-9) stop("The first game of data/raw/acpl_raw_sample.csv does not give the white_acpl of row 1 in data/clean/acpl.csv")
+say("  Row 1 worked (Figure 1.4): %d centipawns lost over %d scored moves = %.4f", sum(losses), length(losses), mean(losses))
 
 one_line <- function(values, format) paste(ifelse(is.na(values), "none", sprintf(format, values)), collapse = ", ")
 say("  white_acpl by band of white_rating (Figure 1.3): %s", one_line(sapply(mine$part1.band_averages$white_rating, `[[`, "mean"), "%.2f"))
@@ -569,6 +580,18 @@ mine$part7.holdout_totals <- lapply(mine$part7.holdout$confusion, function(cm) l
 # The rating_diff from which M1, M2 and M3 predict a White win for the typical game (Figure 7.3's caption).
 cut <- list(lpm = at, logit = qlogis(at), probit = qnorm(at))
 mine$part7.region_cutoffs <- lapply(c(lpm = "lpm", logit = "logit", probit = "probit"), function(m) if (is.finite(cut[[m]])) unname((cut[[m]] - line[[m]][1]) / line[[m]][2]) else NA)
+# The games sorted by prediction, a tie in row order, and cut into bins of equal count: each bin's range
+# and mean of the predictions, and the share of its games White won (Figure 7.6).
+cuts <- (0:10 * length(hold)) %/% 10
+calibration <- function(p) { sorted <- order(p, hold); lapply(1:10, function(b) { i <- sorted[(cuts[b] + 1):cuts[b + 1]]; won <- cls_y[hold[i]]
+  list(lowest = p[i[1]], highest = p[tail(i, 1)], mean_prediction = mean(p[i]), white_wins = sum(won), share_white_won = mean(won)) }) }
+holdout_p <- lapply(fits, function(f) unname(f$predict(hold)))
+mine$part7.calibration <- list(games_per_bin = diff(cuts), standard_error_points = 100 * sqrt(0.25 / min(diff(cuts))), m4_distinct_predictions = length(unique(holdout_p$knn)), models = lapply(holdout_p, calibration))
+for (m in names(cls_models)) say("  Calibration, %-28s mean prediction: share White won  %s", cls_models[[m]], paste(sapply(mine$part7.calibration$models[[m]], function(b) sprintf("%.3f: %.3f", b$mean_prediction, b$share_white_won)), collapse = ", "))
+# Part 9's table: both tasks' selected models.
+picked <- function(bench) Filter(function(r) r$id == bench$selected, bench$rows)[[1]]
+best3 <- picked(mine$part3.benchmark); best7 <- picked(mine$part7.benchmark)
+mine$part9.selected <- list(regression = c(list(model = best3$id), best3[c("cv_rmse", "holdout_rmse")]), classification = c(list(model = best7$id), best7[c("cv_accuracy", "holdout_accuracy", "cv_auc", "holdout_auc")]))
 for (m in names(cls_models)) with(mine$part7.holdout$confusion[[m]], say("  Holdout confusion matrix at %s, %-28s TN %d  FP %d  FN %d  TP %d", at, cls_models[[m]], tn, fp, fn, tp))
 
 # ---------------------------------------------------------------- Part 8
@@ -669,6 +692,12 @@ say("  k-nearest neighbors last by cross-validated error: %d of 20 (text: always
 say("  degree 1 selected: %d times (text: 18)", seeds$degree_1_selected)
 say("  classifier selected: %s (text: each at least once)", paste(substr(cls_models, 1, 2), unlist(quoted_cls$selected), collapse = ", "))
 say("  %s the text", if (seeds_agree) "agrees with" else "DIFFERS from")
+# The page's "Try this" buttons go to seeds 384 and 386, where another model than seed 381's is selected.
+at_seed <- function(quoted, seed) unlist(quoted$selected_by_seed)[seed - 380]
+seeds$regression_at_384 <- at_seed(quoted_reg, 384); seeds$classification_at_386 <- at_seed(quoted_cls, 386)
+buttons_agree <- seeds$regression_at_384 != at_seed(quoted_reg, 381) && seeds$classification_at_386 != at_seed(quoted_cls, 381)
+say("  The seeds of the \"Try this\" buttons: %s at 384 against %s at 381, and %s at 386 against %s at 381: %s", seeds$regression_at_384, at_seed(quoted_reg, 381), seeds$classification_at_386, at_seed(quoted_cls, 381),
+    if (buttons_agree) "another model is selected" else "the selected model DOES NOT CHANGE")
 mine$text.seeds_381_to_400 <- seeds
 
 # Part 6's text also counts the clock settings, which the page doesn't compute.
@@ -712,7 +741,7 @@ numbers <- function(value, path) {
   }
   if (is.numeric(value)) path
 }
-passed <- seeds_agree && clocks_agree
+passed <- seeds_agree && buttons_agree && clocks_agree
 if (!is.null(page) && !all(c("part3.stability", "part7.stability") %in% names(page$results))) cat("\nThe Stability panels had not both been run when the file was exported, so the ones that had not are not compared.\n")
 if (!is.null(page)) {
   cat("\nAgainst the page (largest relative difference; 5e-04 is three significant digits)\n")

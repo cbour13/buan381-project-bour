@@ -112,6 +112,7 @@ This applies to the raw samples of both tasks and to the archived puzzle sample.
 - **First move:** White's first move isn't scored, because the movetext has no eval for the starting position.
 - **Checkmate:** a White move that delivers checkmate counts as a loss of 0.
 - **Average:** white_acpl is the mean loss over White's scored moves, which are moves 2 to n_moves.
+- **Worked example:** Figure 1.4 on the page works through row 1 of `data/raw/acpl_raw_sample.csv`. The game has 30 moves, so 29 of White's are scored; their losses add up to 1,754 centipawns, and 1,754 / 29 = 60.48, the white_acpl of row 1 in `data/clean/acpl.csv`.
 
 ### Variables (`data/clean/acpl.csv`, 2,000 rows)
 
